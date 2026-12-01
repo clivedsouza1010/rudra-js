@@ -712,13 +712,19 @@ same store. The job uses an ordinary generator, which waits, with a longer
 timeout:
 
 ```ts
-const writes: Promise<unknown>[] = [];
+const writes: Promise<void>[] = [];
 const warmer = createComponentGenerator({
   provider,
-  cache: sharedStore,
+  cache: {
+    get: (key) => sharedStore.get(key),
+    set: (key, cached) => {
+      const write = sharedStore.set(key, cached);
+      writes.push(write);
+      return write;
+    },
+  },
   modelTimeoutMs: 60_000,
   cacheTimeoutMs: 5_000,
-  waitUntil: (write) => writes.push(write),
 });
 
 for (const page of productPages) {
@@ -731,13 +737,14 @@ for (const page of productPages) {
   }
 }
 
-await Promise.all(writes);
+await Promise.allSettled(writes);
 ```
 
-`generate` returns without waiting for the store to save the answer. It hands the
-write to `waitUntil` instead, so the job keeps each one and waits for all of them
-before it ends. Without that, a host that stops the job as soon as it returns can
-lose the last few.
+`generate` returns without waiting for the store to save the answer. That's why
+the job keeps each write and waits for all of them before it ends. Without that,
+a host that stops the job as soon as it returns can lose the last few. `waitUntil`
+gets the writes too, but core stops waiting on one after 5 seconds, so the job
+keeps the store's own promise instead.
 
 An input with no signals fills the cohort of shoppers with no history on that
 page. Shoppers with history fall into a cohort by the category they lean
