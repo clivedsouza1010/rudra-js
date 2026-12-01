@@ -124,7 +124,7 @@ out.
 | `modelTimeoutMs` | How long the model gets before core aborts the call. With `waitForModel: false` it's `30000`.           | `1500`                    |
 | `cacheTimeoutMs` | How long a cache read gets. Then a waiting page asks the model. With `waitForModel: false`, none does.  | `50`                      |
 | `waitForModel`   | `false` keeps the model out of the page request. See [below](#keeping-the-model-off-the-page).          | `true`                    |
-| `waitUntil`      | With `waitForModel: false`, core hands it the model call still running when the page is sent.           | none                      |
+| `waitUntil`      | Gets the cache write left running when the page is sent, and with `waitForModel: false` the model call. | none                      |
 | `onEvent`        | Called once per `generate`, and once per call behind a page. If your function throws, core ignores it.  | none                      |
 
 ## `tracking-input`
@@ -712,19 +712,13 @@ same store. The job uses an ordinary generator, which waits, with a longer
 timeout:
 
 ```ts
-const writes: Promise<void>[] = [];
+const writes: Promise<unknown>[] = [];
 const warmer = createComponentGenerator({
   provider,
-  cache: {
-    get: (key) => sharedStore.get(key),
-    set: (key, cached) => {
-      const write = sharedStore.set(key, cached);
-      writes.push(write);
-      return write;
-    },
-  },
+  cache: sharedStore,
   modelTimeoutMs: 60_000,
   cacheTimeoutMs: 5_000,
+  waitUntil: (write) => writes.push(write),
 });
 
 for (const page of productPages) {
@@ -737,12 +731,13 @@ for (const page of productPages) {
   }
 }
 
-await Promise.allSettled(writes);
+await Promise.all(writes);
 ```
 
-`generate` returns without waiting for the store to save the answer. That's why
-the job keeps each write and waits for all of them before it ends. Without that,
-a host that stops the job as soon as it returns can lose the last few.
+`generate` returns without waiting for the store to save the answer. It hands the
+write to `waitUntil` instead, so the job keeps each one and waits for all of them
+before it ends. Without that, a host that stops the job as soon as it returns can
+lose the last few.
 
 An input with no signals fills the cohort of shoppers with no history on that
 page. Shoppers with history fall into a cohort by the category they lean
@@ -773,9 +768,10 @@ With `waitForModel: false`, a call that starts behind a page reports one more
 event when it ends, with `background: true`. That event rendered nothing. Its
 `source` is `'llm'` if the answer went into the cache. Otherwise it's
 `'fallback'`, with a `degradedReason` if the model failed, or with
-`cache: 'error'` if the store refused the answer. After a timeout, a provider
-error or a refused write, `error` has what was thrown. The page's own event has
-`calledModel: false`.
+`cache: 'error'` if the store refused the answer. A write gets 5 seconds, and one
+that runs out shows as `cache: 'timeout'`. After a timeout, a provider error or a
+failed write, `error` has what was thrown, and the next miss starts a new call.
+The page's own event has `calledModel: false`.
 
 These are the numbers to keep:
 

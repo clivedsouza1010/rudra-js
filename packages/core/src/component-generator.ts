@@ -90,6 +90,9 @@ async function withinBudget<T>(
   }
 }
 
+// No page waits on a write, so this only stops a hung store holding a key or a host open forever.
+const CACHE_WRITE_TIMEOUT_MS = 5_000;
+
 interface CacheRead {
   outcome: NonNullable<GenerationEvent['cache']>;
   entry?: CachedSpec;
@@ -268,6 +271,10 @@ async function readCache(settings: Settings, key: string): Promise<CacheRead> {
   }
 }
 
+function writeCache(settings: Settings, key: string, cached: CachedSpec): Promise<void> {
+  return withinBudget('cache write', CACHE_WRITE_TIMEOUT_MS, () => settings.cache.set(key, cached));
+}
+
 async function askModel(
   settings: Settings,
   provider: ComponentProvider,
@@ -326,7 +333,7 @@ function fillInBackground(
     const call = await askModel(settings, provider, prompt);
     if (!call.spec) return call;
     try {
-      await settings.cache.set(key, { spec: call.spec, generatedAt: Date.now() });
+      await writeCache(settings, key, { spec: call.spec, generatedAt: Date.now() });
       return call;
     } catch (error) {
       return { ...call, failedWrite: { error } };
@@ -339,7 +346,9 @@ function fillInBackground(
       if (!call.spec) {
         finished('fallback', { ...usage, degradedReason: 'invalid-generation' });
       } else if (call.failedWrite) {
-        finished('fallback', { cache: 'error', error: call.failedWrite.error, ...usage });
+        const { error } = call.failedWrite;
+        const cache = error instanceof TimeoutError ? 'timeout' : 'error';
+        finished('fallback', { cache, error, ...usage });
       } else {
         finished('llm', usage);
       }
@@ -356,9 +365,10 @@ function fillInBackground(
 }
 
 function storeInBackground(settings: Settings, key: string, cached: CachedSpec): void {
-  void Promise.resolve()
-    .then(() => settings.cache.set(key, cached))
-    .catch(() => {});
+  const write = writeCache(settings, key, cached).catch(() => {});
+  try {
+    settings.waitUntil?.(write);
+  } catch {}
 }
 
 function shapeForShopper(settings: Settings, run: Run, spec: GeneratedSpec) {
