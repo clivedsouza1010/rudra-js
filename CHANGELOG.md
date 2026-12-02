@@ -10,6 +10,21 @@ bump may break them.
 
 ## [Unreleased]
 
+### Changed
+
+- `waitUntil` now also gets the cache write when `waitForModel` is `true`, so a
+  serverless host doesn't cut it off after the response. Before, core only used
+  it with `waitForModel: false`. The write gets 5 seconds, so a store that hangs
+  can't keep the host running.
+
+### Fixed
+
+- With `waitForModel: false`, a store whose `set` never settled kept that key in
+  flight for the life of the generator. Later misses for it started no call and
+  reported nothing. A cache write now gets 5 seconds. One that runs out reports a
+  `background: true` event with `source: 'fallback'` and `cache: 'timeout'`, and
+  the next miss starts a new call.
+
 ## [0.11.0] - 2026-11-26
 
 ### Added

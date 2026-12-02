@@ -476,6 +476,60 @@ describe('the cache', () => {
     expect(spec.source).toBe('llm');
     expect(Date.now() - startedAt).toBeLessThan(500);
   });
+
+  it('hands the write to waitUntil, and keeps it open until the store has the answer', async () => {
+    const store = createMemorySpecCache();
+    let release!: () => void;
+    const writeHeld = new Promise<void>((resolve) => (release = resolve));
+    const running: Promise<unknown>[] = [];
+    const generator = createComponentGenerator({
+      provider: countingProvider().provider,
+      cache: {
+        get: (key) => store.get(key),
+        set: async (key, cached) => {
+          await writeHeld;
+          await store.set(key, cached);
+        },
+      },
+      waitUntil: (work) => running.push(work),
+    });
+
+    const first = await generator.generate(payload());
+    let workDone = false;
+    void running[0]?.then(() => (workDone = true));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    expect(first.source).toBe('llm');
+    expect(running).toHaveLength(1);
+    expect(workDone).toBe(false);
+
+    release();
+    await running[0];
+    expect((await generator.generate(payload())).source).toBe('cache');
+  });
+
+  it('lets waitUntil go after 5 seconds when the store never finishes the write', async () => {
+    vi.useFakeTimers();
+    try {
+      const running: Promise<unknown>[] = [];
+      const generator = createComponentGenerator({
+        provider: countingProvider().provider,
+        cache: { get: async () => undefined, set: () => new Promise<void>(() => {}) },
+        waitUntil: (work) => running.push(work),
+      });
+
+      await generator.generate(payload());
+      let workDone = false;
+      void running[0]?.then(() => (workDone = true));
+      await vi.advanceTimersByTimeAsync(4_999);
+      expect(workDone).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(workDone).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('concurrent requests for the same shopper', () => {
@@ -1054,6 +1108,31 @@ describe('with waitForModel: false', () => {
       'background',
     ]);
     expect(events[1]).toMatchObject({ source: 'fallback', cache: 'error', error: refused });
+  });
+
+  it('lets go of a write the store never finishes, and tries again on the next miss', async () => {
+    vi.useFakeTimers();
+    try {
+      const counted = countingProvider();
+      const { generator, events, running } = offThePage({
+        provider: counted.provider,
+        cache: { get: async () => undefined, set: () => new Promise<void>(() => {}) },
+      });
+
+      await generator.generate(payload());
+      await vi.advanceTimersByTimeAsync(4_999);
+      expect(events).toHaveLength(1);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(events[1]).toMatchObject({ source: 'fallback', cache: 'timeout', background: true });
+      expect(events[1]?.error).toBeInstanceOf(TimeoutError);
+
+      await generator.generate(payload());
+      expect(running).toHaveLength(2);
+      expect(counted.calls).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('keeps the call open until its answer is in the store', async () => {
