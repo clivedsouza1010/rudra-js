@@ -1794,7 +1794,7 @@ describe('the two passes attested adds', () => {
     expect(basisOf(screened)?.reason).toBeNull();
   });
 
-  it.each(['More in Clearance', 'Popular in Last Chance', 'More in Popular Picks'])(
+  it.each(['More in Clearance', 'From Last Chance', 'More in Popular Picks'])(
     "leaves the selector's own sentence alone: %s",
     (reason) => {
       const kept = reconcile(grid([ref('TR-101', { reason })]), {}, new Map([['TR-101', reason]]));

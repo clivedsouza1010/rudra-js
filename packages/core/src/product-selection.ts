@@ -55,7 +55,7 @@ function basisFor(
   if (digest.cartSkus.length > 0) {
     return { basis: 'complements_cart', reason: 'Goes with what is in your cart' };
   }
-  return { basis: 'popular', reason: `Popular in ${product.category}` };
+  return { basis: 'popular', reason: `From ${product.category}` };
 }
 
 export function selectProducts(

@@ -477,7 +477,8 @@ There are six bases, but two of them prove less than their names suggest:
 - `similar_to_current` is checked against the category being browsed.
 - `liked_category` is checked against the categories of products they've bought,
   liked, carted or viewed. Just standing on a category page doesn't count.
-- `popular` claims nothing.
+- `popular` claims nothing, whatever the name says. Core has no data on other
+  shoppers, so its default line just names the category: "From Trail Running".
 - `complements_cart` checks only that the basket isn't empty.
 - `complements_purchase` checks only that the order history isn't empty.
 
