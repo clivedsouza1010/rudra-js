@@ -69,7 +69,7 @@ describe('the deterministic component', () => {
   });
 
   it.each([
-    ['a first-time visitor', {}, 'Popular right now'],
+    ['a first-time visitor', {}, 'You might also like'],
     ['a shopper with a cart', { signals: { cart: [{ sku: 'TR-101' }] } }, 'Goes with your cart'],
     ['a shopper with history', { signals: { likes: [{ sku: 'TR-101' }] } }, 'Picked for you'],
   ])('greets %s with the right headline', (_label, overrides, headline) => {

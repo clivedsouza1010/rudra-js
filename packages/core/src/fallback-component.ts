@@ -7,7 +7,7 @@ const MIN_PICKS_FOR_A_FEATURED_LEAD = 3;
 
 function headlineFor(digest: SignalDigest): { headline: string; subheadline: string | null } {
   if (digest.isColdStart) {
-    return { headline: 'Popular right now', subheadline: null };
+    return { headline: 'You might also like', subheadline: null };
   }
   if (digest.cartSkus.length > 0) {
     return { headline: 'Goes with your cart', subheadline: null };

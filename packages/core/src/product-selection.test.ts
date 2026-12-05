@@ -223,6 +223,7 @@ describe('the stated basis', () => {
   it('claims nothing about a shopper it knows nothing about', () => {
     for (const pick of pickFor()) {
       expect(pick.basis).toBe('popular');
+      expect(pick.reason).toBe(`From ${pick.product.category}`);
     }
   });
 
