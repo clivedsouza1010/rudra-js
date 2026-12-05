@@ -456,6 +456,10 @@ picked by the model. In per-shopper mode the model will pick the order too.
 const generator = createComponentGenerator({ provider, rank: 'given' });
 ```
 
+In cohort mode, a recommender that orders the candidates per shopper gives each
+order a cohort of its own, and each cohort costs its own model call. See
+[Cohorts](#cohorts).
+
 You keep the other checks either way. Core still drops anything the shopper
 shouldn't be shown:
 

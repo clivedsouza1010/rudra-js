@@ -20,6 +20,8 @@ Fields that fail get dropped. Even so some rewordings can slip through if they a
 
 On our benchmark, the default mode uses fewer model calls than generating per shopper.
 
+rudra-js doesn't learn from what other shoppers do, run A/B tests, report clicks or sales per block, or give you a chat UI. You bring the products it can choose from. If a recommender already picks those for you, see [bringing your own ranking](packages/core/README.md#bringing-your-own-ranking) to keep its order in grids and carousels.
+
 > **Status: `0.11.0`, early.** the public API might still change between minor versions before `1.0`.
 
 ## Getting started

@@ -246,8 +246,8 @@ explains.
   image will be shown. An empty link will throw. A link or an image that doesn't end up `http` or
   `https` will also throw.
 - Featured cards look like any other card and banners look the same in all tones, because the basic
-  catalog has no styles for them. As nothing carries the `data-rudra-*` attributes the React block
-  uses for click tracking, you will need to add a query parameter in `hrefForSku` to count clicks.
+  catalog has no styles for them. As nothing carries the `data-rudra-*` attributes your analytics
+  can read from the React block, you will need to add a query parameter in `hrefForSku` to count clicks.
 - Prices are formatted on your server for `locale`. If you leave it out, they will use the default
   locale of the server and not the shopper's. You can also pass `formatPrice` and
   `formatBundlePrice` to format prices yourself.
