@@ -18,12 +18,14 @@ bump may break them.
   serverless host doesn't cut it off after the response. Before, core only used
   it with `waitForModel: false`. The write gets 5 seconds, so a store that hangs
   can't keep the host running.
-- The block core builds without a model no longer claims popularity. Core has no
-  data on other shoppers, and the claim check already drops "most popular" when
-  the model writes it. A shopper with no history now sees "You might also like"
-  instead of "Popular right now". The default line for the `popular` basis is
-  now "From Trail Running" instead of "Popular in Trail Running". The basis
-  keeps its name.
+- Core no longer claims popularity it can't measure. It has no data on other
+  shoppers, and the claim check already drops "most popular" when the model
+  writes it. When core builds the block without a model, a shopper with no
+  history now sees "You might also like" instead of "Popular right now". The
+  default line for the `popular` basis is now "From Trail Running" instead of
+  "Popular in Trail Running". In cohort mode that line also shows on the grid
+  and carousel cards of a block the model wrote, unless the product has its own
+  `reason`. The basis keeps its name.
 
 ### Fixed
 
