@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { z } from 'zod';
 import { generatedSpecSchema, type GeneratedSpec } from '@rudra-js/core';
 import { createAnthropicProvider, type AnthropicProviderOptions } from './anthropic-provider.js';
@@ -58,6 +58,7 @@ const sentBodyOf = (fetch: typeof globalThis.fetch) =>
     tools: { input_schema: { type?: string; required?: string[] } }[];
     tool_choice?: unknown;
     thinking?: { type: string };
+    max_tokens?: number;
   };
 
 describe('the Anthropic adapter', () => {
@@ -347,11 +348,21 @@ describe('the Anthropic adapter', () => {
     );
   });
 
-  it.each([[''], ['   ']])('refuses a model of %j', (model) => {
+  it('types model as a required string', () => {
+    expectTypeOf<AnthropicProviderOptions['model']>().toEqualTypeOf<string>();
+  });
+
+  it.each(['', '   '])('refuses a model of %j', (model) => {
     expect(() => createAnthropicProvider({ apiKey: 'k', model })).toThrow(TypeError);
   });
 
-  it.each([[Number.NaN], [0], [-1], [1.5], [Number.POSITIVE_INFINITY]])(
+  it('names the blank model it refused', () => {
+    expect(() => createAnthropicProvider({ apiKey: 'k', model: '' })).toThrow(
+      new TypeError('model must be a non-empty string, received ""'),
+    );
+  });
+
+  it.each([Number.NaN, 0, -1, 1.5, Number.POSITIVE_INFINITY])(
     'refuses a maxTokens of %s',
     (maxTokens) => {
       expect(() => createAnthropicProvider({ apiKey: 'k', model: MODEL, maxTokens })).toThrow(
@@ -359,6 +370,12 @@ describe('the Anthropic adapter', () => {
       );
     },
   );
+
+  it('names the maxTokens it refused', () => {
+    expect(() => createAnthropicProvider({ apiKey: 'k', model: MODEL, maxTokens: 0 })).toThrow(
+      new RangeError('maxTokens must be a whole number of at least 1, received 0'),
+    );
+  });
 
   it('says an unset environment variable is the likely cause of a NaN maxTokens', () => {
     expect(() =>
@@ -382,7 +399,16 @@ describe('the Anthropic adapter', () => {
       request(),
     );
 
-    expect((sentBodyOf(fetch) as { max_tokens?: number }).max_tokens).toBe(1);
+    expect(sentBodyOf(fetch).max_tokens).toBe(1);
+  });
+
+  it('sends the model it was given, with 8192 max_tokens by default', async () => {
+    const fetch = answer(toolAnswer(spec));
+    await createAnthropicProvider({ apiKey: 'k', model: 'claude-opus-5', fetch }).generate(
+      request(),
+    );
+
+    expect(sentBodyOf(fetch)).toMatchObject({ model: 'claude-opus-5', max_tokens: 8192 });
   });
 
   it('turns thinking off by default, because core budgets 1500ms', async () => {

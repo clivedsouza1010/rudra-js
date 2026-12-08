@@ -2,13 +2,14 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, expectTypeOf, it } from 'vitest';
 import type { ComponentSpec, GeneratedSpec, Product } from '@rudra-js/core';
 import { RudraComponent } from './rudra-component.js';
 import {
   defaultFormatBundlePrice,
   defaultHrefForSku,
   type BlockRenderContext,
+  type ProductLookup,
 } from './render-context.js';
 import { defaultRegistry, extendRegistry, type BlockRegistry } from './registry.js';
 
@@ -740,6 +741,11 @@ describe('what a custom renderer sees of the catalog', () => {
   });
   const both = gridSpec([reference('SOLD'), reference('OK')]);
 
+  it('types the view as a ProductLookup, which a Map also satisfies', () => {
+    expectTypeOf<BlockRenderContext['products']>().toEqualTypeOf<ProductLookup>();
+    expectTypeOf<Map<string, Product>>().toExtend<ProductLookup>();
+  });
+
   it('shows a custom renderer a sold-out row as missing, like the built-in ones', () => {
     const catalog = [product('SOLD', { isInStock: false }), product('OK')];
 
@@ -752,7 +758,7 @@ describe('what a custom renderer sees of the catalog', () => {
   it("hides a sold-out row even when the host's own lookup says it has it", () => {
     const soldOut = product('SOLD', { isInStock: false });
     const lookup = {
-      get: (sku: string) => (sku === 'SOLD' ? soldOut : sku === 'OK' ? product('OK') : undefined),
+      get: (sku: string) => (sku === 'SOLD' ? soldOut : product(sku)),
       has: () => true,
     };
 
@@ -762,13 +768,13 @@ describe('what a custom renderer sees of the catalog', () => {
   });
 
   it('still shows a product whose row has no isInStock field', () => {
-    const { isInStock: _omitted, ...bare } = product('SOLD');
-    const catalog = [bare as unknown as Product, product('OK')];
+    const { isInStock: _omitted, ...bare } = product('UNFLAGGED');
+    const catalog = [bare as unknown as Product];
 
-    render(both, { products: catalog, registry });
+    render(gridSpec([reference('UNFLAGGED')]), { products: catalog, registry });
 
-    expect(seen.SOLD?.got).toBe(catalog[0]);
-    expect(seen.SOLD?.has).toBe(true);
+    expect(seen.UNFLAGGED?.got).toBe(catalog[0]);
+    expect(seen.UNFLAGGED?.has).toBe(true);
   });
 });
 
@@ -826,7 +832,7 @@ describe('what a catalog may be', () => {
       map: (project: (entry: Product) => unknown) => CATALOG.map(project),
     };
 
-    const markup = render(gridSpec(), { products: keyedAndMappable });
+    const markup = html(<RudraComponent spec={gridSpec()} products={keyedAndMappable} />);
 
     expect(markup).toContain('Product TR-101');
     expect(markup).not.toContain('undefined');
