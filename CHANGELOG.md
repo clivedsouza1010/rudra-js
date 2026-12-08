@@ -51,6 +51,16 @@ bump may break them.
   follow. A renderer that showed sold-out rows on purpose has to read them from
   your own catalog.
 
+### Removed
+
+- From `@rudra-js/core` thirteen pipeline internals are no longer exported:
+  `buildDigest`, `toCohortDigest`, `DIGEST_LIMITS`, `SignalDigest`,
+  `CategoryAffinity`, `InteractionCount`, `ViewedProduct`, `reconcileSpec`,
+  `ReconcileResult`, `selectProducts`, `ProductPick`, `buildPrompt` and
+  `PromptPair`. Nothing outside the package imported them except the demo,
+  where `PromptPair` became `Pick<ProviderRequest, 'system' | 'user'>`.
+  `RankOrder` stays. After 1.0 taking those away would be a breaking change.
+
 ## [0.11.1] - 2026-12-05
 
 ### Changed
