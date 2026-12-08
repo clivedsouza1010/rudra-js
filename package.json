@@ -37,6 +37,7 @@
     "prettier": "^3.9.6",
     "tsx": "^4.23.13",
     "typescript": "^7.0.2",
+    "typescript-floor": "npm:typescript@5.5.4",
     "vitest": "^5.0.0"
   }
 }
