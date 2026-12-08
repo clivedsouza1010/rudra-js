@@ -55,6 +55,10 @@ bump may break them.
   process, and now throws a `TypeError`. To screen more phrases, pass
   `bannedPhrases` in the facts you give `verify`. That list applies to that
   call only.
+- **Breaking.** The `FIELD_LIMITS` caps are typed `number` instead of their
+  literal values, so a cap can rise in a minor without changing the type. The
+  values are the same. Code that relied on the literal types breaks, like
+  `const max: 12 = FIELD_LIMITS.maxItems`.
 
 ### Removed
 
