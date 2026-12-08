@@ -36,9 +36,10 @@ bump may break them.
 - **Breaking.** `BlockRenderContext.products` is a `ProductLookup` instead of a
   `ReadonlyMap`, so a custom renderer can call only `get` and `has`. The README
   told hosts to pass a get/has view cast to `ReadonlyMap`, and a renderer that
-  called `.size` or iterated the map threw at runtime on exactly that view.
-  Iterate the block's items instead. The `as unknown as ReadonlyMap` cast is no
-  longer needed.
+  called `.size` or iterated the map threw at runtime on exactly that view. To
+  show the products a block names, look each one up with `get`. A renderer that
+  needs the whole catalog should read it from your own code, not the context.
+  The `as unknown as ReadonlyMap` cast is no longer needed.
 - **Breaking.** Custom renderers no longer see sold-out rows.
   `context.products.get` returns `undefined`, and `has` returns `false`, for a
   product with `isInStock: false`, the same rule the built-in renderers already
