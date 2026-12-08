@@ -774,7 +774,7 @@ describe('what a catalog may be', () => {
       get: (sku: string) => CATALOG.find((entry) => entry.sku === sku),
       has: (sku: string) => CATALOG.some((entry) => entry.sku === sku),
       map: (project: (entry: Product) => unknown) => CATALOG.map(project),
-    } as unknown as ReadonlyMap<string, Product>;
+    };
 
     const markup = render(gridSpec(), { products: keyedAndMappable });
 

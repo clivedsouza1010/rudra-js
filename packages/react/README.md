@@ -208,9 +208,8 @@ or body will need an in-stock SKU in your catalog to get there.
 `products` has to be a list of products, or anything keyed by SKU that answers `get(sku)` and
 `has(sku)`. This means you can use a `Map` or your own index. The renderers will only ever call
 `get`. `has` is how the component tells a keyed catalog from a list. If your catalog is too big to
-copy into a `Map` on every request, pass a view of your store instead. This prop is typed as a
-`ReadonlyMap`. In TypeScript that means your view has to either implement `ReadonlyMap` or be cast
-with `as unknown as ReadonlyMap<string, Product>`.
+copy into a `Map` on every request, pass a view of your store instead. The prop is typed
+`ProductLookup`, so any object with those two methods type-checks with no cast.
 
 You can also pass a `Map` from a worker or a `node:vm` sandbox, even though it fails
 `instanceof Map`.

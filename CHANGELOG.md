@@ -10,6 +10,12 @@ bump may break them.
 
 ## [Unreleased]
 
+### Added
+
+- `ProductLookup`, the get/has shape of a keyed catalog, exported from
+  `@rudra-js/core/schemas` and `@rudra-js/react`. `findSellableProduct`
+  accepts it.
+
 ### Changed
 
 - **Breaking.** `@rudra-js/anthropic` no longer picks a model for you. `model`
@@ -25,6 +31,12 @@ bump may break them.
   `Number()` of an unset environment variable) fired after about 1ms, so every
   page fell back. A misspelled `generation` like `'Cohort'` ran per shopper and
   sent each shopper's full signals to the model.
+- **Breaking.** `BlockRenderContext.products` is a `ProductLookup` instead of a
+  `ReadonlyMap`, so a custom renderer can call only `get` and `has`. The README
+  told hosts to pass a get/has view cast to `ReadonlyMap`, and a renderer that
+  called `.size` or iterated the map threw at runtime on exactly that view.
+  Iterate the block's items instead. The `as unknown as ReadonlyMap` cast is no
+  longer needed.
 
 ## [0.11.1] - 2026-12-05
 

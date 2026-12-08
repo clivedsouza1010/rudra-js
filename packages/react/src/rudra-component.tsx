@@ -5,6 +5,7 @@ import {
   defaultHrefForSku,
   findSellableProduct,
   type BlockRenderContext,
+  type ProductLookup,
 } from './render-context.js';
 import { defaultRegistry, type BlockRegistry } from './registry.js';
 
@@ -21,14 +22,14 @@ export interface RudraComponentProps {
   className?: string;
 }
 
-export type ProductCatalog = readonly Product[] | ReadonlyMap<string, Product>;
+export type ProductCatalog = readonly Product[] | ProductLookup;
 
-function isKeyedBySku(catalog: ProductCatalog): catalog is ReadonlyMap<string, Product> {
+function isKeyedBySku(catalog: ProductCatalog): catalog is ProductLookup {
   const candidate = catalog as { get?: unknown; has?: unknown };
   return typeof candidate.get === 'function' && typeof candidate.has === 'function';
 }
 
-function toProductMap(catalog: ProductCatalog): ReadonlyMap<string, Product> {
+function toProductLookup(catalog: ProductCatalog): ProductLookup {
   if (isKeyedBySku(catalog)) return catalog;
   if (typeof (catalog as { map?: unknown }).map !== 'function') {
     throw new TypeError(
@@ -104,7 +105,7 @@ export function RudraComponent({
   className,
 }: RudraComponentProps) {
   const context: BlockRenderContext = {
-    products: toProductMap(products),
+    products: toProductLookup(products),
     bundles: new Map((bundles ?? []).map((bundle) => [bundle.id, bundle])),
     hrefForSku,
     formatPrice: formatPrice ?? ((product) => defaultFormatPrice(product, locale)),

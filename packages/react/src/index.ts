@@ -16,6 +16,7 @@ export {
   defaultFormatPrice,
   defaultHrefForSku,
   type BlockRenderContext,
+  type ProductLookup,
 } from './render-context.js';
 
 export { ProductCard } from './blocks/product-card.js';
