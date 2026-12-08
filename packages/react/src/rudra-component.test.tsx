@@ -269,11 +269,11 @@ describe('what the markup says about itself', () => {
   it('separates a banner tone from the tone of the component', () => {
     const markup = render(
       spec([{ kind: 'banner', tone: 'promo', text: 'Free returns', ctaLabel: null }], {
-        tone: 'urgent',
+        tone: 'editorial',
       }),
     );
 
-    expect(markup).toContain('data-rudra-tone="urgent"');
+    expect(markup).toContain('data-rudra-tone="editorial"');
     expect(markup).toContain('data-rudra-banner-tone="promo"');
   });
 
@@ -295,7 +295,7 @@ describe('the component as a whole', () => {
         { kind: 'hero', headline: 'Trail season', body: null, sku: 'TR-101', ctaLabel: 'Shop' },
         { kind: 'grid', title: 'For you', columns: 3, items: [reference('TR-102')] },
         { kind: 'carousel', title: 'Start here', items: [reference('TR-101')] },
-        { kind: 'banner', tone: 'restock', text: 'Back in stock', ctaLabel: null },
+        { kind: 'banner', tone: 'info', text: 'Free returns', ctaLabel: null },
         { kind: 'copy', title: 'Why these', body: 'Built for wet rock.' },
       ]),
     );
@@ -635,7 +635,7 @@ describe('the styling contract', () => {
             items: [reference('TR-101', { emphasis: 'featured', badge: 'New' })],
           },
           { kind: 'carousel', title: 'Start here', items: [reference('TR-102')] },
-          { kind: 'banner', tone: 'restock', text: 'Back in stock', ctaLabel: 'See more' },
+          { kind: 'banner', tone: 'info', text: 'Free returns', ctaLabel: 'See more' },
           { kind: 'copy', title: 'Why these', body: 'Built for wet rock.' },
           {
             kind: 'bundle',
@@ -700,7 +700,7 @@ describe('the styling contract', () => {
   it('puts a banner call to action on its own class, not the body text one', () => {
     const markup = everything();
 
-    expect(markup).toContain('<span class="rudra-banner__text">Back in stock</span>');
+    expect(markup).toContain('<span class="rudra-banner__text">Free returns</span>');
     expect(markup).toContain('<span class="rudra-banner__cta">See more</span>');
   });
 

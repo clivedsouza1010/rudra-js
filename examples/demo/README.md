@@ -44,7 +44,7 @@ package emits inside an otherwise styled page. `?styles=off` on any product URL 
 All four sections have a transcript for two pages, both for shopper S-0001: RJ-00001, a backpack,
 and RJ-00107, a headlamp. A shopper whose prompt is the same replays them too. Any other page or
 shopper gets core's own picks in a section with no transcript. `replay-miss.test.ts` checks all four
-sections of the RJ-00001 page.
+sections of both pages.
 
 ## Running it
 
@@ -106,7 +106,7 @@ section that missed. A section that still replays prints nothing.
 2. Run just that page in record mode: `RUDRA_DEMO_MODE=record npm run dev --workspace @rudra-js/example-demo`, then visit it.
 3. Check that `git status --short examples/demo/recordings/` shows each orphan from step 1
    deleted, and one new file for each `no recording` path step 1 printed, with the same names.
-4. Run `npm test`. `replay-miss.test.ts` will check just the RJ-00001 / S-0001 page.
+4. Run `npm test`. `replay-miss.test.ts` checks all four sections of both pages, for S-0001.
 5. Commit the new files and the deletions.
 
 You will find the whole prompt in a transcript: the system half, the user half and the model's

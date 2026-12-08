@@ -69,6 +69,16 @@ describe('the cached half', () => {
 });
 
 describe('the vocabulary the model is shown', () => {
+  it.each(['"urgent"', '"urgency"', '"restock"'])('never offers the removed tone %s', (tone) => {
+    expect(SYSTEM_PROMPT).not.toContain(tone);
+  });
+
+  it('still warns that enthusiasm reads as noise without history', () => {
+    expect(asOneLine(SYSTEM_PROMPT)).toContain(
+      '"enthusiastic" reads as noise to a shopper with no history',
+    );
+  });
+
   it.each([
     ['recommendation bases', RECOMMENDATION_BASES],
     ['tones', TONES],

@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
-export const TONES = ['neutral', 'enthusiastic', 'urgent', 'editorial'] as const;
+export const TONES = ['neutral', 'enthusiastic', 'editorial'] as const;
 
-export const BANNER_TONES = ['info', 'promo', 'urgency', 'restock'] as const;
+export const BANNER_TONES = ['info', 'promo'] as const;
 
 export const EMPHASIS = ['normal', 'featured'] as const;
 
