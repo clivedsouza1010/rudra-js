@@ -97,6 +97,7 @@ If a price isn't a finite number, rendering will throw an error.
 
 Any row with `isInStock: false` counts as a row that isn't there. Its cards are dropped. If a hero
 names it, the hero will lose its link. If a bundle has it as a member, the bundle will disappear.
+Custom renderers see it the same way, because `context.products.get` returns `undefined` for it.
 Core will only name products that were in stock in the data you sent it. But this catalog is read
 later, so it may be the fresher of the two.
 
@@ -208,9 +209,9 @@ or body will need an in-stock SKU in your catalog to get there.
 `products` has to be a list of products, or anything keyed by SKU that answers `get(sku)` and
 `has(sku)`. This means you can use a `Map` or your own index. The renderers will only ever call
 `get`. `has` is how the component tells a keyed catalog from a list. If your catalog is too big to
-copy into a `Map` on every request, pass a view of your store instead. This prop is typed as a
-`ReadonlyMap`. In TypeScript that means your view has to either implement `ReadonlyMap` or be cast
-with `as unknown as ReadonlyMap<string, Product>`.
+copy into a `Map` on every request, pass a view of your store instead. A keyed catalog is typed
+`ProductLookup`: `get(sku)` returns a `Product` or `undefined`, and `has(sku)` returns a boolean.
+Any object with those two methods type-checks with no cast.
 
 You can also pass a `Map` from a worker or a `node:vm` sandbox, even though it fails
 `instanceof Map`.

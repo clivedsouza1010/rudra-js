@@ -4,10 +4,12 @@ export function defaultHrefForSku(sku: string): string {
   return `/product/${encodeURIComponent(sku)}`;
 }
 
-export function findSellableProduct(
-  products: ReadonlyMap<string, Product>,
-  sku: string,
-): Product | undefined {
+export interface ProductLookup {
+  get(sku: string): Product | undefined;
+  has(sku: string): boolean;
+}
+
+export function findSellableProduct(products: ProductLookup, sku: string): Product | undefined {
   const product = products.get(sku);
   return product?.isInStock === false ? undefined : product;
 }

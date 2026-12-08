@@ -22,13 +22,16 @@ export interface MemorySpecCacheOptions {
   now?: () => number;
 }
 
-function assertFiniteAtLeastZero(name: string, value: number): void {
+export function assertFiniteAtLeastZero(name: string, value: number): void {
   if (Number.isFinite(value) && value >= 0) return;
 
   const hint = Number.isNaN(value)
     ? ' (a common cause is Number() on an environment variable that is not set)'
     : '';
-  throw new RangeError(`${name} must be a finite number of at least 0, received ${value}${hint}`);
+  const received = typeof value === 'string' ? JSON.stringify(value) : value;
+  throw new RangeError(
+    `${name} must be a finite number of at least 0, received ${received}${hint}`,
+  );
 }
 
 interface CacheEntry {

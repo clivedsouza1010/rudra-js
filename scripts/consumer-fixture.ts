@@ -7,7 +7,13 @@ import {
   productSchema,
   type ComponentSpec,
 } from '@rudra-js/core';
-import { RudraComponent, defaultFormatBundlePrice, type ProductCatalog } from '@rudra-js/react';
+import type { ProductLookup as CoreProductLookup } from '@rudra-js/core/schemas';
+import {
+  RudraComponent,
+  defaultFormatBundlePrice,
+  type ProductCatalog,
+  type ProductLookup,
+} from '@rudra-js/react';
 import { createAnthropicProvider } from '@rudra-js/anthropic';
 import { verify, type Facts } from '@rudra-js/attested';
 import type { RudraRecommendationsOptions } from '@rudra-js/a2ui';
@@ -68,6 +74,19 @@ if (!markup.includes('$174.00')) {
   throw new Error(`rendered markup has no price in it: ${markup.slice(0, 200)}`);
 }
 
+const coreLookup: CoreProductLookup = {
+  get: (sku) => products.find((entry) => entry.sku === sku),
+  has: (sku) => products.some((entry) => entry.sku === sku),
+};
+const lookup: ProductLookup = coreLookup;
+const lookupMarkup = renderToStaticMarkup(
+  createElement(RudraComponent, { spec, products: lookup, locale: 'en-US' }),
+);
+
+if (!lookupMarkup.includes('$174.00')) {
+  throw new Error(`a get/has catalog rendered no price: ${lookupMarkup.slice(0, 200)}`);
+}
+
 const bundleSpec: ComponentSpec = {
   ...spec,
   blocks: [{ kind: 'bundle', title: 'Get set up', body: null, ctaLabel: null, bundleId: 'BUN-1' }],
@@ -107,6 +126,7 @@ if (defaultFormatBundlePrice(firstBundle).length === 0) {
 
 const anthropicProvider = createAnthropicProvider({
   apiKey: 'not-a-real-key',
+  model: 'claude-sonnet-5',
   fetch: async () => new Response('{}'),
 });
 if (typeof anthropicProvider.name !== 'string' || typeof anthropicProvider.model !== 'string') {

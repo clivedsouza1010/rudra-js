@@ -71,6 +71,16 @@ describe('findSellableProduct', () => {
     expect(findSellableProduct(products, 'TR-999')).toBeUndefined();
   });
 
+  it('reads any object with get and has, not only a Map', () => {
+    const lookup = {
+      get: (sku: string) => (sku === 'A' ? PRODUCT : undefined),
+      has: (sku: string) => sku === 'A',
+    };
+
+    expect(findSellableProduct(lookup, 'A')).toBe(PRODUCT);
+    expect(findSellableProduct(lookup, 'B')).toBeUndefined();
+  });
+
   it('finds a product with no stock flag, as the schema reads it as in stock', () => {
     const unflagged = { ...PRODUCT, sku: 'TR-103', isInStock: undefined } as unknown as Product;
 

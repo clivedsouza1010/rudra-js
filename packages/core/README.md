@@ -127,6 +127,11 @@ out.
 | `waitUntil`      | Gets the cache write left running when the page is sent, and with `waitForModel: false` the model call. | none                      |
 | `onEvent`        | Called once per `generate`, and once per call behind a page. If your function throws, core ignores it.  | none                      |
 
+The generator checks the timeouts, `generation` and `rank` when you create it.
+It throws a `RangeError` naming the option if a timeout isn't a finite number
+from 0 to 2147483647, or if `generation` or `rank` isn't one of the values in
+the table.
+
 ## `tracking-input`
 
 This is the boundary between your app and rudra-js. You own your tracking

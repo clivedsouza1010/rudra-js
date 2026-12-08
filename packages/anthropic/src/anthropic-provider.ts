@@ -8,7 +8,7 @@ import type {
 
 export interface AnthropicProviderOptions {
   apiKey: string;
-  model?: string;
+  model: string;
   maxTokens?: number;
   baseUrl?: string;
   workspaceId?: string;
@@ -52,13 +52,27 @@ function isSpecToolUse(block: unknown): block is ToolUseBlock {
 }
 
 export function createAnthropicProvider(options: AnthropicProviderOptions): ComponentProvider {
-  const model = options.model ?? 'claude-sonnet-5';
+  if (typeof options.model !== 'string' || options.model.trim() === '') {
+    throw new TypeError(
+      `model must be a non-empty string, received ${JSON.stringify(options.model)}`,
+    );
+  }
+  const model = options.model;
+  const maxTokens = options.maxTokens ?? 8192;
+  if (!Number.isSafeInteger(maxTokens) || maxTokens < 1) {
+    const hint = Number.isNaN(maxTokens)
+      ? ' (a common cause is Number() on an environment variable that is not set)'
+      : '';
+    const received = typeof maxTokens === 'string' ? JSON.stringify(maxTokens) : maxTokens;
+    throw new RangeError(
+      `maxTokens must be a whole number of at least 1, received ${received}${hint}`,
+    );
+  }
   const thinking =
     options.thinking === undefined ? { type: 'disabled' as const } : options.thinking;
   const call = options.fetch ?? globalThis.fetch;
   let baseUrl = options.baseUrl ?? 'https://api.anthropic.com';
   while (baseUrl.endsWith('/')) baseUrl = baseUrl.slice(0, -1);
-  const maxTokens = options.maxTokens ?? 8192;
 
   return {
     name: 'anthropic',
