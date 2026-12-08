@@ -25,16 +25,6 @@ export {
 } from './tracking-input.js';
 
 export {
-  DIGEST_LIMITS,
-  buildDigest,
-  toCohortDigest,
-  type CategoryAffinity,
-  type InteractionCount,
-  type SignalDigest,
-  type ViewedProduct,
-} from './signal-digest.js';
-
-export {
   BANNER_TONES,
   EMPHASIS,
   RECOMMENDATION_BASES,
@@ -62,8 +52,7 @@ export {
   type SpecSource,
 } from './component-spec.js';
 
-export { reconcileSpec, type ReconcileResult } from './reconciliation.js';
-export { selectProducts, type ProductPick, type RankOrder } from './product-selection.js';
+export type { RankOrder } from './product-selection.js';
 
 export {
   createFixedSpecProvider,
@@ -80,8 +69,6 @@ export {
   type MemorySpecCacheOptions,
   type SpecCache,
 } from './spec-cache.js';
-
-export { buildPrompt, type PromptPair } from './model-prompt.js';
 
 export {
   createComponentGenerator,

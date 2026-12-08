@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
   bundleSchema,
   FIELD_LIMITS,
@@ -225,6 +225,38 @@ describe.each(capCases)('the cap on %s', (_label, cap, build) => {
 
   it(`rejects one past ${cap}`, () => {
     expect(safeParseTrackingInput(build(FIELD_LIMITS[cap] + 1)).success).toBe(false);
+  });
+});
+
+describe('FIELD_LIMITS', () => {
+  it('is frozen, so one caller cannot loosen validation for the whole process', () => {
+    expect(Object.isFrozen(FIELD_LIMITS)).toBe(true);
+    expect(() => {
+      (FIELD_LIMITS as { metaEntries: number }).metaEntries = 1000;
+    }).toThrow(TypeError);
+  });
+
+  it('types each cap as a number, so raising one does not change the type', () => {
+    expectTypeOf(FIELD_LIMITS).toEqualTypeOf<
+      Readonly<
+        Record<
+          | 'identifier'
+          | 'shortText'
+          | 'searchQuery'
+          | 'tag'
+          | 'tagsPerProduct'
+          | 'metaEntries'
+          | 'signalsPerCategory'
+          | 'candidates'
+          | 'productsPerBundle'
+          | 'bundles'
+          | 'localeTag'
+          | 'maxItems'
+          | 'reason',
+          number
+        >
+      >
+    >();
   });
 });
 

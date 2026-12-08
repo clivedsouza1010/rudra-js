@@ -522,4 +522,9 @@ describe('BANNED_PHRASES', () => {
       expect(BANNED_PHRASES, `${phrase} is missing`).toContain(phrase);
     }
   });
+
+  it('is frozen, so one caller cannot change the screen for the whole process', () => {
+    expect(Object.isFrozen(BANNED_PHRASES)).toBe(true);
+    expect(() => (BANNED_PHRASES as string[]).push('bargain')).toThrow(TypeError);
+  });
 });

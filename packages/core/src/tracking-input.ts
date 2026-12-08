@@ -1,6 +1,20 @@
 import { z } from 'zod';
 
-export const FIELD_LIMITS = {
+export const FIELD_LIMITS: Readonly<{
+  identifier: number;
+  shortText: number;
+  searchQuery: number;
+  tag: number;
+  tagsPerProduct: number;
+  metaEntries: number;
+  signalsPerCategory: number;
+  candidates: number;
+  productsPerBundle: number;
+  bundles: number;
+  localeTag: number;
+  maxItems: number;
+  reason: number;
+}> = Object.freeze({
   identifier: 128,
   shortText: 200,
   searchQuery: 200,
@@ -14,7 +28,7 @@ export const FIELD_LIMITS = {
   localeTag: 35,
   maxItems: 12,
   reason: 120,
-} as const;
+});
 
 const RESERVED_META_KEY = '__proto__';
 

@@ -50,6 +50,33 @@ bump may break them.
   product with `isInStock: false`, the same rule the built-in renderers already
   follow. A renderer that showed sold-out rows on purpose has to read them from
   your own catalog.
+- **Breaking.** `BANNED_PHRASES` in `@rudra-js/attested` is now frozen. `verify`
+  reads it on every call, so a `push` onto it changed the screen for the whole
+  process, and now throws a `TypeError`. To screen more phrases, pass
+  `bannedPhrases` in the facts you give `verify`. That list applies to that
+  call only.
+- **Breaking.** The `FIELD_LIMITS` caps are typed `number` instead of their
+  literal values, so a cap can rise in a minor without changing the type. The
+  values are the same. Code that relied on the literal types breaks, like
+  `const max: 12 = FIELD_LIMITS.maxItems`.
+  `FIELD_LIMITS` is also frozen. `metaEntries` was read on every parse, so
+  assigning to a cap changed validation for the whole process. Assigning to one
+  now throws.
+
+### Removed
+
+- From `@rudra-js/core` thirteen pipeline internals are no longer exported:
+  `buildDigest`, `toCohortDigest`, `DIGEST_LIMITS`, `SignalDigest`,
+  `CategoryAffinity`, `InteractionCount`, `ViewedProduct`, `reconcileSpec`,
+  `ReconcileResult`, `selectProducts`, `ProductPick`, `buildPrompt` and
+  `PromptPair`. If you typed something as `PromptPair`, use
+  `Pick<ProviderRequest, 'system' | 'user'>`. The rest have no public
+  replacement. `RankOrder` stays. After 1.0 taking those away would be a
+  breaking change.
+- `@rudra-js/attested` no longer exports `foldLookalikes`. `verify` still uses
+  it inside the package. `listLookalikeReadings(text)` stays exported and
+  returns the readings of the text that the screen checks, folded two ways
+  (plus a third when the text holds a Cyrillic palochka).
 
 ## [0.11.1] - 2026-12-05
 

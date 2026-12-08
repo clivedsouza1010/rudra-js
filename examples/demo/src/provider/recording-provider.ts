@@ -1,12 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type {
-  ComponentProvider,
-  PromptPair,
-  ProviderRequest,
-  ProviderResult,
-} from '@rudra-js/core';
+import type { ComponentProvider, ProviderRequest, ProviderResult } from '@rudra-js/core';
 
 interface Transcript {
   model: string;
@@ -15,7 +10,11 @@ interface Transcript {
   result: ProviderResult;
 }
 
-export function transcriptPath(directory: string, model: string, prompt: PromptPair): string {
+export function transcriptPath(
+  directory: string,
+  model: string,
+  prompt: Pick<ProviderRequest, 'system' | 'user'>,
+): string {
   const name = createHash('sha256')
     .update(JSON.stringify({ model, system: prompt.system, user: prompt.user }))
     .digest('hex')

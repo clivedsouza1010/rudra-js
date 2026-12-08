@@ -1,6 +1,6 @@
 import { stripInvisible, stripMarks } from './hidden.js';
 
-export const BANNED_PHRASES: readonly string[] = [
+export const BANNED_PHRASES: readonly string[] = Object.freeze([
   'cheap',
   'cheaper',
   'cheapest',
@@ -126,7 +126,7 @@ export const BANNED_PHRASES: readonly string[] = [
   'climate positive',
   'carbon offset',
   'zero waste',
-];
+]);
 
 const CONFUSABLES: Record<string, string> = {
   а: 'a',
