@@ -22,7 +22,7 @@ export interface MemorySpecCacheOptions {
   now?: () => number;
 }
 
-function assertFiniteAtLeastZero(name: string, value: number): void {
+export function assertFiniteAtLeastZero(name: string, value: number): void {
   if (Number.isFinite(value) && value >= 0) return;
 
   const hint = Number.isNaN(value)

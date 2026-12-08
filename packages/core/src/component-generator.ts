@@ -15,6 +15,7 @@ import { fitCohortSpec } from './fit-to-shopper.js';
 import { buildDigest, toCohortDigest, type SignalDigest } from './signal-digest.js';
 import {
   cachedSpecSchema,
+  assertFiniteAtLeastZero,
   createMemorySpecCache,
   isNullSpecCache,
   specCacheKey,
@@ -137,16 +138,23 @@ export function createComponentGenerator(
   options: ComponentGeneratorOptions = {},
 ): ComponentGenerator {
   const generation = options.generation ?? 'cohort';
+  const rank = options.rank ?? 'signals';
   const waitForModel = options.waitForModel ?? true;
+  const modelTimeoutMs = options.modelTimeoutMs ?? (waitForModel ? 1_500 : 30_000);
+  const cacheTimeoutMs = options.cacheTimeoutMs ?? 50;
+  assertOneOf('generation', generation, ['cohort', 'per-shopper']);
+  assertOneOf('rank', rank, ['signals', 'given']);
+  assertTimerDelay('modelTimeoutMs', modelTimeoutMs);
+  assertTimerDelay('cacheTimeoutMs', cacheTimeoutMs);
   if (!waitForModel) assertPagesCanBeServed(generation, options.cache);
 
   const settings: Settings = {
     provider: options.provider ?? null,
     cache: options.cache ?? createMemorySpecCache(),
     generation,
-    rank: options.rank ?? 'signals',
-    modelTimeoutMs: options.modelTimeoutMs ?? (waitForModel ? 1_500 : 30_000),
-    cacheTimeoutMs: options.cacheTimeoutMs ?? 50,
+    rank,
+    modelTimeoutMs,
+    cacheTimeoutMs,
     waitForModel,
     waitUntil: options.waitUntil,
     onEvent: options.onEvent,
@@ -157,6 +165,20 @@ export function createComponentGenerator(
     generate: (draft) => generate(settings, draft),
     generateDeterministic: (draft) => generateDeterministic(settings, draft),
   };
+}
+
+function assertTimerDelay(name: string, value: number): void {
+  assertFiniteAtLeastZero(name, value);
+  if (value > 2_147_483_647) {
+    throw new RangeError(`${name} must be at most 2147483647 (about 24.8 days), received ${value}`);
+  }
+}
+
+function assertOneOf(name: string, value: string, allowed: readonly string[]): void {
+  if (allowed.includes(value)) return;
+  throw new RangeError(
+    `${name} must be ${allowed.map((a) => `'${a}'`).join(' or ')}, received ${JSON.stringify(value)}`,
+  );
 }
 
 function assertPagesCanBeServed(

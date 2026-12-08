@@ -1217,6 +1217,65 @@ describe('with waitForModel: false', () => {
   });
 });
 
+describe('checking its options', () => {
+  it.each([
+    ['modelTimeoutMs', Number.NaN],
+    ['modelTimeoutMs', -1],
+    ['modelTimeoutMs', Number.POSITIVE_INFINITY],
+    ['modelTimeoutMs', 2_147_483_648],
+    ['cacheTimeoutMs', Number.NaN],
+    ['cacheTimeoutMs', -1],
+    ['cacheTimeoutMs', Number.POSITIVE_INFINITY],
+    ['cacheTimeoutMs', 2_147_483_648],
+  ])('refuses %s of %s, which a timer would fire after about 1ms', (name, value) => {
+    expect(() => createComponentGenerator({ [name]: value })).toThrow(
+      new RegExp(`^${name} must be`),
+    );
+    expect(() => createComponentGenerator({ [name]: value })).toThrow(RangeError);
+  });
+
+  it('says an unset environment variable is the likely cause of a NaN timeout', () => {
+    expect(() => createComponentGenerator({ modelTimeoutMs: Number.NaN })).toThrow(
+      /environment variable/,
+    );
+  });
+
+  it('accepts timeouts from 0 to 2147483647', () => {
+    expect(() =>
+      createComponentGenerator({ modelTimeoutMs: 0, cacheTimeoutMs: 2_147_483_647 }),
+    ).not.toThrow();
+  });
+
+  it('refuses a generation it does not know, rather than running per shopper', () => {
+    expect(() => createComponentGenerator({ generation: 'Cohort' as 'cohort' })).toThrow(
+      new RangeError(`generation must be 'cohort' or 'per-shopper', received "Cohort"`),
+    );
+  });
+
+  it('refuses a misspelled generation before the waitForModel check can let it through', () => {
+    expect(() =>
+      createComponentGenerator({ waitForModel: false, generation: 'Cohort' as 'cohort' }),
+    ).toThrow(/^generation must be/);
+  });
+
+  it('refuses a rank it does not know', () => {
+    expect(() => createComponentGenerator({ rank: 'Signals' as 'signals' })).toThrow(
+      new RangeError(`rank must be 'signals' or 'given', received "Signals"`),
+    );
+  });
+
+  it('takes the defaults for options that are present but undefined', () => {
+    expect(() =>
+      createComponentGenerator({
+        generation: undefined,
+        rank: undefined,
+        modelTimeoutMs: undefined,
+        cacheTimeoutMs: undefined,
+      } as unknown as ComponentGeneratorOptions),
+    ).not.toThrow();
+  });
+});
+
 describe('generateDeterministic', () => {
   it('never consults the model, even when one is configured', async () => {
     const counted = countingProvider();

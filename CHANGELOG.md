@@ -19,6 +19,12 @@ bump may break them.
   now also throws when it's created if `model` is missing or blank, or if
   `maxTokens` isn't a whole number of at least 1. Before, those settings failed
   every call.
+- **Breaking.** `createComponentGenerator` now checks `modelTimeoutMs`,
+  `cacheTimeoutMs`, `generation` and `rank` when it's created, and throws a
+  RangeError naming the bad one. Before, a timeout of `NaN` (for example
+  `Number()` of an unset environment variable) fired after about 1ms, so every
+  page fell back. A misspelled `generation` like `'Cohort'` ran per shopper and
+  sent each shopper's full signals to the model.
 
 ## [0.11.1] - 2026-12-05
 
