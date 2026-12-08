@@ -19,15 +19,17 @@ bump may break them.
 ### Changed
 
 - **Breaking.** `@rudra-js/anthropic` no longer picks a model for you. `model`
-  is required. The old default, `claude-sonnet-5`, will be retired during 1.x,
+  is required. The old default, `claude-sonnet-5`, will probably be retired during 1.x,
   and every page on it would then quietly serve the fallback. Pass
   `model: 'claude-sonnet-5'` to keep the same request. `createAnthropicProvider`
   now also throws when it's created if `model` is missing or blank, or if
-  `maxTokens` isn't a whole number of at least 1. Before, those settings failed
-  every call.
+  `maxTokens` isn't a whole number of at least 1. A numeric string such as
+  `'1024'` throws too, so wrap env values in `Number()`. Before, a blank `model`
+  or a bad `maxTokens` failed every call.
 - **Breaking.** `createComponentGenerator` now checks `modelTimeoutMs`,
   `cacheTimeoutMs`, `generation` and `rank` when it's created, and throws a
-  RangeError naming the bad one. Before, a timeout of `NaN` (for example
+  RangeError naming the bad one. A numeric string such as `'1500'` throws too,
+  so wrap env values in `Number()`. Before, a timeout of `NaN` (for example
   `Number()` of an unset environment variable) fired after about 1ms, so every
   page fell back. A misspelled `generation` like `'Cohort'` ran per shopper and
   sent each shopper's full signals to the model.
