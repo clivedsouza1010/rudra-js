@@ -81,4 +81,8 @@ describe('release manifests', () => {
       }
     }
   });
+
+  it('the README Status line names the version', () => {
+    expect(read('README.md')).toContain(`**Status: \`${version}\``);
+  });
 });

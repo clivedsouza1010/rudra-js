@@ -180,10 +180,10 @@ places:
 
 - `version` in the root manifest, in all of the `packages/*/package.json` files and in
   `examples/demo/package.json`.
-- All the peer ranges that packages declare on their siblings. `^0.5.0` becomes `^0.6.0` in
-  `packages/core`, `packages/react`, `packages/anthropic` and `packages/a2ui` (two there, core and
-  react). A caret on a `0.x` version will only allow patches. If you leave one behind, you'll
-  publish packages that can't be installed together.
+- All the peer ranges that packages declare on their siblings. At a minor, `^1.0.0` becomes `^1.1.0`
+  in `packages/core`, `packages/react`, `packages/anthropic` and `packages/a2ui` (two there, core and
+  react). A patch leaves them alone, unless it needs a fix from a sibling. If you leave one behind at
+  a minor, you'll publish packages that can't be installed together.
 - All the exact sibling pins those four have in `devDependencies` (two in `packages/a2ui`) and the
   three in `examples/demo`.
 - `package-lock.json`, regenerated with the npm the release installs:
@@ -197,22 +197,23 @@ places:
   telling you. On the runner, these fields pick the glibc or musl build of native packages like
   Next's SWC, sharp and oxlint.
 
-You'll need to go through this list on the pull request, because nothing will check it for you. If
-you miss one, the release will either fail on the tag or publish packages that can't be installed
-together.
+`tests/release-manifests.test.ts` checks most of this list: the versions, the peers, the pins, the
+lockfile's rudra entries and the `Status:` line in `README.md`. It runs in `npm run check`, so a miss
+fails the pull request. It can't check the CHANGELOG, so go through that part by hand on the pull
+request. If you miss one, the release will either fail on the tag or publish packages that can't be
+installed together.
 
 There's no automation for the paperwork either. `release.yml` will publish to npm and do nothing
 more: no GitHub release, no CHANGELOG edit. You'll need to move the `## [Unreleased]` heading and
 the `[unreleased]:` compare link at the bottom of `CHANGELOG.md` in that pull request too, because
-nothing fails if you don't. You'll also need to update the `Status:` line at the top of `README.md`.
-That line names the version, but no test reads it. It was two releases behind by the time anyone
-noticed.
+nothing fails if you don't. The `Status:` line at the top of `README.md` is different: a test reads
+it, so it fails until it names the new version.
 
 Then push a signed tag `vX.Y.Z` at the merge commit, while it's still the tip of `main`:
 
 ```sh
-git tag -s v0.5.1 -m 'v0.5.1'
-git push origin v0.5.1
+git tag -s v1.0.1 -m 'v1.0.1'
+git push origin v1.0.1
 ```
 
 Pushing a `v*` tag will start [`.github/workflows/release.yml`](.github/workflows/release.yml). This

@@ -33,16 +33,17 @@ You can run this command in a new app or in an app that already uses rudra-js.
 It's also how to upgrade.
 
 If your app also has `@rudra-js/react` or `@rudra-js/anthropic`, you need to add
-them to the command with `@latest`. For each of these packages, the peer range
-on core covers only its own minor release. If you leave one behind, npm will
-just warn you, but the next `npm install` or `npm ci` will fail with `ERESOLVE`.
+them to the command with `@latest`. Each of these packages asks for a core at
+least as new as its own minor release (`^1.2.0` for any 1.2.x). If you leave one
+behind on an older core, npm will just warn you, but the next `npm install` or
+`npm ci` will fail with `ERESOLVE`.
 
 If your app has `@rudra-js/a2ui`, you need to use the install line in the README
 of that package instead. That line also names the two A2UI packages.
 
 Be sure to keep `@latest` on all the names. For a bare name, npm will stay
-inside the range your `package.json` already has. An app on an older core will
-then never leave the minor release it's on.
+inside the range your `package.json` already has. An app on an older core stays
+there, and a newer package then meets it.
 
 You don't need to install `zod` yourself, because it's a dependency of this
 package. The public API of this package _is_ zod schemas. If your zod 4 fits

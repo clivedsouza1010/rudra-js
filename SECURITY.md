@@ -14,8 +14,8 @@ rather stay anonymous.
 
 ## Supported versions
 
-rudra-js is pre-1.0 and under active development. Only the latest release gets fixes. We keep no
-long-term support branches and we don't backport security fixes to earlier `0.x` versions.
+The latest 1.x minor gets fixes. When 2.0 ships, the last 1.x minor gets security fixes for 6
+months. Nothing older is patched. See [VERSIONING.md](VERSIONING.md) for what each release promises.
 
 ## What this project defends against
 

@@ -36,7 +36,7 @@ rudra-js.
   instead. It also names the two A2UI packages.
 
 You have to keep `@latest` on all the `@rudra-js` packages. These packages are published together.
-For each package, the peer ranges on the others start at its own version. With just a bare name, npm
+For each package, the peer ranges on the others start at its own minor. With just a bare name, npm
 will stay inside the range you already have in `package.json`. This means that without `@latest`, an
 app on an older core can get an `ERESOLVE`.
 

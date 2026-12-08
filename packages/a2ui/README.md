@@ -43,7 +43,7 @@ Any app that has `@rudra-js/anthropic` will also need to add `@rudra-js/anthropi
 command.
 
 All the `@rudra-js` packages are released together. For each package, the peer range for the others
-starts at the version of that package. For a package name with no version, npm will stay inside the
+starts at the minor of that package. For a package name with no version, npm will stay inside the
 range your `package.json` already has. If `@latest` is left out, an app on an older core can get an
 `ERESOLVE` error. With no version on `react` and `react-dom`, npm and pnpm will keep a React 18 app
 on 18.

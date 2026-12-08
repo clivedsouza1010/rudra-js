@@ -27,7 +27,7 @@ your app has `@rudra-js/a2ui`, you will need to use the install line in that
 package's README instead. That line also names the two A2UI packages.
 
 All of these `@rudra-js` packages are released together. Peer dependency ranges
-between them start at the version of the package that has the range. If you give
+between them start at the minor of the package that has the range. If you give
 npm a package name with no version, npm will stay inside the range your
 `package.json` already has. This means leaving out `@latest` can give an app on
 an older core an `ERESOLVE` error.
