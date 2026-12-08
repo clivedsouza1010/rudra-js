@@ -1,14 +1,14 @@
 # Versioning
 
-What rudra-js promises from 1.0 on, and what can still move. All five packages follow semver, apart from a2ui's
-A2UI-facing parts below.
+What rudra-js promises from 1.0 on, and what can still move. All five packages follow semver, apart
+from a2ui's A2UI-facing parts below.
 
 ## What semver covers
 
 - Everything exported from the entry points each `package.json` lists in `exports`: core `.` and
   `./schemas`, react `.`, attested `.`, anthropic `.`, a2ui `.` and `./server`. Paths under `dist/`
   and `src/` aren't public and can change in any release.
-- All five packages share one version and release together, except in the a2ui case below.
+- All five packages share one version and release together.
   Raising a sibling peer floor isn't a breaking change.
 - Documented defaults of core and react: generator options, input defaults, cache `ttlMs` and
   `maxEntries`, render props. Anthropic's `maxTokens` default too. Anthropic's
@@ -60,8 +60,9 @@ A2UI-facing parts below.
 - **The claim screen.** Built-in phrases, patterns and look-alike tables can grow in any release,
   because each addition is a safety fix. Letting through something the built-in screen used to catch
   is a minor with its own CHANGELOG entry. Anything that makes your `bannedPhrases` catch less, or
-  your `allowedPhrases` forgive more, is a major. A stricter screen can turn a cached cohort spec
-  into a fallback, because every cache hit re-runs the check.
+  your `allowedPhrases` forgive more, is a major. A look-alike addition counts as a safety fix even
+  when it changes what your own lists match. A stricter screen can turn a cached cohort spec into a
+  fallback, because every cache hit re-runs the check.
 - **Rendered markup.** Class names and `data-rudra-*` names are covered, and each class stays inside
   its block's root class. Tags, heading levels, nesting and whitespace can change in a minor with a
   CHANGELOG note.
@@ -73,19 +74,21 @@ A2UI-facing parts below.
     `createRudraRecommendationsComponent`'s return type
 
   They change in a minor with a CHANGELOG entry and a new install line. Everything else in a2ui is
-  under semver. If A2UI forces a break a minor can't absorb, a2ui alone gets a major.
+  under semver. If A2UI forces a break a minor can't absorb, all five packages move to the next
+  major together.
 
 ## Platforms
 
 - **Node.** A line past upstream end of life can be dropped in a minor, announced one minor ahead.
   Node 22 reaches end of life on 2027-04-30.
 - **React.** Adding a supported major is a minor. Dropping one is a major.
-- **TypeScript.** Tested on TypeScript 5.5 (the floor) and TypeScript 7. The floor rises in a minor only
-  past versions more than two years old.
+- **TypeScript.** Tested on TypeScript 5.5 (the floor) and TypeScript 7. The floor rises in a minor
+  only past versions more than two years old.
 - **Module resolution.** `nodenext` and `bundler` are supported. `node10` is best effort.
 - **Browsers.** ES2022 for core's `./schemas`, react and a2ui. Raising that target is a major.
-- **zod.** 1.x is built on zod 4, apart from a2ui's A2UI-facing zod 3 types above. Moving to a new zod major is a rudra-js major. Small shifts in
-  inferred types or JSON Schema output between zod 4 minors aren't a rudra-js break.
+- **zod.** 1.x is built on zod 4, apart from a2ui's A2UI-facing zod 3 types above. Moving to a new
+  zod major is a rudra-js major. Small shifts in inferred types or JSON Schema output between zod 4
+  minors aren't a rudra-js break.
 
 ## Deprecation
 

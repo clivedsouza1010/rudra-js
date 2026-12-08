@@ -203,7 +203,8 @@ You will have to list all of the forms you want caught.
 The built-in phrases and look-alike tables can grow in any release, because each addition is a
 safety fix. If a release lets through something they used to catch, that's a minor with its own
 CHANGELOG entry. Anything that makes your `bannedPhrases` catch less, or your `allowedPhrases`
-forgive more, is a major. If you use attested through `@rudra-js/core`, a stricter check can turn a
+forgive more, is a major. A look-alike addition counts as a safety fix even when it changes what
+your own lists match. If you use attested through `@rudra-js/core`, a stricter check can turn a
 cached cohort spec into the fallback, because core re-runs it on every cache hit. More in
 [VERSIONING.md](https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md).
 
