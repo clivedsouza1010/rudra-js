@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { ComponentSpec, GeneratedSpec, Product } from '@rudra-js/core';
 import { RudraComponent } from './rudra-component.js';
 import {
@@ -723,7 +723,7 @@ describe('the styling contract', () => {
 });
 
 describe('what a custom renderer sees of the catalog', () => {
-  const seen: Record<string, { got: Product | undefined; has: boolean }> = {};
+  let seen: Record<string, { got: Product | undefined; has: boolean }>;
   const registry = extendRegistry({
     grid: ({ block, context }) => {
       for (const item of block.items) {
@@ -734,6 +734,9 @@ describe('what a custom renderer sees of the catalog', () => {
       }
       return <div className="my-own-grid" />;
     },
+  });
+  beforeEach(() => {
+    seen = {};
   });
   const both = gridSpec([reference('SOLD'), reference('OK')]);
 
