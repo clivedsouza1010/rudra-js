@@ -9,7 +9,7 @@ What rudra-js promises from 1.0 on, and what can still move. All five packages f
   and `src/` aren't public and can change in any release.
 - All five packages share one version and release together. Raising a sibling peer floor isn't a
   breaking change.
-- Documented defaults of core and react: generator options, input defaults, cache `ttl` and
+- Documented defaults of core and react: generator options, input defaults, cache `ttlMs` and
   `maxEntries`, render props. Anthropic's `maxTokens` default too. Anthropic's
   `thinking: { type: 'disabled' }` default changes only once no live model accepts it, with a
   CHANGELOG entry.
