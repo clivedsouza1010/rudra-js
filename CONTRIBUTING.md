@@ -50,6 +50,15 @@ of the project uses. By sending a pull request you're confirming you have the ri
 work: you wrote it, or whoever holds the rights to it has let you contribute it here. There's no
 separate agreement to sign.
 
+## Deprecating something
+
+Something is deprecated in a minor, once its replacement has shipped. Give it a
+`/** @deprecated use X */` tag and add a "Deprecated" entry to the CHANGELOG. It's removed only in
+the next major.
+
+Source carries no TSDoc otherwise. This tag is the one exception, because editors strike the name
+through and TypeScript reports it. For what counts as breaking, see [VERSIONING.md](./VERSIONING.md).
+
 ## Naming
 
 In a published package, names are permanent in a way that internal names aren't. A consumer will

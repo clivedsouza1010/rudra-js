@@ -291,6 +291,12 @@ render. You will have paid for a model call just to throw it away. In cohort
 mode the spec is cached before it's checked. This means all cache hits will
 repeat the check and get the same fallback until the entry expires.
 
+Send every signal list newest first. Core sorts SKU signals by `at`, newest
+first. A signal without `at` sorts after every timed one, and untimed signals
+keep the order you sent them in. `recentSearches` has no `at`, so core keeps the
+entries at the front of the list. If you send it oldest first, core keeps your
+oldest events. Which of these lists count is in [VERSIONING.md](https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md).
+
 ### Defaults
 
 | Field                      | Default             |
@@ -659,6 +665,13 @@ run) and it will keep entries on its own terms. It's up to you to declare to
 your users what that store holds and for how long. That's not set by this
 package. To store nothing at all, you can pass `createNullSpecCache()`.
 
+Cache keys can change in a minor release. So can which requests share an entry,
+and the wording of the prompt. The CHANGELOG says when. Expect one miss per key
+and re-run your warm-up job. If core can't read an entry, it counts as a miss
+and the entry gets overwritten, so an old entry never breaks a page. The list
+of what the model sees in each mode stays covered by semver. Only the wording
+and the keys can move. See [VERSIONING.md](https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md).
+
 ### When a generation is wrong
 
 - If you pass `provider: null`, nothing new will be generated and all pages will
@@ -811,6 +824,9 @@ These are the numbers to keep:
   doesn't fit the schema. These were billed too, but they arrive as a
   `'provider-error'` with no `usage`. That's why your bill will be more than
   this sum.
+
+`GenerationEvent.violations` is log text, and its wording can change in any
+release. Match on `degradedReason`, `source` and `cache`, not on the words.
 
 ## Running it in a regulated shop
 

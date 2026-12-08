@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 
 const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
 
+const LINK = 'https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md';
+
 const read = (path: string): string => readFileSync(join(REPO_ROOT, path), 'utf8');
 
 describe('VERSIONING.md', () => {
@@ -18,5 +20,16 @@ describe('VERSIONING.md', () => {
   it('names both module resolutions that verify-consumer tests', () => {
     expect(read('VERSIONING.md')).toContain('`nodenext`');
     expect(read('VERSIONING.md')).toContain('`bundler`');
+  });
+
+  it.each(['core', 'react', 'attested', 'anthropic', 'a2ui'])(
+    'is linked from the %s README, which is all npm shows',
+    (name) => {
+      expect(read(`packages/${name}/README.md`)).toContain(LINK);
+    },
+  );
+
+  it('is linked from CONTRIBUTING', () => {
+    expect(read('CONTRIBUTING.md')).toContain('VERSIONING.md');
   });
 });

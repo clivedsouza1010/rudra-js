@@ -200,6 +200,12 @@ rule reads the folded letters. This means a Greek phrase that starts or ends on
 a letter folded to Latin is also held to this rule: `φθηνό` misses `φθηνότερο`.
 You will have to list all of the forms you want caught.
 
+The built-in phrases, patterns and look-alike tables can grow in any release, because each addition
+is a safety fix. If a release lets through something the built-in screen used to catch, that's a
+minor with its own CHANGELOG entry. Anything that makes your `bannedPhrases` catch less, or your
+`allowedPhrases` forgive more, is a major. A stricter screen can turn a cached cohort spec into a
+fallback, because core re-runs the check on every cache hit. More in [VERSIONING.md](https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md).
+
 ## The result
 
 ```ts
@@ -222,6 +228,9 @@ interface Finding {
   reason: string; // audit evidence, naming the layer and the token
 }
 ```
+
+`Finding.reason` is log text, and its wording can change in any release. Match on `layer` and
+`token`.
 
 `checked` tells you how much a layer actually looked at. If `quantity.checked`
 is 0, the text held no numeral and that layer proved nothing about it. Numerals
