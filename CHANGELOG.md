@@ -29,10 +29,12 @@ bump may break them.
 - **Breaking.** `createComponentGenerator` now checks `modelTimeoutMs`,
   `cacheTimeoutMs`, `generation` and `rank` when it's created, and throws a
   `RangeError` naming the bad one. A numeric string such as `'1500'` throws
-  too, so wrap env values in `Number()`. Before, a `modelTimeoutMs` of `NaN`
-  (for example `Number()` of an unset environment variable) fired after about
-  1ms, so every page fell back. A misspelled `generation` like `'Cohort'` ran
-  per shopper and sent each shopper's full signals to the model.
+  too, so wrap env values in `Number()`. Before, a timeout of `NaN` (for
+  example `Number()` of an unset environment variable) fired after about 1ms. A
+  `NaN` `modelTimeoutMs` made every page fall back, and so did a `NaN`
+  `cacheTimeoutMs` with `waitForModel: false` and a cache slower than 1ms. A
+  misspelled `generation` like `'Cohort'` ran per shopper and sent each
+  shopper's full signals to the model.
 - **Breaking.** `BlockRenderContext.products` is a `ProductLookup` instead of a
   `ReadonlyMap`, and so is the keyed side of `ProductCatalog`, the type of the
   `products` prop. A custom renderer can call only `get` and `has`, and
