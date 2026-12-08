@@ -178,6 +178,12 @@ You need to send `user.id`, `context.surface` and at least one entry in
 the model writes in that list. Any SKU that isn't in the list will be dropped
 before anything renders.
 
+Send `likes`, `dislikes`, `lastPurchased` and `cart` newest first. Core sorts
+them by `at`, newest first. An entry without `at` sorts after every timed one,
+and untimed entries keep the order you sent them in. `recentSearches` has no
+`at`, so core keeps the entries at the front of the list. If you send it oldest
+first, core keeps your oldest searches.
+
 `bundles` is optional. These are the sets you sell together. Each of these has
 your own price for the set and the currency of that price. It can also have your
 own name for the set in its `label`. All the products in a set have to be
@@ -290,12 +296,6 @@ will be emptied. That makes the generation unusable and the fallback will
 render. You will have paid for a model call just to throw it away. In cohort
 mode the spec is cached before it's checked. This means all cache hits will
 repeat the check and get the same fallback until the entry expires.
-
-Send every signal list newest first. Core sorts SKU signals by `at`, newest
-first. A signal without `at` sorts after every timed one, and untimed signals
-keep the order you sent them in. `recentSearches` has no `at`, so core keeps the
-entries at the front of the list. If you send it oldest first, core keeps your
-oldest events.
 
 ### Defaults
 
@@ -669,8 +669,9 @@ Cache keys can change in a minor release. So can which requests share an entry,
 and the wording of the prompt. The CHANGELOG says when. Expect one miss per key
 and re-run your warm-up job. If core can't read an entry, it counts as a miss
 and the entry gets overwritten, so an old entry never breaks a page. The list
-of what the model sees in each mode stays covered by semver. Only the wording
-and the keys can move. See [VERSIONING.md](https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md).
+of what the model sees in each mode is covered too. A minor can drop a field
+from it, but sending a new field, or moving a per-shopper field into cohort
+prompts, takes a major. See [VERSIONING.md](https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md).
 
 ### When a generation is wrong
 

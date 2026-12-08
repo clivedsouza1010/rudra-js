@@ -7,8 +7,8 @@ What rudra-js promises from 1.0 on, and what can still move. All five packages f
 - Everything exported from the entry points each `package.json` lists in `exports`: core `.` and
   `./schemas`, react `.`, attested `.`, anthropic `.`, a2ui `.` and `./server`. Paths under `dist/`
   and `src/` aren't public and can change in any release.
-- All five packages share one version and release together. Raising a sibling peer floor isn't a
-  breaking change.
+- All five packages share one version and release together, except in the a2ui case below.
+  Raising a sibling peer floor isn't a breaking change.
 - Documented defaults of core and react: generator options, input defaults, cache `ttlMs` and
   `maxEntries`, render props. Anthropic's `maxTokens` default too. Anthropic's
   `thinking: { type: 'disabled' }` default changes only once no live model accepts it, with a
@@ -54,8 +54,8 @@ What rudra-js promises from 1.0 on, and what can still move. All five packages f
   with a CHANGELOG line, and in a patch only to remove a claim core can't back. Export names, basis
   names and types stay covered.
 - **Diagnostic text.** `GenerationEvent.violations`, attested's `Finding.reason` and the anthropic
-  error messages are log text. Match on `layer` and `token`, `degradedReason` and `instanceof Error`,
-  not on the wording.
+  error messages are log text, and their wording can change in any release. Match on
+  `degradedReason`, on `layer` and `token`, and on `instanceof Error`, not on the wording.
 - **The claim screen.** Built-in phrases, patterns and look-alike tables can grow in any release,
   because each addition is a safety fix. Letting through something the built-in screen used to catch
   is a minor with its own CHANGELOG entry. Anything that makes your `bannedPhrases` catch less, or
@@ -79,11 +79,11 @@ What rudra-js promises from 1.0 on, and what can still move. All five packages f
 - **Node.** A line past upstream end of life can be dropped in a minor, announced one minor ahead.
   Node 22 reaches end of life on 2027-04-30.
 - **React.** Adding a supported major is a minor. Dropping one is a major.
-- **TypeScript.** Tested on TypeScript 5.5 and TypeScript 7. The floor rises in a minor only past
+- **TypeScript.** Tested on TypeScript 5.5, the floor, and TypeScript 7. The floor rises in a minor only past
   versions more than two years old.
 - **Module resolution.** `nodenext` and `bundler` are supported. `node10` is best effort.
 - **Browsers.** ES2022 for core's `./schemas`, react and a2ui. Raising that target is a major.
-- **zod.** 1.x is built on zod 4. Moving to a new zod major is a rudra-js major. Small shifts in
+- **zod.** 1.x is built on zod 4, apart from a2ui's A2UI-facing zod 3 types above. Moving to a new zod major is a rudra-js major. Small shifts in
   inferred types or JSON Schema output between zod 4 minors aren't a rudra-js break.
 
 ## Deprecation

@@ -16,8 +16,8 @@ bump may break them.
   `@rudra-js/core/schemas` and `@rudra-js/react`. `findSellableProduct`
   accepts it.
 - `VERSIONING.md`, which says what semver covers in 1.x, which unions can gain
-  members, what can change in a minor, and which Node, React and TypeScript
-  versions are supported.
+  members, what can change in a minor, and the rules for Node, React and TypeScript
+  support.
 
 ### Changed
 

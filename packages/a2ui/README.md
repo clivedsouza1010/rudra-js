@@ -18,8 +18,8 @@ Flutter, Angular or any other renderer, your server can send the block as A2UI m
 This package works with version 0.9 of the A2UI protocol and uses `@a2ui/react` and `@a2ui/web_core`
 0.14.
 
-Those parts follow A2UI, not semver. They change in a minor release, with a CHANGELOG entry and a new
-install line:
+These parts follow A2UI, not semver. When they change, it's in a minor release, with a CHANGELOG entry
+and a new install line:
 
 - the `@a2ui/*` peer range
 - the A2UI protocol version and the message shape `buildRecommendationMessages` emits (`version`,

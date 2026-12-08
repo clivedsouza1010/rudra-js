@@ -201,10 +201,10 @@ a letter folded to Latin is also held to this rule: `φθηνό` misses `φθη�
 You will have to list all of the forms you want caught.
 
 The built-in phrases, patterns and look-alike tables can grow in any release, because each addition
-is a safety fix. If a release lets through something the built-in screen used to catch, that's a
+is a safety fix. If a release lets through something the built-in list used to catch, that's a
 minor with its own CHANGELOG entry. Anything that makes your `bannedPhrases` catch less, or your
-`allowedPhrases` forgive more, is a major. A stricter screen can turn a cached cohort spec into a
-fallback, because core re-runs the check on every cache hit. More in [VERSIONING.md](https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md).
+`allowedPhrases` forgive more, is a major. If you use it through `@rudra-js/core`, a stricter list can turn a cached
+cohort spec into the fallback, because core re-runs the check on every cache hit. More in [VERSIONING.md](https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md).
 
 ## The result
 
