@@ -178,6 +178,12 @@ You need to send `user.id`, `context.surface` and at least one entry in
 the model writes in that list. Any SKU that isn't in the list will be dropped
 before anything renders.
 
+Send `likes`, `dislikes`, `lastPurchased` and `cart` newest first. Core sorts
+them by `at`, newest first. An entry without `at` counts as `at: 0`, so it sorts
+after every real timestamp, and those entries keep the order you sent them in. `recentSearches` has no
+`at`, so core keeps the entries at the front of the list. If you send it oldest
+first, core keeps your oldest searches.
+
 `bundles` is optional. These are the sets you sell together. Each of these has
 your own price for the set and the currency of that price. It can also have your
 own name for the set in its `label`. All the products in a set have to be
@@ -659,6 +665,14 @@ run) and it will keep entries on its own terms. It's up to you to declare to
 your users what that store holds and for how long. That's not set by this
 package. To store nothing at all, you can pass `createNullSpecCache()`.
 
+Cache keys can change in a minor release. So can which requests share an entry,
+and the wording of the prompt. The CHANGELOG says when. Expect one miss per key
+and re-run your [warm-up job](#building-specs-ahead-of-time) if you have one. If
+core can't parse an entry, it counts as a miss and the entry gets overwritten,
+so an old entry never breaks a page. The list of what the model sees in each
+mode is under semver. A minor can drop a field from it, but sending a new field, or moving a per-shopper field into cohort
+prompts, takes a major. See [VERSIONING.md](https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md).
+
 ### When a generation is wrong
 
 - If you pass `provider: null`, nothing new will be generated and all pages will
@@ -811,6 +825,11 @@ These are the numbers to keep:
   doesn't fit the schema. These were billed too, but they arrive as a
   `'provider-error'` with no `usage`. That's why your bill will be more than
   this sum.
+
+`GenerationEvent.violations` is log text, and its wording can change in any
+release. Match on `degradedReason`, `source` and `cache`, not on the words.
+`degradedReason` and `cache` can gain values in a minor, so keep a default
+branch.
 
 ## Running it in a regulated shop
 

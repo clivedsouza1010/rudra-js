@@ -20,7 +20,7 @@
   "scripts": {
     "check": "npm run build && npm run typecheck && npm run lint && npm run format:check && npm test && npm run verify:consumer",
     "build": "tsc -b",
-    "typecheck": "tsc -p tsconfig.typecheck.json && tsc -p tsconfig.tools.json && tsc -p examples/demo/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.typecheck.json && tsc -p tsconfig.browser.json && tsc -p tsconfig.tools.json && tsc -p examples/demo/tsconfig.json",
     "lint": "oxlint --deny-warnings",
     "format:check": "prettier --check .",
     "format": "prettier --write .",
@@ -37,6 +37,7 @@
     "prettier": "^3.9.6",
     "tsx": "^4.23.13",
     "typescript": "^7.0.2",
+    "typescript-floor": "npm:typescript@5.5.4",
     "vitest": "^5.0.0"
   }
 }

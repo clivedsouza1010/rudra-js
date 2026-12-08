@@ -13,7 +13,7 @@ workflows also read this file.
 
 ```sh
 nvm use
-npm install
+npm ci
 npm run build      # the packages resolve each other through dist/
 npm test
 ```
@@ -49,6 +49,15 @@ Contributions are licensed under the MIT licence in [LICENSE](./LICENSE), the sa
 of the project uses. By sending a pull request you're confirming you have the right to submit the
 work: you wrote it, or whoever holds the rights to it has let you contribute it here. There's no
 separate agreement to sign.
+
+## Deprecating something
+
+Something is deprecated in a minor, once its replacement has shipped. Give it a
+`/** @deprecated use X */` tag and add a "Deprecated" entry to the CHANGELOG. It's removed only in
+the next major.
+
+Source carries no TSDoc otherwise. This tag is the one exception, because editors strike the name
+through and TypeScript reports it. For what counts as breaking, see [VERSIONING.md](./VERSIONING.md).
 
 ## Naming
 

@@ -18,6 +18,18 @@ Flutter, Angular or any other renderer, your server can send the block as A2UI m
 This package works with version 0.9 of the A2UI protocol and uses `@a2ui/react` and `@a2ui/web_core`
 0.14.
 
+These parts follow A2UI, not semver. When they change, it's in a minor release, with a CHANGELOG entry
+and a new install line:
+
+- the `@a2ui/*` peer range
+- the A2UI protocol version and the message shape `buildRecommendationMessages` emits (`version`,
+  the default `catalogId` and the `A2uiMessage[]` return type)
+- the A2UI and zod 3 types reachable from `rudraRecommendationsApi.schema` and from
+  `createRudraRecommendationsComponent`'s return type
+
+Everything else in this package is under semver. If A2UI forces a break that a minor can't absorb,
+only a2ui gets a major. The full policy is in [VERSIONING.md](https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md).
+
 ## Install
 
 ```sh

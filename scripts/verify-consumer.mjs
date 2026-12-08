@@ -31,7 +31,62 @@ const SUCCESS = '  render + isolation: ok';
 
 const PLANTED = 'RudraNotDeclaredAnywhere';
 
-const TSC = join(REPO_ROOT, 'node_modules/.bin/tsc');
+const PASSES = [
+  {
+    name: 'nodenext',
+    binary: join(REPO_ROOT, 'node_modules/typescript/bin/tsc'),
+    floor: false,
+    module: 'nodenext',
+    moduleResolution: 'nodenext',
+  },
+  {
+    name: 'floor-nodenext',
+    binary: join(REPO_ROOT, 'node_modules/typescript-floor/bin/tsc'),
+    floor: true,
+    module: 'nodenext',
+    moduleResolution: 'nodenext',
+  },
+  {
+    name: 'bundler',
+    binary: join(REPO_ROOT, 'node_modules/typescript/bin/tsc'),
+    floor: false,
+    module: 'esnext',
+    moduleResolution: 'bundler',
+  },
+];
+
+const packageDirectoryOf = (binary) => dirname(dirname(realpathSync(binary)));
+
+const versionOf = ({ binary }) =>
+  JSON.parse(readFileSync(join(packageDirectoryOf(binary), 'package.json'), 'utf8')).version;
+
+function checkToolchain() {
+  const { devDependencies } = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8'));
+  const floor = devDependencies['typescript-floor'].replace('npm:typescript@', '');
+  const major = /\d+/.exec(devDependencies.typescript)[0];
+
+  for (const pass of PASSES) {
+    if (!existsSync(pass.binary)) {
+      throw new Error(
+        `the ${pass.name} pass has no ${relative(REPO_ROOT, pass.binary)}. Run npm ci.`,
+      );
+    }
+    const found = versionOf(pass);
+    const wanted = pass.floor ? floor : `${major}.x`;
+    if (pass.floor ? found !== floor : found.split('.')[0] !== major) {
+      throw new Error(
+        `the ${pass.name} pass found TypeScript ${found}, wanted ${wanted}. Run npm ci.`,
+      );
+    }
+  }
+
+  const linked = packageDirectoryOf(join(REPO_ROOT, 'node_modules/.bin/tsc'));
+  if (linked !== realpathSync(join(REPO_ROOT, 'node_modules/typescript'))) {
+    throw new Error(
+      `node_modules/.bin/tsc points into ${relative(REPO_ROOT, linked)}, wanted node_modules/typescript. Run npm ci.`,
+    );
+  }
+}
 
 const run = (command, args, cwd) => {
   try {
@@ -46,29 +101,29 @@ const run = (command, args, cwd) => {
   }
 };
 
-const EXPECTED_OPTIONS = {
+const expectedOptions = (pass) => ({
   skipLibCheck: false,
-  module: 'nodenext',
-  moduleResolution: 'nodenext',
+  module: pass.module,
+  moduleResolution: pass.moduleResolution,
   strict: true,
   types: [],
   lib: ['es2022', 'dom'],
   verbatimModuleSyntax: true,
   exactOptionalPropertyTypes: true,
-};
+});
 
-const COMPILER_OPTIONS = {
+const compilerOptions = (pass) => ({
   strict: true,
   noEmit: true,
   skipLibCheck: false,
   target: 'es2022',
   lib: ['es2022', 'dom'],
-  module: 'nodenext',
-  moduleResolution: 'nodenext',
+  module: pass.module,
+  moduleResolution: pass.moduleResolution,
   verbatimModuleSyntax: true,
   exactOptionalPropertyTypes: true,
   types: [],
-};
+});
 
 const manifestOf = (packageName) =>
   JSON.parse(readFileSync(join(REPO_ROOT, 'packages', packageName, 'package.json'), 'utf8'));
@@ -106,8 +161,8 @@ const extract = (tarball, into) => {
   run('tar', ['-xzf', join(workspace, tarball), '-C', into, '--strip-components=1']);
 };
 
-const typecheck = (config) =>
-  spawnSync(TSC, ['-p', config], { cwd: dirname(config), encoding: 'utf8' });
+const typecheck = (binary, config) =>
+  spawnSync(binary, ['-p', config], { cwd: dirname(config), encoding: 'utf8' });
 
 const runConsumer = (file) =>
   spawnSync('node', ['--experimental-strip-types', file], { cwd: consumer, encoding: 'utf8' });
@@ -190,21 +245,17 @@ function writeConsumerFiles() {
 
   writeConsumer(fixture, 'consumer.ts', MUST_NOT_RESOLVE);
   writeConsumer(fixture, 'malformed.ts', `${MUST_NOT_RESOLVE}%zz`);
-
-  writeFileSync(
-    join(consumer, 'tsconfig.json'),
-    JSON.stringify({ compilerOptions: COMPILER_OPTIONS, include: ['consumer.ts'] }, null, 2),
-  );
 }
 
 function consumerProgram() {
   return {
     label: 'the consumer',
     failure: 'the consumer did not typecheck against the packed packages',
-    config: join(consumer, 'tsconfig.json'),
+    root: consumer,
+    project: { include: ['consumer.ts'] },
     declarationFiles: PACKAGES.map((packageName) => {
-      const root = join(modules, '@rudra-js', packageName);
-      return join(root, JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).types);
+      const unpacked = join(modules, '@rudra-js', packageName);
+      return join(unpacked, JSON.parse(readFileSync(join(unpacked, 'package.json'), 'utf8')).types);
     }),
   };
 }
@@ -230,20 +281,29 @@ function soloProgram(packageName, tarball, declarations, label, leftOut) {
   }
 
   const files = declarations.map((path) => join('node_modules', '@rudra-js', packageName, path));
-  const config = join(root, 'tsconfig.json');
-  writeFileSync(config, JSON.stringify({ compilerOptions: COMPILER_OPTIONS, files }, null, 2));
 
   return {
     label,
     failure: `a declaration published by @rudra-js/${packageName} did not typecheck: ${label}`,
-    config,
+    root,
+    project: { files },
     declarationFiles: files.map((path) => join(root, path)),
   };
 }
 
-function checkOptions(config) {
-  const resolved = JSON.parse(run(TSC, ['--showConfig', '-p', config])).compilerOptions;
-  for (const [option, expected] of Object.entries(EXPECTED_OPTIONS)) {
+function configure(program, pass) {
+  const config = join(program.root, `tsconfig.${pass.name}.json`);
+  writeFileSync(
+    config,
+    JSON.stringify({ compilerOptions: compilerOptions(pass), ...program.project }, null, 2),
+  );
+  return { ...program, config };
+}
+
+function checkOptions(config, pass) {
+  const wanted = expectedOptions(pass);
+  const resolved = JSON.parse(run(pass.binary, ['--showConfig', '-p', config])).compilerOptions;
+  for (const [option, expected] of Object.entries(wanted)) {
     if (JSON.stringify(resolved?.[option]) !== JSON.stringify(expected)) {
       throw new Error(
         `tsc ${option} is ${JSON.stringify(resolved?.[option])}, must be ${JSON.stringify(expected)}`,
@@ -252,14 +312,14 @@ function checkOptions(config) {
   }
 
   const softened = Object.keys(resolved).filter(
-    (option) => resolved[option] === false && EXPECTED_OPTIONS[option] !== false,
+    (option) => resolved[option] === false && wanted[option] !== false,
   );
   if (softened.length > 0) {
     throw new Error(`tsc has ${softened.join(', ')} switched off`);
   }
 }
 
-function checkPlantedDefectIsReported(programs) {
+function checkPlantedDefectIsReported(programs, binary) {
   const originals = new Map();
   for (const { declarationFiles } of programs) {
     for (const file of declarationFiles) originals.set(file, readFileSync(file, 'utf8'));
@@ -267,7 +327,7 @@ function checkPlantedDefectIsReported(programs) {
   for (const [file, original] of originals) {
     writeFileSync(file, `${original}\nexport declare const planted: ${PLANTED};\n`);
   }
-  const results = programs.map(({ config }) => typecheck(config));
+  const results = programs.map(({ config }) => typecheck(binary, config));
   for (const [file, original] of originals) {
     writeFileSync(file, original);
   }
@@ -286,8 +346,8 @@ function checkPlantedDefectIsReported(programs) {
 const A2UI_MISSING_EXTENSION_ERROR =
   /node_modules\/@a2ui\/web_core\/src\/v0_8\/types\/types\.d\.ts\(\d+,\d+\): error TS2835:/;
 
-function typecheckOrThrow({ label, config, failure }) {
-  const result = typecheck(config);
+function typecheckOrThrow({ label, config, failure }, binary) {
+  const result = typecheck(binary, config);
   if (result.status === 0) return;
 
   const errors = (result.stdout ?? '').split('\n').filter((line) => /error TS\d+:/.test(line));
@@ -333,6 +393,7 @@ function checkIsolation() {
 }
 
 try {
+  checkToolchain();
   const { tarballs, shipped } = packAndInstall();
   linkThirdParty();
   writeConsumerFiles();
@@ -356,16 +417,20 @@ try {
       new Set(Object.keys(manifestOf('a2ui').peerDependenciesMeta)),
     ),
   ];
-  for (const { config } of programs) checkOptions(config);
   console.log(`  consumer: ${consumer}`);
 
-  checkPlantedDefectIsReported(programs);
-  for (const program of programs) typecheckOrThrow(program);
-
   const declarations = [...shipped.values()].flat().length;
-  console.log(
-    `  typecheck (${EXPECTED_OPTIONS.moduleResolution}, skipLibCheck off, ${declarations} declarations, each package alone): ok`,
-  );
+  for (const pass of PASSES) {
+    const configured = programs.map((program) => configure(program, pass));
+    for (const { config } of configured) checkOptions(config, pass);
+
+    checkPlantedDefectIsReported(configured, pass.binary);
+    for (const program of configured) typecheckOrThrow(program, pass.binary);
+
+    console.log(
+      `  typecheck (TypeScript ${versionOf(pass)}, ${pass.moduleResolution}, skipLibCheck off, ${declarations} declarations, each package alone): ok`,
+    );
+  }
 
   checkIsolation();
 } finally {

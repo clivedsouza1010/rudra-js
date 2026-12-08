@@ -15,6 +15,9 @@ bump may break them.
 - `ProductLookup`, the get/has shape of a keyed catalog, exported from
   `@rudra-js/core/schemas` and `@rudra-js/react`. `findSellableProduct`
   accepts it.
+- `VERSIONING.md`, which says what semver covers in 1.x, which unions can gain
+  members, what can change in a minor, and the rules for Node, React and TypeScript
+  support.
 
 ### Changed
 
