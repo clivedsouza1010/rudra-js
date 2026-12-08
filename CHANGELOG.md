@@ -62,6 +62,16 @@ bump may break them.
   `FIELD_LIMITS` is also frozen. `metaEntries` was read on every parse, so
   assigning to a cap changed validation for the whole process. Assigning to one
   now throws.
+- **Breaking.** The `urgent` tone and the `urgency` and `restock` banner tones
+  are gone. `TONES` is now `neutral`, `enthusiastic` and `editorial`, and
+  `BANNER_TONES` is `info` and `promo`. Nothing core reads could back them:
+  there's no stock data, no end dates and no offers, and copy in those tones,
+  like "Back in stock" or "Hurry", is what the claim screen strips. Delete CSS,
+  analytics rules and tone-map keys for `urgent`, `urgency` and `restock`. A
+  fixed spec that used one switches to `'neutral'` or `'info'`. A spec you
+  stored yourself with a removed tone now fails `parseComponentSpec`, and
+  nothing flags that until it's read. The system prompt changed, so every cache
+  key moves and each page asks the model once more. `SPEC_VERSION` stays `'1'`.
 
 ### Removed
 

@@ -69,6 +69,21 @@ describe('generatedSpecSchema', () => {
     expect(safeParseGeneratedSpec({ ...(spec([]) as object), tone: 'shouty' }).success).toBe(false);
   });
 
+  it('offers exactly these tones', () => {
+    expect(TONES).toEqual(['neutral', 'enthusiastic', 'editorial']);
+    expect(BANNER_TONES).toEqual(['info', 'promo']);
+  });
+
+  it('rejects the removed tone urgent', () => {
+    expect(safeParseGeneratedSpec({ ...(spec([]) as object), tone: 'urgent' }).success).toBe(false);
+  });
+
+  it.each(['urgency', 'restock'])('rejects the removed banner tone %s', (tone) => {
+    const banner = spec([{ kind: 'banner', tone, text: 'Free returns', ctaLabel: null }]);
+
+    expect(safeParseGeneratedSpec(banner).success).toBe(false);
+  });
+
   it.each([...BANNER_TONES])('accepts the banner tone %s', (tone) => {
     const banner = spec([{ kind: 'banner', tone, text: 'Free returns', ctaLabel: null }]);
 
@@ -274,6 +289,10 @@ describe('parseComponentSpec', () => {
 
   it('drops a field it does not know', () => {
     expect(parseComponentSpec({ ...componentSpec, cacheKey: 'k' })).toStrictEqual(componentSpec);
+  });
+
+  it('rejects a stored spec that uses the removed tone urgent', () => {
+    expect(() => parseComponentSpec({ ...componentSpec, tone: 'urgent' })).toThrow();
   });
 
   it('keeps the reason a degraded spec gives', () => {

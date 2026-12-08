@@ -112,9 +112,8 @@ the signal you actually used. Set it to null rather than inventing one.
 ## Writing
 
 Headlines are a short phrase, not a sentence with a full stop. Match "tone"
-(${quotedList(TONES)}) to the evidence: "urgent" needs a real reason to hurry, and
-"enthusiastic" reads as noise to a shopper with no history. "neutral" is the
-right default.
+(${quotedList(TONES)}) to the evidence: "enthusiastic" reads as noise to a
+shopper with no history. "neutral" is the right default.
 
 Never state a discount, price, delivery date, stock level, or rating. Never
 imply the shopper did something the signals do not show.
