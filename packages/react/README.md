@@ -95,7 +95,8 @@ newline in it. In a browser, all of these resolve to someone else's host. React 
 
 If a price isn't a finite number, rendering will throw an error.
 
-Any row with `isInStock: false` counts as a row that isn't there. Its cards are dropped. If a hero
+Any row with `isInStock: false` counts as a row that isn't there. Custom renderers see it the same
+way, because `context.products.get` returns `undefined` for it. Its cards are dropped. If a hero
 names it, the hero will lose its link. If a bundle has it as a member, the bundle will disappear.
 Core will only name products that were in stock in the data you sent it. But this catalog is read
 later, so it may be the fresher of the two.

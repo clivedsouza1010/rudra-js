@@ -722,6 +722,53 @@ describe('the styling contract', () => {
   });
 });
 
+describe('what a custom renderer sees of the catalog', () => {
+  const seen: Record<string, { got: Product | undefined; has: boolean }> = {};
+  const registry = extendRegistry({
+    grid: ({ block, context }) => {
+      for (const item of block.items) {
+        seen[item.sku] = {
+          got: context.products.get(item.sku),
+          has: context.products.has(item.sku),
+        };
+      }
+      return <div className="my-own-grid" />;
+    },
+  });
+  const both = gridSpec([reference('SOLD'), reference('OK')]);
+
+  it('shows a custom renderer a sold-out row as missing, like the built-in ones', () => {
+    const catalog = [product('SOLD', { isInStock: false }), product('OK')];
+
+    render(both, { products: catalog, registry });
+
+    expect(seen.SOLD).toEqual({ got: undefined, has: false });
+    expect(seen.OK).toEqual({ got: product('OK'), has: true });
+  });
+
+  it("hides a sold-out row even when the host's own lookup says it has it", () => {
+    const soldOut = product('SOLD', { isInStock: false });
+    const lookup = {
+      get: (sku: string) => (sku === 'SOLD' ? soldOut : sku === 'OK' ? product('OK') : undefined),
+      has: () => true,
+    };
+
+    render(both, { products: lookup, registry });
+
+    expect(seen.SOLD).toEqual({ got: undefined, has: false });
+  });
+
+  it('still shows a product whose row has no isInStock field', () => {
+    const { isInStock: _omitted, ...bare } = product('SOLD');
+    const catalog = [bare as unknown as Product, product('OK')];
+
+    render(both, { products: catalog, registry });
+
+    expect(seen.SOLD?.got).toBe(catalog[0]);
+    expect(seen.SOLD?.has).toBe(true);
+  });
+});
+
 describe('what a catalog may be', () => {
   class SkuIndex implements ReadonlyMap<string, Product> {
     readonly #entries: Map<string, Product>;

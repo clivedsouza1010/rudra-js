@@ -37,6 +37,11 @@ bump may break them.
   called `.size` or iterated the map threw at runtime on exactly that view.
   Iterate the block's items instead. The `as unknown as ReadonlyMap` cast is no
   longer needed.
+- **Breaking.** Custom renderers no longer see sold-out rows.
+  `context.products.get` returns `undefined`, and `has` returns `false`, for a
+  product with `isInStock: false`, the same rule the built-in renderers already
+  follow. A renderer that showed sold-out rows on purpose has to read them from
+  your own catalog.
 
 ## [0.11.1] - 2026-12-05
 

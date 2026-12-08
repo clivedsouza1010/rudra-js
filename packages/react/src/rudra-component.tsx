@@ -104,8 +104,12 @@ export function RudraComponent({
   hasDiagnostics = false,
   className,
 }: RudraComponentProps) {
+  const lookup = toProductLookup(products);
   const context: BlockRenderContext = {
-    products: toProductLookup(products),
+    products: {
+      get: (sku) => findSellableProduct(lookup, sku),
+      has: (sku) => findSellableProduct(lookup, sku) !== undefined,
+    },
     bundles: new Map((bundles ?? []).map((bundle) => [bundle.id, bundle])),
     hrefForSku,
     formatPrice: formatPrice ?? ((product) => defaultFormatPrice(product, locale)),
