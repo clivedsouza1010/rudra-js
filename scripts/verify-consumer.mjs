@@ -33,28 +33,55 @@ const PLANTED = 'RudraNotDeclaredAnywhere';
 
 const PASSES = [
   {
-    name: 'pass1',
-    binary: join(REPO_ROOT, 'node_modules/.bin/tsc'),
+    name: 'nodenext',
+    binary: join(REPO_ROOT, 'node_modules/typescript/bin/tsc'),
+    floor: false,
     module: 'nodenext',
     moduleResolution: 'nodenext',
   },
   {
-    name: 'pass2',
+    name: 'floor-nodenext',
     binary: join(REPO_ROOT, 'node_modules/typescript-floor/bin/tsc'),
+    floor: true,
     module: 'nodenext',
     moduleResolution: 'nodenext',
   },
   {
-    name: 'pass3',
-    binary: join(REPO_ROOT, 'node_modules/.bin/tsc'),
+    name: 'bundler',
+    binary: join(REPO_ROOT, 'node_modules/typescript/bin/tsc'),
+    floor: false,
     module: 'esnext',
     moduleResolution: 'bundler',
   },
 ];
 
+const packageDirectoryOf = (binary) => dirname(dirname(realpathSync(binary)));
+
 const versionOf = ({ binary }) =>
-  JSON.parse(readFileSync(join(dirname(realpathSync(binary)), '..', 'package.json'), 'utf8'))
-    .version;
+  JSON.parse(readFileSync(join(packageDirectoryOf(binary), 'package.json'), 'utf8')).version;
+
+function checkToolchain() {
+  const { devDependencies } = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8'));
+  const floor = devDependencies['typescript-floor'].replace('npm:typescript@', '');
+  const major = /\d+/.exec(devDependencies.typescript)[0];
+
+  for (const pass of PASSES) {
+    const found = versionOf(pass);
+    const wanted = pass.floor ? floor : `${major}.x`;
+    if (pass.floor ? found !== floor : found.split('.')[0] !== major) {
+      throw new Error(
+        `the ${pass.name} pass found TypeScript ${found}, wanted ${wanted}. Run npm ci.`,
+      );
+    }
+  }
+
+  const linked = packageDirectoryOf(join(REPO_ROOT, 'node_modules/.bin/tsc'));
+  if (linked !== realpathSync(join(REPO_ROOT, 'node_modules/typescript'))) {
+    throw new Error(
+      `node_modules/.bin/tsc points into ${relative(REPO_ROOT, linked)}, wanted node_modules/typescript. Run npm ci.`,
+    );
+  }
+}
 
 const run = (command, args, cwd) => {
   try {
@@ -361,6 +388,7 @@ function checkIsolation() {
 }
 
 try {
+  checkToolchain();
   const { tarballs, shipped } = packAndInstall();
   linkThirdParty();
   writeConsumerFiles();
