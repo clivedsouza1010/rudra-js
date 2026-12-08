@@ -74,7 +74,7 @@ describe('the vocabulary the model is shown', () => {
   });
 
   it('still warns that enthusiasm reads as noise without history', () => {
-    expect(SYSTEM_PROMPT.replace(/\s+/g, ' ')).toContain(
+    expect(asOneLine(SYSTEM_PROMPT)).toContain(
       '"enthusiastic" reads as noise to a shopper with no history',
     );
   });

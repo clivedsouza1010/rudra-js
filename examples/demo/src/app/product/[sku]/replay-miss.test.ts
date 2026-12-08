@@ -27,6 +27,7 @@ describe('the replay-miss rule', () => {
         markup,
       )?.[1];
       const misses = warn.mock.calls.map((call) => String(call[0])).join('\n');
+      warn.mockRestore();
       expect(source, `${misses}\nsee examples/demo/README.md`).toMatch(/^(llm|cache)$/);
     },
   );
