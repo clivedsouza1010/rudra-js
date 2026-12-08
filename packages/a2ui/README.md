@@ -28,7 +28,8 @@ and a new install line:
   `createRudraRecommendationsComponent`'s return type
 
 Everything else in this package is under semver. If A2UI forces a break that a minor can't absorb,
-only a2ui gets a major. The full policy is in [VERSIONING.md](https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md).
+all five packages move to the next major together. The full policy is in
+[VERSIONING.md](https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md).
 
 ## Install
 
