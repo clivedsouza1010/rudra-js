@@ -366,6 +366,16 @@ describe('the Anthropic adapter', () => {
     ).toThrow(/environment variable/);
   });
 
+  it('shows a numeric string maxTokens in quotes so the cause is visible', () => {
+    expect(() =>
+      createAnthropicProvider({
+        apiKey: 'k',
+        model: MODEL,
+        maxTokens: '1024' as unknown as number,
+      }),
+    ).toThrow(/received "1024"/);
+  });
+
   it('accepts a maxTokens of 1 and sends it', async () => {
     const fetch = answer(toolAnswer(spec));
     await createAnthropicProvider({ apiKey: 'k', model: MODEL, maxTokens: 1, fetch }).generate(

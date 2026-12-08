@@ -63,8 +63,9 @@ export function createAnthropicProvider(options: AnthropicProviderOptions): Comp
     const hint = Number.isNaN(maxTokens)
       ? ' (a common cause is Number() on an environment variable that is not set)'
       : '';
+    const received = typeof maxTokens === 'string' ? JSON.stringify(maxTokens) : maxTokens;
     throw new RangeError(
-      `maxTokens must be a whole number of at least 1, received ${maxTokens}${hint}`,
+      `maxTokens must be a whole number of at least 1, received ${received}${hint}`,
     );
   }
   const thinking =

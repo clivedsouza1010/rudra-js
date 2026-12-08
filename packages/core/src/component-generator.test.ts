@@ -1240,6 +1240,12 @@ describe('checking its options', () => {
     );
   });
 
+  it('shows a numeric string in quotes so the cause is visible', () => {
+    expect(() => createComponentGenerator({ modelTimeoutMs: '1500' as unknown as number })).toThrow(
+      /received "1500"/,
+    );
+  });
+
   it('accepts timeouts from 0 to 2147483647', () => {
     expect(() =>
       createComponentGenerator({ modelTimeoutMs: 0, cacheTimeoutMs: 2_147_483_647 }),
