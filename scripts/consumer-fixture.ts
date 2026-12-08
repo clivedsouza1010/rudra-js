@@ -107,6 +107,7 @@ if (defaultFormatBundlePrice(firstBundle).length === 0) {
 
 const anthropicProvider = createAnthropicProvider({
   apiKey: 'not-a-real-key',
+  model: 'claude-sonnet-5',
   fetch: async () => new Response('{}'),
 });
 if (typeof anthropicProvider.name !== 'string' || typeof anthropicProvider.model !== 'string') {

@@ -36,13 +36,17 @@ an older core an `ERESOLVE` error.
 import { createAnthropicProvider } from '@rudra-js/anthropic';
 import { createComponentGenerator } from '@rudra-js/core';
 
-const provider = createAnthropicProvider({ apiKey: process.env.ANTHROPIC_API_KEY! });
+const provider = createAnthropicProvider({
+  apiKey: process.env.ANTHROPIC_API_KEY!,
+  model: 'claude-sonnet-5',
+});
 const generator = createComponentGenerator({ provider });
 ```
 
-By default, `model` is `claude-sonnet-5` and `thinking` is
-`{ type: 'disabled' }`. You can also set `maxTokens` and `baseUrl`. These are
-optional too.
+`model` is required. `thinking` defaults to `{ type: 'disabled' }`. `maxTokens`
+(default 8192) and `baseUrl` are optional. `createAnthropicProvider` throws when
+you create it if `model` is missing or blank, or if `maxTokens` isn't a whole
+number of at least 1.
 
 Your page request waits while generation runs inside core's `modelTimeoutMs`.
 This is 1500ms by default. To take the call out of the page request, see
@@ -58,15 +62,16 @@ pins `claude-opus-5` and gives `modelTimeoutMs` 60 seconds. That's a demo
 setting. Don't use it in production.
 
 This adapter asks the model to answer by calling its tool. But the call isn't
-forced, because Claude Opus 5.5, Sonnet 5.5, Fable 5.1 and Mythos 5.1 reject a
-forced tool call. This means a model can answer in plain text instead. If it
+forced, because Claude Opus 5.5, Sonnet 5.5, Fable 5.1 and 5.2, and Mythos 5.1 and 5.2
+reject a forced tool call. This means a model can answer in plain text instead. If it
 does, the adapter will reject the reply like any other reply that doesn't fit.
 You will then get the fallback (the block that core builds without a model). For
 this reply the event's `error` in `onEvent` says
 `anthropic returned no emit_component_spec tool use`.
 
-Those four models also reject `thinking: { type: 'disabled' }`. With them you
-need to pass `thinking: null`.
+Claude Opus 5.5, Sonnet 5.5, Fable 5, 5.1 and 5.2, and Mythos 5, 5.1 and 5.2
+reject `thinking: { type: 'disabled' }`. With them you need to pass
+`thinking: null`.
 
 You can pass a custom `fetch`. This package's tests do that to stand in for a
 network call.
@@ -92,6 +97,7 @@ instead:
 ```ts
 createAnthropicProvider({
   apiKey: process.env.ANTHROPIC_API_KEY!,
+  model: 'claude-sonnet-5',
   workspaceId: process.env.ANTHROPIC_WORKSPACE_ID!,
 });
 ```

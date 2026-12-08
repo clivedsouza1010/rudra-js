@@ -10,6 +10,16 @@ bump may break them.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking.** `@rudra-js/anthropic` no longer picks a model for you. `model`
+  is required. The old default, `claude-sonnet-5`, will be retired during 1.x,
+  and every page on it would then quietly serve the fallback. Pass
+  `model: 'claude-sonnet-5'` to keep the same request. `createAnthropicProvider`
+  now also throws when it's created if `model` is missing or blank, or if
+  `maxTokens` isn't a whole number of at least 1. Before, those settings failed
+  every call.
+
 ## [0.11.1] - 2026-12-05
 
 ### Changed

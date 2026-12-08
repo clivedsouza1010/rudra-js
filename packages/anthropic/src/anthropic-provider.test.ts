@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { generatedSpecSchema, type GeneratedSpec } from '@rudra-js/core';
-import { createAnthropicProvider } from './anthropic-provider.js';
+import { createAnthropicProvider, type AnthropicProviderOptions } from './anthropic-provider.js';
 
 const spec: GeneratedSpec = {
   tone: 'neutral',
@@ -25,6 +25,8 @@ const spec: GeneratedSpec = {
   ],
   rationale: 'Test fixture.',
 };
+
+const MODEL = 'claude-sonnet-5';
 
 const answer = (body: unknown, status = 200): typeof globalThis.fetch =>
   vi.fn(
@@ -60,13 +62,18 @@ const sentBodyOf = (fetch: typeof globalThis.fetch) =>
 
 describe('the Anthropic adapter', () => {
   it('returns the spec the model produced', async () => {
-    const provider = createAnthropicProvider({ apiKey: 'k', fetch: answer(toolAnswer(spec)) });
+    const provider = createAnthropicProvider({
+      apiKey: 'k',
+      model: MODEL,
+      fetch: answer(toolAnswer(spec)),
+    });
 
     await expect(provider.generate(request())).resolves.toMatchObject({ spec });
   });
 
   it('reports what the call cost', async () => {
     const provider = createAnthropicProvider({
+      model: MODEL,
       apiKey: 'k',
       fetch: answer(toolAnswer(spec, { input_tokens: 11, output_tokens: 3 })),
     });
@@ -78,6 +85,7 @@ describe('the Anthropic adapter', () => {
 
   it('maps all four usage fields to the names core reads, each a different number', async () => {
     const provider = createAnthropicProvider({
+      model: MODEL,
       apiKey: 'k',
       fetch: answer(
         toolAnswer(spec, {
@@ -101,6 +109,7 @@ describe('the Anthropic adapter', () => {
 
   it('drops a token count that arrived as a string and keeps the rest', async () => {
     const provider = createAnthropicProvider({
+      model: MODEL,
       apiKey: 'k',
       fetch: answer(
         toolAnswer(spec, {
@@ -123,7 +132,7 @@ describe('the Anthropic adapter', () => {
 
   it('asks for the schema core defines, not a copy of it', async () => {
     const fetch = answer(toolAnswer(spec));
-    const provider = createAnthropicProvider({ apiKey: 'k', fetch });
+    const provider = createAnthropicProvider({ apiKey: 'k', model: MODEL, fetch });
 
     await provider.generate(request());
 
@@ -140,7 +149,7 @@ describe('the Anthropic adapter', () => {
 
   it('marks the system prompt as the cached prefix', async () => {
     const fetch = answer(toolAnswer(spec));
-    const provider = createAnthropicProvider({ apiKey: 'k', fetch });
+    const provider = createAnthropicProvider({ apiKey: 'k', model: MODEL, fetch });
 
     await provider.generate(request());
 
@@ -149,7 +158,7 @@ describe('the Anthropic adapter', () => {
 
   it('asks for the tool call instead of forcing it', async () => {
     const fetch = answer(toolAnswer(spec));
-    const provider = createAnthropicProvider({ apiKey: 'k', fetch });
+    const provider = createAnthropicProvider({ apiKey: 'k', model: MODEL, fetch });
 
     await provider.generate(request());
 
@@ -160,6 +169,7 @@ describe('the Anthropic adapter', () => {
 
   it('rejects when the vendor errors, rather than returning a broken spec', async () => {
     const provider = createAnthropicProvider({
+      model: MODEL,
       apiKey: 'k',
       fetch: answer({ error: { message: 'overloaded' } }, 529),
     });
@@ -174,19 +184,20 @@ describe('the Anthropic adapter', () => {
       text: () => Promise.reject(new Error('stream reset')),
     })) as unknown as typeof globalThis.fetch;
 
-    const provider = createAnthropicProvider({ apiKey: 'k', fetch });
+    const provider = createAnthropicProvider({ apiKey: 'k', model: MODEL, fetch });
 
     await expect(provider.generate(request())).rejects.toThrow(/529/);
   });
 
   it('rejects when the body is null rather than reading a field off it', async () => {
-    const provider = createAnthropicProvider({ apiKey: 'k', fetch: answer(null) });
+    const provider = createAnthropicProvider({ apiKey: 'k', model: MODEL, fetch: answer(null) });
 
     await expect(provider.generate(request())).rejects.toThrow(/null, not an object/);
   });
 
   it('rejects when the answer carries no tool use', async () => {
     const provider = createAnthropicProvider({
+      model: MODEL,
       apiKey: 'k',
       fetch: answer({ content: [{ type: 'text', text: 'sorry' }] }),
     });
@@ -196,6 +207,7 @@ describe('the Anthropic adapter', () => {
 
   it('names the vendor, not its own internals, when content is not an array', async () => {
     const provider = createAnthropicProvider({
+      model: MODEL,
       apiKey: 'k',
       fetch: answer({ content: 'not-an-array' }),
     });
@@ -205,6 +217,7 @@ describe('the Anthropic adapter', () => {
 
   it('names the vendor, not its own internals, when a content block is not an object', async () => {
     const provider = createAnthropicProvider({
+      model: MODEL,
       apiKey: 'k',
       fetch: answer({ content: [null] }),
     });
@@ -214,6 +227,7 @@ describe('the Anthropic adapter', () => {
 
   it('rejects distinctly when the model hits its max_tokens budget mid-answer', async () => {
     const provider = createAnthropicProvider({
+      model: MODEL,
       apiKey: 'k',
       fetch: answer({
         content: [{ type: 'text', text: 'thinking out loud...' }],
@@ -226,6 +240,7 @@ describe('the Anthropic adapter', () => {
 
   it('takes the spec when the model wraps it in a single key', async () => {
     const provider = createAnthropicProvider({
+      model: MODEL,
       apiKey: 'k',
       fetch: answer(toolAnswer({ body: spec })),
     });
@@ -235,6 +250,7 @@ describe('the Anthropic adapter', () => {
 
   it('does not guess when the wrapper holds something that is not a spec', async () => {
     const provider = createAnthropicProvider({
+      model: MODEL,
       apiKey: 'k',
       fetch: answer(toolAnswer({ body: { tone: 'chatty' } })),
     });
@@ -244,6 +260,7 @@ describe('the Anthropic adapter', () => {
 
   it('does not guess when there is more than one key to choose from', async () => {
     const provider = createAnthropicProvider({
+      model: MODEL,
       apiKey: 'k',
       fetch: answer(toolAnswer({ body: spec, other: spec })),
     });
@@ -253,6 +270,7 @@ describe('the Anthropic adapter', () => {
 
   it('names the shape the model sent, not what was in it', async () => {
     const provider = createAnthropicProvider({
+      model: MODEL,
       apiKey: 'k',
       fetch: answer(toolAnswer({ body: { headline: 'a shopper searched for this' } })),
     });
@@ -265,6 +283,7 @@ describe('the Anthropic adapter', () => {
 
   it('names the vendor when the tool use carries no input at all', async () => {
     const provider = createAnthropicProvider({
+      model: MODEL,
       apiKey: 'k',
       fetch: answer({ content: [{ type: 'tool_use', name: 'emit_component_spec' }] }),
     });
@@ -274,6 +293,7 @@ describe('the Anthropic adapter', () => {
 
   it('rejects distinctly when the model refuses', async () => {
     const provider = createAnthropicProvider({
+      model: MODEL,
       apiKey: 'k',
       fetch: answer({ content: [], stop_reason: 'refusal' }),
     });
@@ -290,7 +310,7 @@ describe('the Anthropic adapter', () => {
         }),
     ) as unknown as typeof globalThis.fetch;
 
-    const provider = createAnthropicProvider({ apiKey: 'k', fetch });
+    const provider = createAnthropicProvider({ apiKey: 'k', model: MODEL, fetch });
     const pending = provider.generate(request(controller.signal));
     controller.abort();
 
@@ -304,7 +324,7 @@ describe('the Anthropic adapter', () => {
       async () => new Response(JSON.stringify(toolAnswer(spec))),
     ) as unknown as typeof globalThis.fetch;
 
-    const provider = createAnthropicProvider({ apiKey: 'k', fetch });
+    const provider = createAnthropicProvider({ apiKey: 'k', model: MODEL, fetch });
 
     await expect(provider.generate(request(controller.signal))).rejects.toThrow(/abort/i);
     expect(fetch).not.toHaveBeenCalled();
@@ -321,22 +341,52 @@ describe('the Anthropic adapter', () => {
     expect(provider.model).toBe('claude-opus-5');
   });
 
-  it("defaults to a model that fits core's request-path budget", async () => {
-    const provider = createAnthropicProvider({ apiKey: 'k', fetch: answer(toolAnswer(spec)) });
+  it('refuses to start without a model, since there is no default to fall back on', () => {
+    expect(() => createAnthropicProvider({ apiKey: 'k' } as AnthropicProviderOptions)).toThrow(
+      new TypeError('model must be a non-empty string, received undefined'),
+    );
+  });
 
-    expect(provider.model).toBe('claude-sonnet-5');
+  it.each([[''], ['   ']])('refuses a model of %j', (model) => {
+    expect(() => createAnthropicProvider({ apiKey: 'k', model })).toThrow(TypeError);
+  });
+
+  it.each([[Number.NaN], [0], [-1], [1.5], [Number.POSITIVE_INFINITY]])(
+    'refuses a maxTokens of %s',
+    (maxTokens) => {
+      expect(() => createAnthropicProvider({ apiKey: 'k', model: MODEL, maxTokens })).toThrow(
+        RangeError,
+      );
+    },
+  );
+
+  it('says an unset environment variable is the likely cause of a NaN maxTokens', () => {
+    expect(() =>
+      createAnthropicProvider({ apiKey: 'k', model: MODEL, maxTokens: Number.NaN }),
+    ).toThrow(/environment variable/);
+  });
+
+  it('accepts a maxTokens of 1 and sends it', async () => {
+    const fetch = answer(toolAnswer(spec));
+    await createAnthropicProvider({ apiKey: 'k', model: MODEL, maxTokens: 1, fetch }).generate(
+      request(),
+    );
+
+    expect((sentBodyOf(fetch) as { max_tokens?: number }).max_tokens).toBe(1);
   });
 
   it('turns thinking off by default, because core budgets 1500ms', async () => {
     const fetch = answer(toolAnswer(spec));
-    await createAnthropicProvider({ apiKey: 'k', fetch }).generate(request());
+    await createAnthropicProvider({ apiKey: 'k', model: MODEL, fetch }).generate(request());
 
     expect(sentBodyOf(fetch).thinking).toEqual({ type: 'disabled' });
   });
 
   it('sends no thinking at all when the caller passes null', async () => {
     const fetch = answer(toolAnswer(spec));
-    await createAnthropicProvider({ apiKey: 'k', thinking: null, fetch }).generate(request());
+    await createAnthropicProvider({ apiKey: 'k', model: MODEL, thinking: null, fetch }).generate(
+      request(),
+    );
 
     expect(sentBodyOf(fetch).thinking).toBeUndefined();
   });
@@ -345,6 +395,7 @@ describe('the Anthropic adapter', () => {
 describe('what reaches the caller on a failure', () => {
   it('keeps the vendor error category but not the body it came in', async () => {
     const provider = createAnthropicProvider({
+      model: MODEL,
       apiKey: 'k',
       fetch: answer(
         {
@@ -361,6 +412,7 @@ describe('what reaches the caller on a failure', () => {
 
   it('still names the status when the body is not JSON at all', async () => {
     const provider = createAnthropicProvider({
+      model: MODEL,
       apiKey: 'k',
       fetch: answerText('<html>502</html>', 502),
     });
@@ -373,6 +425,7 @@ describe('the base URL', () => {
   it('trims every trailing slash, not just one', async () => {
     const fetch = answer(toolAnswer(spec));
     const provider = createAnthropicProvider({
+      model: MODEL,
       apiKey: 'k',
       baseUrl: 'https://proxy.internal///',
       fetch,
@@ -392,7 +445,12 @@ const headersOf = (fetch: typeof globalThis.fetch) =>
 describe('an identity-linked key', () => {
   it('sends the workspace the request acts in, when one is configured', async () => {
     const fetch = answer(toolAnswer(spec));
-    const provider = createAnthropicProvider({ apiKey: 'k', workspaceId: 'wrkspc_1', fetch });
+    const provider = createAnthropicProvider({
+      apiKey: 'k',
+      model: MODEL,
+      workspaceId: 'wrkspc_1',
+      fetch,
+    });
 
     await provider.generate(request());
 
@@ -401,7 +459,7 @@ describe('an identity-linked key', () => {
 
   it('sends no workspace header when none is configured', async () => {
     const fetch = answer(toolAnswer(spec));
-    const provider = createAnthropicProvider({ apiKey: 'k', fetch });
+    const provider = createAnthropicProvider({ apiKey: 'k', model: MODEL, fetch });
 
     await provider.generate(request());
 
@@ -412,6 +470,7 @@ describe('an identity-linked key', () => {
 describe('when the call never reaches the vendor', () => {
   it('names the transport fault instead of reporting a bare fetch failure', async () => {
     const provider = createAnthropicProvider({
+      model: MODEL,
       apiKey: 'k',
       fetch: async () => {
         throw Object.assign(new TypeError('fetch failed'), {
@@ -426,6 +485,7 @@ describe('when the call never reaches the vendor', () => {
   it("lets the caller's own abort through unchanged", async () => {
     const controller = new AbortController();
     const provider = createAnthropicProvider({
+      model: MODEL,
       apiKey: 'k',
       fetch: (_url, init) =>
         new Promise((_resolve, reject) =>
