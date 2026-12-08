@@ -295,7 +295,7 @@ Send every signal list newest first. Core sorts SKU signals by `at`, newest
 first. A signal without `at` sorts after every timed one, and untimed signals
 keep the order you sent them in. `recentSearches` has no `at`, so core keeps the
 entries at the front of the list. If you send it oldest first, core keeps your
-oldest events. Which of these lists count is in [VERSIONING.md](https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md).
+oldest events.
 
 ### Defaults
 
