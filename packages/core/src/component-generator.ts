@@ -14,8 +14,8 @@ import type { RankOrder } from './product-selection.js';
 import { fitCohortSpec } from './fit-to-shopper.js';
 import { buildDigest, toCohortDigest, type SignalDigest } from './signal-digest.js';
 import {
-  cachedSpecSchema,
   assertFiniteAtLeastZero,
+  cachedSpecSchema,
   createMemorySpecCache,
   isNullSpecCache,
   specCacheKey,

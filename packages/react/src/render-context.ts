@@ -6,8 +6,8 @@ export {
   defaultFormatPrice,
   defaultHrefForSku,
   findSellableProduct,
+  type ProductLookup,
 } from '@rudra-js/core/schemas';
-export type { ProductLookup };
 
 export interface BlockRenderContext {
   readonly products: ProductLookup;

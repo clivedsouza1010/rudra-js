@@ -10,5 +10,5 @@ export {
   defaultFormatPrice,
   defaultHrefForSku,
   findSellableProduct,
+  type ProductLookup,
 } from './product-display.js';
-export type { ProductLookup } from './product-display.js';
