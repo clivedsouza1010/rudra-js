@@ -14,7 +14,7 @@ export const FIELD_LIMITS: Readonly<{
   localeTag: number;
   maxItems: number;
   reason: number;
-}> = {
+}> = Object.freeze({
   identifier: 128,
   shortText: 200,
   searchQuery: 200,
@@ -28,7 +28,7 @@ export const FIELD_LIMITS: Readonly<{
   localeTag: 35,
   maxItems: 12,
   reason: 120,
-};
+});
 
 const RESERVED_META_KEY = '__proto__';
 

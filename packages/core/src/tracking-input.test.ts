@@ -229,6 +229,13 @@ describe.each(capCases)('the cap on %s', (_label, cap, build) => {
 });
 
 describe('FIELD_LIMITS', () => {
+  it('is frozen, so one caller cannot loosen validation for the whole process', () => {
+    expect(Object.isFrozen(FIELD_LIMITS)).toBe(true);
+    expect(() => {
+      (FIELD_LIMITS as { metaEntries: number }).metaEntries = 1000;
+    }).toThrow(TypeError);
+  });
+
   it('types each cap as a number, so raising one does not change the type', () => {
     expectTypeOf(FIELD_LIMITS).toEqualTypeOf<
       Readonly<

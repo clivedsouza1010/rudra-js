@@ -59,6 +59,9 @@ bump may break them.
   literal values, so a cap can rise in a minor without changing the type. The
   values are the same. Code that relied on the literal types breaks, like
   `const max: 12 = FIELD_LIMITS.maxItems`.
+  `FIELD_LIMITS` is also frozen. `metaEntries` was read on every parse, so
+  assigning to a cap changed validation for the whole process. Assigning to one
+  now throws.
 
 ### Removed
 
