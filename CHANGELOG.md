@@ -2,13 +2,39 @@
 
 Notable changes to rudra-js. This file follows the format of
 [Keep a Changelog][kac] and the project follows [Semantic Versioning][semver].
-But while the version is `0.x` the public contracts are still moving and a minor
-bump may break them.
+[`VERSIONING.md`](VERSIONING.md) says what semver covers.
 
 [kac]: https://keepachangelog.com/en/1.1.0/
 [semver]: https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-12-08
+
+### Upgrading from 0.11
+
+- Add `model` to `createAnthropicProvider`. Pass the one you ran on, usually
+  `'claude-sonnet-5'`, and the request stays the same. A missing or blank
+  `model`, or a `maxTokens` that isn't a positive integer, now throws at
+  startup.
+- Fix any generator option the new check rejects. The `RangeError` names it.
+- Delete CSS, analytics rules and tone-map keys for `urgent`, `urgency` and
+  `restock` (nothing flags this). Fixed specs switch to `'neutral'` or `'info'`.
+  A spec you stored yourself with a removed tone now fails `parseComponentSpec`
+  (nothing flags this until it's read).
+- Delete `as unknown as ReadonlyMap` casts. A custom renderer that iterated
+  `context.products` reads the block's items with `get` instead. Custom
+  renderers no longer see sold-out rows (nothing flags this).
+- Replace imports of the removed core internals with the generator's
+  `generate()` and `generateDeterministic()`, or with
+  `GenerationEvent.violations`. Replace `foldLookalikes(t)` with
+  `listLookalikeReadings(t)[0]`, and `foldLookalikes(t, true)` with
+  `listLookalikeReadings(t)[1] ?? listLookalikeReadings(t)[0]`.
+- `BANNED_PHRASES` is frozen, so code that pushes to it throws. Pass
+  `bannedPhrases` instead.
+- `FIELD_LIMITS` values are typed `number`, not literals.
+- Expect one cache miss per key, because the prompt changed. Re-run your
+  warm-up job (nothing flags this).
 
 ### Added
 
@@ -1123,7 +1149,8 @@ and `@rudra-js/anthropic`.
   - If you have a `BlockRenderContext` built by hand, add `bundles` (the shop's
     sets keyed by id) and `formatBundlePrice`.
 
-[unreleased]: https://github.com/clivedsouza1010/rudra-js/compare/v0.11.1...HEAD
+[unreleased]: https://github.com/clivedsouza1010/rudra-js/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/clivedsouza1010/rudra-js/compare/v0.11.1...v1.0.0
 [0.11.1]: https://github.com/clivedsouza1010/rudra-js/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/clivedsouza1010/rudra-js/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/clivedsouza1010/rudra-js/compare/v0.9.1...v0.10.0
