@@ -34,16 +34,16 @@ It's also how to upgrade.
 
 If your app also has `@rudra-js/react` or `@rudra-js/anthropic`, you need to add
 them to the command with `@latest`. Each of these packages asks for a core at
-least as new as its own minor release (`^1.2.0` for any 1.2.x). If you leave one
-behind on an older core, npm will just warn you, but the next `npm install` or
-`npm ci` will fail with `ERESOLVE`.
+least as new as its own minor release (`^1.2.0` for any 1.2.x). A newer
+`@rudra-js/react` or `@rudra-js/anthropic` on an older core fails with
+`ERESOLVE`, so move them all together with `@latest`.
 
 If your app has `@rudra-js/a2ui`, you need to use the install line in the README
 of that package instead. That line also names the two A2UI packages.
 
 Be sure to keep `@latest` on all the names. For a bare name, npm will stay
 inside the range your `package.json` already has. An app on an older core stays
-there, and a newer package then meets it.
+there, and a newer react or anthropic then fails against it with `ERESOLVE`.
 
 You don't need to install `zod` yourself, because it's a dependency of this
 package. The public API of this package _is_ zod schemas. If your zod 4 fits
