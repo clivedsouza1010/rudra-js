@@ -47,7 +47,7 @@ What rudra-js promises from 1.0 on, and what can still move. All five packages f
 - **Cache keys and prompt wording.** This covers which requests share an entry, too. The CHANGELOG
   says when. Expect one miss per key and re-run your warm-up job. A patch moves keys only for a
   security fix. A change that splits cohorts finer, and so makes more calls, is a minor with a cost
-  note. An entry core can't read counts as a miss and gets overwritten, so an old entry never breaks
+  note. An entry core can't parse counts as a miss and gets overwritten, so an old entry never breaks
   a page.
 - **Copy rudra-js writes itself.** That's fallback headlines, rationale, the selector's reason lines,
   and a2ui's `RUDRA_RECOMMENDATIONS_INSTRUCTIONS` and `.describe()` hints. It changes in a minor

@@ -179,8 +179,8 @@ the model writes in that list. Any SKU that isn't in the list will be dropped
 before anything renders.
 
 Send `likes`, `dislikes`, `lastPurchased` and `cart` newest first. Core sorts
-them by `at`, newest first. An entry without `at` sorts after every timed one,
-and untimed entries keep the order you sent them in. `recentSearches` has no
+them by `at`, newest first. An entry without `at` counts as `at: 0`, so it sorts
+after every real timestamp, and those entries keep the order you sent them in. `recentSearches` has no
 `at`, so core keeps the entries at the front of the list. If you send it oldest
 first, core keeps your oldest searches.
 
@@ -667,7 +667,7 @@ package. To store nothing at all, you can pass `createNullSpecCache()`.
 
 Cache keys can change in a minor release. So can which requests share an entry,
 and the wording of the prompt. The CHANGELOG says when. Expect one miss per key
-and re-run your warm-up job. If core can't read an entry, it counts as a miss
+and re-run your warm-up job. If core can't parse an entry, it counts as a miss
 and the entry gets overwritten, so an old entry never breaks a page. The list
 of what the model sees in each mode is covered too. A minor can drop a field
 from it, but sending a new field, or moving a per-shopper field into cohort
