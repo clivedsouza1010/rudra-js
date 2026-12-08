@@ -69,9 +69,10 @@ bump may break them.
   `buildDigest`, `toCohortDigest`, `DIGEST_LIMITS`, `SignalDigest`,
   `CategoryAffinity`, `InteractionCount`, `ViewedProduct`, `reconcileSpec`,
   `ReconcileResult`, `selectProducts`, `ProductPick`, `buildPrompt` and
-  `PromptPair`. Nothing outside the package imported them except the demo,
-  where `PromptPair` became `Pick<ProviderRequest, 'system' | 'user'>`.
-  `RankOrder` stays. After 1.0 taking those away would be a breaking change.
+  `PromptPair`. If you typed something as `PromptPair`, use
+  `Pick<ProviderRequest, 'system' | 'user'>`. The rest have no public
+  replacement. `RankOrder` stays. After 1.0 taking those away would be a
+  breaking change.
 - `@rudra-js/attested` no longer exports `foldLookalikes`. `verify` still uses
   it inside the package. `listLookalikeReadings(text)` stays exported and
   returns the readings of the text that the screen checks, folded two ways

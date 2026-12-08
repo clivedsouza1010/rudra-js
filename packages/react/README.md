@@ -228,10 +228,11 @@ no blocks. It also covers a spec whose products have all left your catalog since
 for the model, it will only ask for a bundle block. It never invents a set and it never sees a
 price.
 
-You offer the sets, but it's core that picks which set fills each bundle block. It does this as the page is
-served, after the spec was generated. It goes by what this shopper has in their basket, has looked at
-or is browsing right now. After this, the spec will carry the id of the set core picked. You supply the rest with this prop (the set's members, its price, the
-currency of that price and your name for it) to give the component something to draw.
+You offer the sets, but it's core that picks which set fills each bundle block. It does this as the
+page is served, after the spec was generated. It goes by what this shopper has in their basket, has
+looked at or is browsing right now. After this, the spec will carry the id of the set core picked.
+You supply the rest with this prop (the set's members, its price, the currency of that price and
+your name for it) to give the component something to draw.
 
 **Validate `bundles` with `bundleSchema` from `@rudra-js/core` and pass the same list you sent to
 `parseTrackingInput`.** It's the list core checked before it picked a set:
