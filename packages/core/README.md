@@ -667,10 +667,10 @@ package. To store nothing at all, you can pass `createNullSpecCache()`.
 
 Cache keys can change in a minor release. So can which requests share an entry,
 and the wording of the prompt. The CHANGELOG says when. Expect one miss per key
-and re-run your warm-up job. If core can't parse an entry, it counts as a miss
-and the entry gets overwritten, so an old entry never breaks a page. The list
-of what the model sees in each mode is covered too. A minor can drop a field
-from it, but sending a new field, or moving a per-shopper field into cohort
+and re-run your [warm-up job](#building-specs-ahead-of-time) if you have one. If
+core can't parse an entry, it counts as a miss and the entry gets overwritten,
+so an old entry never breaks a page. The list of what the model sees in each
+mode is under semver. A minor can drop a field from it, but sending a new field, or moving a per-shopper field into cohort
 prompts, takes a major. See [VERSIONING.md](https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md).
 
 ### When a generation is wrong
@@ -828,6 +828,8 @@ These are the numbers to keep:
 
 `GenerationEvent.violations` is log text, and its wording can change in any
 release. Match on `degradedReason`, `source` and `cache`, not on the words.
+`degradedReason` and `cache` can gain values in a minor, so keep a default
+branch.
 
 ## Running it in a regulated shop
 

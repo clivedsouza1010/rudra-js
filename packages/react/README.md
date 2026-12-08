@@ -144,7 +144,7 @@ All of the cards in a carousel are links. If you tab from card to card, the trac
 way you can use the carousel by keyboard, even with the scrollbar hidden.
 
 Class names and `data-rudra-*` names are covered by semver, and each class stays inside its block's
-root class. Tags, heading levels, nesting and whitespace can change in a minor, with a CHANGELOG
+root class. `data-rudra-degraded` can gain values in a minor. Tags, heading levels, nesting and whitespace can change in a minor, with a CHANGELOG
 note. See [VERSIONING.md](https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md).
 
 ### Attributes

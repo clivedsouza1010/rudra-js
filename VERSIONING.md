@@ -1,6 +1,7 @@
 # Versioning
 
-What rudra-js promises from 1.0 on, and what can still move. All five packages follow semver.
+What rudra-js promises from 1.0 on, and what can still move. All five packages follow semver, apart from a2ui's
+A2UI-facing parts below.
 
 ## What semver covers
 
@@ -79,8 +80,8 @@ What rudra-js promises from 1.0 on, and what can still move. All five packages f
 - **Node.** A line past upstream end of life can be dropped in a minor, announced one minor ahead.
   Node 22 reaches end of life on 2027-04-30.
 - **React.** Adding a supported major is a minor. Dropping one is a major.
-- **TypeScript.** Tested on TypeScript 5.5, the floor, and TypeScript 7. The floor rises in a minor only past
-  versions more than two years old.
+- **TypeScript.** Tested on TypeScript 5.5 (the floor) and TypeScript 7. The floor rises in a minor only
+  past versions more than two years old.
 - **Module resolution.** `nodenext` and `bundler` are supported. `node10` is best effort.
 - **Browsers.** ES2022 for core's `./schemas`, react and a2ui. Raising that target is a major.
 - **zod.** 1.x is built on zod 4, apart from a2ui's A2UI-facing zod 3 types above. Moving to a new zod major is a rudra-js major. Small shifts in

@@ -167,8 +167,9 @@ written to a log by a `console.error(error)` in your app. There is a test for
 this in `anthropic-provider.test.ts`. It puts a search term in the message to
 check that the term doesn't reach the thrown error.
 
-The adapter's error messages are log text. Match on `instanceof Error`, not on the wording. What else can move
-in a minor is in [VERSIONING.md](https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md).
+The adapter's error messages are log text, and their wording can change in any release. Match on
+`instanceof Error`, not on the wording. The rest of the policy is in
+[VERSIONING.md](https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md).
 
 ## Licence
 
