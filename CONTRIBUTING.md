@@ -13,7 +13,7 @@ workflows also read this file.
 
 ```sh
 nvm use
-npm install
+npm ci
 npm run build      # the packages resolve each other through dist/
 npm test
 ```

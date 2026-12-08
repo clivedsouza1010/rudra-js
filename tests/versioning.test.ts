@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -15,23 +15,24 @@ const devDependency = (name: string): string =>
 describe('VERSIONING.md', () => {
   it('states the TypeScript floor pinned as typescript-floor', () => {
     const pin = devDependency('typescript-floor');
-    const [, major, minor] = /^npm:typescript@(\d+)\.(\d+)\.\d+$/.exec(pin) ?? [];
-    expect(major, `typescript-floor is ${pin}`).toBeDefined();
+    const [, floor] = /^npm:typescript@(\d+\.\d+)\.\d+$/.exec(pin) ?? [];
+    expect(floor, `typescript-floor is ${pin}`).toBeDefined();
     const [, stated] =
       /\*\*TypeScript\.\*\* Tested on TypeScript (\d+\.\d+)\b/.exec(read('VERSIONING.md')) ?? [];
-    expect(stated).toBe(`${major}.${minor}`);
+    expect(stated).toBe(floor);
   });
 
   it('names the TypeScript major pinned as typescript in the TypeScript bullet', () => {
     const [, major] = /(\d+)/.exec(devDependency('typescript')) ?? [];
     expect(major).toBeDefined();
     const bullet = /\*\*TypeScript\.\*\*.*(?:\n {2}\S.*)*/.exec(read('VERSIONING.md'))?.[0];
-    expect(bullet).toContain(`TypeScript ${major}`);
+    expect(bullet).toMatch(new RegExp(`TypeScript ${major}(?!\\.?\\d)`));
   });
 
   it('names both module resolutions', () => {
-    expect(read('VERSIONING.md')).toContain('`nodenext`');
-    expect(read('VERSIONING.md')).toContain('`bundler`');
+    const doc = read('VERSIONING.md');
+    expect(doc).toContain('`nodenext`');
+    expect(doc).toContain('`bundler`');
   });
 
   it('is backed by the three verify-consumer passes it names', () => {
@@ -41,7 +42,7 @@ describe('VERSIONING.md', () => {
     expect(script).toContain("moduleResolution: 'bundler'");
   });
 
-  it.each(['core', 'react', 'attested', 'anthropic', 'a2ui'])(
+  it.each(readdirSync(join(REPO_ROOT, 'packages')))(
     'is linked from the %s README, which is all npm shows',
     (name) => {
       expect(read(`packages/${name}/README.md`)).toContain(LINK);

@@ -66,6 +66,11 @@ function checkToolchain() {
   const major = /\d+/.exec(devDependencies.typescript)[0];
 
   for (const pass of PASSES) {
+    if (!existsSync(pass.binary)) {
+      throw new Error(
+        `the ${pass.name} pass has no ${relative(REPO_ROOT, pass.binary)}. Run npm ci.`,
+      );
+    }
     const found = versionOf(pass);
     const wanted = pass.floor ? floor : `${major}.x`;
     if (pass.floor ? found !== floor : found.split('.')[0] !== major) {
@@ -249,8 +254,8 @@ function consumerProgram() {
     root: consumer,
     project: { include: ['consumer.ts'] },
     declarationFiles: PACKAGES.map((packageName) => {
-      const root = join(modules, '@rudra-js', packageName);
-      return join(root, JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).types);
+      const unpacked = join(modules, '@rudra-js', packageName);
+      return join(unpacked, JSON.parse(readFileSync(join(unpacked, 'package.json'), 'utf8')).types);
     }),
   };
 }

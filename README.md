@@ -107,7 +107,7 @@ You need Node `>=22.12` to work on this repo.
 
 ```sh
 nvm use
-npm install
+npm ci
 
 npm run check        # all six of the below, in order
 
