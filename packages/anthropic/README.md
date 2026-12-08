@@ -54,11 +54,12 @@ This is 1500ms by default. To take the call out of the page request, see
 in that time. By default Sonnet 5 will reason if the request leaves `thinking`
 out. So the `thinking` default is what keeps Sonnet 5 inside the time limit.
 
-If you pick a model other than Sonnet 5, raise `modelTimeoutMs` to match. Some models reject an explicit `{ type: 'disabled' }` and reason whatever
-you send. For those models you will need to pass `thinking: null` to have the
-adapter send no `thinking` field at all. There is a demo in this repo that
-pins `claude-opus-5` and gives `modelTimeoutMs` 60 seconds. That's a demo
-setting. Don't use it in production.
+If you pick a model that's slower than Sonnet 5, or one that reasons whatever
+you send, raise `modelTimeoutMs` to match. Some models reject an explicit
+`{ type: 'disabled' }` and reason whatever you send. For those models you will
+need to pass `thinking: null` to have the adapter send no `thinking` field at
+all. There is a demo in this repo that pins `claude-opus-5` and gives
+`modelTimeoutMs` 60 seconds. That's a demo setting. Don't use it in production.
 
 This adapter asks the model to answer by calling its tool. But the call isn't
 forced, because Claude Opus 5.5, Sonnet 5.5, Fable 5.1 and 5.2, and Mythos 5.1 and 5.2

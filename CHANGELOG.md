@@ -19,27 +19,30 @@ bump may break them.
 ### Changed
 
 - **Breaking.** `@rudra-js/anthropic` no longer picks a model for you. `model`
-  is required. The old default, `claude-sonnet-5`, will probably be retired during 1.x,
-  and every page on it would then quietly serve the fallback. Pass
-  `model: 'claude-sonnet-5'` to keep the same request. `createAnthropicProvider`
-  now also throws when it's created if `model` is missing or blank, or if
-  `maxTokens` isn't a whole number of at least 1. A numeric string such as
-  `'1024'` throws too, so wrap env values in `Number()`. Before, a blank `model`
-  or a bad `maxTokens` failed every call.
+  is required. A built-in default would be frozen for all of 1.x, and swapping
+  it when that model is retired would itself be a breaking change, so the choice
+  is now yours. Pass `model: 'claude-sonnet-5'` to keep the same request.
+  `createAnthropicProvider` now also throws when it's created if `model` is
+  missing or blank, or if `maxTokens` isn't a whole number of at least 1. A
+  numeric string such as `'1024'` throws too, so wrap env values in `Number()`.
+  Before, a blank `model` or a bad `maxTokens` failed every call.
 - **Breaking.** `createComponentGenerator` now checks `modelTimeoutMs`,
   `cacheTimeoutMs`, `generation` and `rank` when it's created, and throws a
-  RangeError naming the bad one. A numeric string such as `'1500'` throws too,
-  so wrap env values in `Number()`. Before, a timeout of `NaN` (for example
-  `Number()` of an unset environment variable) fired after about 1ms, so every
-  page fell back. A misspelled `generation` like `'Cohort'` ran per shopper and
-  sent each shopper's full signals to the model.
+  `RangeError` naming the bad one. A numeric string such as `'1500'` throws
+  too, so wrap env values in `Number()`. Before, a `modelTimeoutMs` of `NaN`
+  (for example `Number()` of an unset environment variable) fired after about
+  1ms, so every page fell back. A misspelled `generation` like `'Cohort'` ran
+  per shopper and sent each shopper's full signals to the model.
 - **Breaking.** `BlockRenderContext.products` is a `ProductLookup` instead of a
-  `ReadonlyMap`, so a custom renderer can call only `get` and `has`. The README
-  told hosts to pass a get/has view cast to `ReadonlyMap`, and a renderer that
-  called `.size` or iterated the map threw at runtime on exactly that view. To
-  show the products a block names, look each one up with `get`. A renderer that
-  needs the whole catalog should read it from your own code, not the context.
-  The `as unknown as ReadonlyMap` cast is no longer needed.
+  `ReadonlyMap`, and so is the keyed side of `ProductCatalog`, the type of the
+  `products` prop. A custom renderer can call only `get` and `has`, and
+  `context.products` is now always a get/has object, whatever you pass as
+  `products`. The README told hosts to pass a get/has view cast to
+  `ReadonlyMap`, and on that view a renderer that read `.size` got `undefined`
+  and one that iterated it threw. To show the products a block names, look
+  each one up with `get`. A renderer that needs the whole catalog should read
+  it from your own code, not the context. The `as unknown as ReadonlyMap` cast
+  is no longer needed.
 - **Breaking.** Custom renderers no longer see sold-out rows.
   `context.products.get` returns `undefined`, and `has` returns `false`, for a
   product with `isInStock: false`, the same rule the built-in renderers already
