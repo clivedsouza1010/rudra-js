@@ -673,10 +673,9 @@ package. To store nothing at all, you can pass `createNullSpecCache()`.
 A store all your servers share hands each of them the answers the others
 stored, but not the model calls still running. Only pages that use the same
 generator share a running call, so create the generator once per process. Until
-an answer is in your store, each process that misses a key starts its own call,
-and a miss while the answer is still being written can start one more. So each
-fill, including after an entry expires, costs about one call per process. Count
-each serverless instance as a process.
+an answer is in your store, each process that misses a key starts its own call.
+So each fill, including after an entry expires, costs one call per process.
+Count each serverless instance as a process.
 
 Cache keys can change in a minor release. So can which requests share an entry,
 and the wording of the prompt. The CHANGELOG says when. Expect one miss per key

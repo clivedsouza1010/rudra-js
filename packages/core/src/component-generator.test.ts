@@ -573,6 +573,75 @@ describe('concurrent requests for the same shopper', () => {
     expect(first.source).toBe('fallback');
     expect(second.source).toBe('llm');
   });
+
+  it('shares the answer with a request that misses while the store is still writing it', async () => {
+    const counting = countingProvider();
+    const events: GenerationEvent[] = [];
+    const store = createMemorySpecCache();
+    let release!: () => void;
+    const writeHeld = new Promise<void>((resolve) => (release = resolve));
+    const generator = createComponentGenerator({
+      provider: counting.provider,
+      cache: {
+        get: (key) => store.get(key),
+        set: async (key, cached) => {
+          await writeHeld;
+          await store.set(key, cached);
+        },
+      },
+      onEvent: (event) => events.push(event),
+    });
+
+    const first = await generator.generate(payload());
+    const second = await generator.generate(payload());
+    release();
+
+    expect(first.source).toBe('llm');
+    expect(second.source).toBe('llm');
+    expect(counting.calls).toBe(1);
+    expect(events.map((event) => event.calledModel)).toEqual([true, false]);
+  });
+
+  it('asks again once a write that never finishes is given up after 5 seconds', async () => {
+    vi.useFakeTimers();
+    try {
+      const counting = countingProvider();
+      const generator = createComponentGenerator({
+        provider: counting.provider,
+        cache: { get: async () => undefined, set: () => new Promise<void>(() => {}) },
+      });
+
+      await generator.generate(payload());
+      await vi.advanceTimersByTimeAsync(4_999);
+      await generator.generate(payload());
+      expect(counting.calls).toBe(1);
+
+      await vi.advanceTimersByTimeAsync(1);
+      await generator.generate(payload());
+      expect(counting.calls).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('asks again after a write that fails', async () => {
+    const counting = countingProvider();
+    const generator = createComponentGenerator({
+      provider: counting.provider,
+      cache: {
+        get: async () => undefined,
+        set: async () => {
+          throw new Error('store is down');
+        },
+      },
+    });
+
+    await generator.generate(payload());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await generator.generate(payload());
+
+    expect(counting.calls).toBe(2);
+  });
 });
 
 describe('concurrent requests for two different shoppers', () => {

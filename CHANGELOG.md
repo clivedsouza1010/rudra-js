@@ -9,6 +9,14 @@ Notable changes to rudra-js. This file follows the format of
 
 ## [Unreleased]
 
+### Fixed
+
+- With the default `waitForModel: true`, core stopped sharing a model call as
+  soon as the model answered, before the answer was in your store. A page on the
+  same generator that missed the key during that write started a second call.
+  The call is now shared until the write finishes, or until the write's 5-second
+  limit runs out.
+
 ## [1.0.0] - 2026-12-08
 
 ### Upgrading from 0.11
