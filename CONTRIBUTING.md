@@ -203,7 +203,7 @@ publishes. These are the places:
 lockfile's rudra entries and the `Status:` line in `README.md`. It runs in `npm run check`, so a miss
 fails the pull request. The one thing it can't see is which npm wrote the lockfile. A lockfile
 regenerated with npm 10 drops the `libc` fields and still passes. To check, run
-`git diff package-lock.json | grep '^-.*libc'`. It should print nothing.
+`git diff origin/main -- package-lock.json | grep '^-.*libc'`. It should print nothing.
 
 There's no automation for the paperwork. `release.yml` will publish to npm and do nothing
 more: no GitHub release, no CHANGELOG edit. You'll need to move the `## [Unreleased]` heading and

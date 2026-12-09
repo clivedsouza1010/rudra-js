@@ -15,8 +15,8 @@ rather stay anonymous.
 ## Supported versions
 
 The latest 1.x minor gets fixes. When 2.0 ships, the last 1.x minor gets security fixes for 6
-months. A Node line past upstream end of life can be dropped in a minor, announced one minor ahead.
-Nothing older is patched. See [VERSIONING.md](VERSIONING.md) for what each release promises.
+months. Nothing older is patched. A Node line past upstream end of life can be dropped in a minor,
+announced one minor ahead. See [VERSIONING.md](VERSIONING.md) for what each release promises.
 
 ## What this project defends against
 
