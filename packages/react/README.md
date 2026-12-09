@@ -37,8 +37,8 @@ rudra-js.
 
 You have to keep `@latest` on all the `@rudra-js` packages. These packages are published together.
 For each package, the peer ranges on the others start at its own minor. With just a bare name, npm
-will stay inside the range you already have in `package.json`. This means that without `@latest`, an
-app on an older core can get an `ERESOLVE`.
+stays inside the range in your `package.json`, so it never crosses a major. Without `@latest`, a
+package left on an old major, or a core pinned to an exact version, can give you an `ERESOLVE`.
 
 You need to leave `react` and `react-dom` without a version. It's how npm and pnpm keep a React 18
 app on 18. But do name both, because npm will then move each to the newest release in its range. In

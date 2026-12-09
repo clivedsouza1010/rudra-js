@@ -175,15 +175,17 @@ which.
 
 Bump the version in a pull request of its own and merge it. There's more to a bump than the
 `version` fields: you have to get the new version to all the places that name it. If you miss any,
-`npm ci` inside the release job will stop the release on a tag you can't take back. These are the
-places:
+`tests/release-manifests.test.ts` fails the pull request, and again in `release.yml` before anything
+publishes. These are the places:
 
 - `version` in the root manifest, in all of the `packages/*/package.json` files and in
   `examples/demo/package.json`.
 - All the peer ranges that packages declare on their siblings. At a minor, `^1.0.0` becomes `^1.1.0`
   in `packages/core`, `packages/react`, `packages/anthropic` and `packages/a2ui` (two there, core and
-  react). A patch leaves them alone, unless it needs a fix from a sibling. If you leave one behind at
-  a minor, you'll publish packages that can't be installed together.
+  react). A patch leaves them alone, unless it needs a fix from a sibling. Then it raises that one
+  peer to the sibling's new patch, like `^1.2.1`. If you leave one behind at a minor, a stale
+  `^1.0.0` still installs next to 1.1.0, so the risk is a new package sitting next to an older
+  sibling that lacks what it calls. The manifest test catches that.
 - All the exact sibling pins those four have in `devDependencies` (two in `packages/a2ui`) and the
   three in `examples/demo`.
 - `package-lock.json`, regenerated with the npm the release installs:
@@ -199,11 +201,11 @@ places:
 
 `tests/release-manifests.test.ts` checks most of this list: the versions, the peers, the pins, the
 lockfile's rudra entries and the `Status:` line in `README.md`. It runs in `npm run check`, so a miss
-fails the pull request. It can't check the CHANGELOG, so go through that part by hand on the pull
-request. If you miss one, the release will either fail on the tag or publish packages that can't be
-installed together.
+fails the pull request. The one thing it can't see is which npm wrote the lockfile. A lockfile
+regenerated with npm 10 drops the `libc` fields and still passes. To check, run
+`git diff package-lock.json | grep '^-.*libc'`. It should print nothing.
 
-There's no automation for the paperwork either. `release.yml` will publish to npm and do nothing
+There's no automation for the paperwork. `release.yml` will publish to npm and do nothing
 more: no GitHub release, no CHANGELOG edit. You'll need to move the `## [Unreleased]` heading and
 the `[unreleased]:` compare link at the bottom of `CHANGELOG.md` in that pull request too, because
 nothing fails if you don't. The `Status:` line at the top of `README.md` is different: a test reads

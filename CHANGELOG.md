@@ -13,6 +13,10 @@ Notable changes to rudra-js. This file follows the format of
 
 ### Upgrading from 0.11
 
+- Upgrade every `@rudra-js` package your app has in one command, with `@latest`
+  on each name, as the install line in each package's README does. Your 0.11
+  ranges keep a bare name on 0.11, and a 0.11 package left behind can't install
+  next to the 1.0 ones (`ERESOLVE`).
 - Add `model` to `createAnthropicProvider`. Pass the one you ran on, usually
   `'claude-sonnet-5'`, and the request stays the same. A missing or blank
   `model`, or a `maxTokens` that isn't a positive integer, now throws at
@@ -29,10 +33,13 @@ Notable changes to rudra-js. This file follows the format of
   `generate()` and `generateDeterministic()`, or with
   `GenerationEvent.violations`. Replace `foldLookalikes(t)` with
   `listLookalikeReadings(t)[0]`, and `foldLookalikes(t, true)` with
-  `listLookalikeReadings(t)[1] ?? listLookalikeReadings(t)[0]`.
+  `listLookalikeReadings(t)[1] ?? listLookalikeReadings(t)[0]`. If you typed
+  something as `PromptPair`, use `Pick<ProviderRequest, 'system' | 'user'>`.
 - `BANNED_PHRASES` is frozen, so code that pushes to it throws. Pass
-  `bannedPhrases` instead.
-- `FIELD_LIMITS` values are typed `number`, not literals.
+  `bannedPhrases` to `verify` instead. Core's own screen takes no extra
+  phrases.
+- `FIELD_LIMITS` values are typed `number`, not literals. The object is frozen
+  too, so assigning to a cap no longer works (nothing flags this in plain JS).
 - Expect one cache miss per key, because the prompt changed. Re-run your
   warm-up job (nothing flags this).
 

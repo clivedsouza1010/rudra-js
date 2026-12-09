@@ -19,7 +19,7 @@ interface Manifest {
 const readManifest = (path: string): Manifest => JSON.parse(read(path));
 
 const version = readManifest('package.json').version;
-const [major, minor] = version.split('.');
+const [major, minor, patch] = version.split('.');
 
 const packagePaths = readdirSync(join(REPO_ROOT, 'packages')).map((name) => `packages/${name}`);
 const workspacePaths = [...packagePaths, 'examples/demo'];
@@ -40,7 +40,11 @@ describe('release manifests', () => {
     for (const path of packagePaths) {
       const { peerDependencies } = readManifest(`${path}/package.json`);
       for (const [name, range] of siblings(peerDependencies)) {
-        expect(range, `${path}/package.json peerDependencies.${name}`).toBe(`^${major}.${minor}.0`);
+        const peerPatch = range.match(new RegExp(`^\\^${major}\\.${minor}\\.(\\d+)$`))?.[1];
+        expect(
+          peerPatch !== undefined && Number(peerPatch) <= Number(patch),
+          `${path}/package.json peerDependencies.${name} is ${range}`,
+        ).toBe(true);
       }
     }
   });
