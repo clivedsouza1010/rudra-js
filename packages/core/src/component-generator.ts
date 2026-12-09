@@ -101,6 +101,7 @@ interface CacheRead {
 
 interface ModelCall {
   spec: GeneratedSpec | null;
+  generatedAt: number;
   usage?: TokenUsage;
   failedWrite?: { error: unknown };
 }
@@ -266,7 +267,12 @@ async function findSpec(
   const calledModel = !settings.inFlight.has(key);
   let call: ModelCall;
   try {
-    call = await sharedCall(settings, key, () => askModel(settings, provider, prompt));
+    call = await sharedCall(
+      settings,
+      key,
+      () => askModel(settings, provider, prompt),
+      ({ spec, generatedAt }) => spec && storeInBackground(settings, key, { spec, generatedAt }),
+    );
   } catch (error) {
     const failed = error instanceof TimeoutError ? 'timeout' : 'provider-error';
     return { failed, details: { calledModel, cache: read.outcome, error } };
@@ -276,9 +282,7 @@ async function findSpec(
   if (call.usage) details.usage = call.usage;
   if (!call.spec) return { failed: 'invalid-generation', details };
 
-  const generatedAt = Date.now();
-  if (calledModel) storeInBackground(settings, key, { spec: call.spec, generatedAt });
-  return { spec: call.spec, generatedAt, source: 'llm', details };
+  return { spec: call.spec, generatedAt: call.generatedAt, source: 'llm', details };
 }
 
 async function readCache(settings: Settings, key: string): Promise<CacheRead> {
@@ -313,6 +317,7 @@ async function askModel(
   const parsed = generatedSpecSchema.safeParse(result.spec);
   return {
     spec: parsed.success ? parsed.data : null,
+    generatedAt: Date.now(),
     ...(result.usage ? { usage: result.usage } : {}),
   };
 }
@@ -321,11 +326,14 @@ function sharedCall(
   settings: Settings,
   key: string,
   ask: () => Promise<ModelCall>,
+  hold: (call: ModelCall) => unknown = () => {},
 ): Promise<ModelCall> {
   const running = settings.inFlight.get(key);
   if (running) return running;
-  const started = ask().finally(() => settings.inFlight.delete(key));
+  const started = ask();
   settings.inFlight.set(key, started);
+  const release = () => settings.inFlight.delete(key);
+  started.then(hold).then(release, release);
   return started;
 }
 
@@ -355,7 +363,7 @@ function fillInBackground(
     const call = await askModel(settings, provider, prompt);
     if (!call.spec) return call;
     try {
-      await writeCache(settings, key, { spec: call.spec, generatedAt: Date.now() });
+      await writeCache(settings, key, { spec: call.spec, generatedAt: call.generatedAt });
       return call;
     } catch (error) {
       return { ...call, failedWrite: { error } };
@@ -386,11 +394,12 @@ function fillInBackground(
   } catch {}
 }
 
-function storeInBackground(settings: Settings, key: string, cached: CachedSpec): void {
+function storeInBackground(settings: Settings, key: string, cached: CachedSpec): Promise<void> {
   const write = writeCache(settings, key, cached).catch(() => {});
   try {
     settings.waitUntil?.(write);
   } catch {}
+  return write;
 }
 
 function shapeForShopper(settings: Settings, run: Run, spec: GeneratedSpec) {

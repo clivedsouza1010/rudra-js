@@ -673,10 +673,10 @@ package. To store nothing at all, you can pass `createNullSpecCache()`.
 A store all your servers share hands each of them the answers the others
 stored, but not the model calls still running. Only pages that use the same
 generator share a running call, so create the generator once per process. Until
-an answer is in your store, each process that misses a key starts its own call,
-and a miss while the answer is still being written can start one more. So each
-fill, including after an entry expires, costs about one call per process. Count
-each serverless instance as a process.
+an answer is in your store, each process that misses a key starts its own call.
+So each fill, including after an entry expires, costs about one call per
+process. A read that lags the write, or a write that takes over 5 seconds, can
+add one more. Count each serverless instance as a process.
 
 Cache keys can change in a minor release. So can which requests share an entry,
 and the wording of the prompt. The CHANGELOG says when. Expect one miss per key
@@ -692,7 +692,9 @@ prompts, takes a major. See [VERSIONING.md](https://github.com/clivedsouza1010/r
   render the fallback.
 - If you shorten `ttlMs`, a bad entry will end sooner.
 - If your store has `delete`, you can drop an entry by the `key` on its
-  `GenerationEvent`. The next request will then generate again.
+  `GenerationEvent`. The next request will then generate again. If you delete
+  while core is still writing the entry, pages on the same generator get the
+  old answer until the write finishes, for at most 5 seconds.
 
 Core can't drop all the entries of a shopper for you, because nothing maps a
 shopper to their keys. Per-shopper entries will end when they expire or when
