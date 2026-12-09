@@ -174,16 +174,17 @@ which.
 ## Releasing
 
 Bump the version in a pull request of its own and merge it. There's more to a bump than the
-`version` fields: you have to get the new version to all the places that name it. If you miss any,
-`tests/release-manifests.test.ts` fails the pull request, and again in `release.yml` before anything
-publishes. These are the places:
+`version` fields: you have to get the new version to all the places that name it.
+`tests/release-manifests.test.ts` catches most misses on the pull request, and again in
+`release.yml` before anything publishes. These are the places:
 
 - `version` in the root manifest, in all of the `packages/*/package.json` files and in
   `examples/demo/package.json`.
 - All the peer ranges that packages declare on their siblings. At a minor, `^1.0.0` becomes `^1.1.0`
   in `packages/core`, `packages/react`, `packages/anthropic` and `packages/a2ui` (two there, core and
   react). A patch leaves them alone, unless it needs a fix from a sibling. Then it raises that one
-  peer to the sibling's new patch, like `^1.2.1`. If you leave one behind at a minor, a stale
+  peer to the sibling's new patch, like `^1.2.1`. The test can't tell when a patch needs that, so
+  check it by hand. If you leave one behind at a minor, a stale
   `^1.0.0` still installs next to 1.1.0, so the risk is a new package sitting next to an older
   sibling that lacks what it calls. The manifest test catches that.
 - All the exact sibling pins those four have in `devDependencies` (two in `packages/a2ui`) and the
@@ -199,10 +200,11 @@ publishes. These are the places:
   telling you. On the runner, these fields pick the glibc or musl build of native packages like
   Next's SWC, sharp and oxlint.
 
-`tests/release-manifests.test.ts` checks most of this list: the versions, the peers, the pins, the
-lockfile's rudra entries and the `Status:` line in `README.md`. It runs in `npm run check`, so a miss
-fails the pull request. The one thing it can't see is which npm wrote the lockfile. A lockfile
-regenerated with npm 10 drops the `libc` fields and still passes. To check, run
+`tests/release-manifests.test.ts` checks most of this list: the versions, the major and minor of the
+peers, the pins, the lockfile's rudra entries and the `Status:` line in `README.md`. It runs in
+`npm run check`, so a miss fails the pull request. It can't see two things: whether a patch needed
+to raise a peer, and which npm wrote the lockfile. A lockfile regenerated with npm 10 drops the
+`libc` fields and still passes. To check, run
 `git diff origin/main -- package-lock.json | grep '^-.*libc'`. It should print nothing.
 
 There's no automation for the paperwork. `release.yml` will publish to npm and do nothing

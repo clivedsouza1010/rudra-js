@@ -44,9 +44,9 @@ command.
 
 All the `@rudra-js` packages are released together. For each package, the peer range for the others
 starts at the minor of that package. For a package name with no version, npm will stay inside the
-range in your `package.json`, so it never crosses a major. Without `@latest`, a package left on an
-old major, or a core pinned to an exact version, can give you an `ERESOLVE`. With no version on
-`react` and `react-dom`, npm and pnpm will keep a React 18 app on 18.
+range in your `package.json`, so a `^1` range never crosses a major. Without `@latest`, a package
+left on an old major, or a core pinned to an exact version, can give you an `ERESOLVE`. With no
+version on `react` and `react-dom`, npm and pnpm will keep a React 18 app on 18.
 
 Because everything except zod is a peer dependency, your app holds a single copy of each. On npm and
 pnpm, `@rudra-js/core`, `@rudra-js/attested` and `@a2ui/web_core` will be installed for you, but not

@@ -15,8 +15,9 @@ Notable changes to rudra-js. This file follows the format of
 
 - Upgrade every `@rudra-js` package your app has in one command, with `@latest`
   on each name, as the install lines in the core, react, anthropic and a2ui
-  READMEs do. Your 0.11 ranges keep a bare name on 0.11, and a 0.11 package left
-  behind can't install next to the 1.0 ones (`ERESOLVE`).
+  READMEs do. Your 0.11 ranges keep a bare name on 0.11. If a 0.11 package is
+  left behind, the upgrade can finish with only a warning, and the next
+  `npm install` or `npm ci` then fails with `ERESOLVE`.
 - Add `model` to `createAnthropicProvider`. Pass the one you ran on, usually
   `'claude-sonnet-5'`, and the request stays the same. A missing or blank
   `model`, or a `maxTokens` that isn't a positive integer, now throws at
@@ -32,8 +33,8 @@ Notable changes to rudra-js. This file follows the format of
 - Replace imports of the removed core internals with the generator's
   `generate()` and `generateDeterministic()`, or with
   `GenerationEvent.violations`. Replace `foldLookalikes(t)` with
-  `listLookalikeReadings(t)[0]`, and `foldLookalikes(t, true)` with
-  `listLookalikeReadings(t)[1] ?? listLookalikeReadings(t)[0]`. If you typed
+  `listLookalikeReadings(t)[0]!`, and `foldLookalikes(t, true)` with
+  `listLookalikeReadings(t)[1] ?? listLookalikeReadings(t)[0]!`. If you typed
   something as `PromptPair`, use `Pick<ProviderRequest, 'system' | 'user'>`.
 - `BANNED_PHRASES` is frozen, so code that pushes to it throws. Pass
   `bannedPhrases` to `verify` instead. Core's own screen takes no extra

@@ -29,8 +29,9 @@ package's README instead. That line also names the two A2UI packages.
 All of these `@rudra-js` packages are released together. Peer dependency ranges
 between them start at the minor of the package that has the range. If you give
 npm a package name with no version, npm stays inside the range in your
-`package.json`, so it never crosses a major. Without `@latest`, a package left on
-an old major, or a core pinned to an exact version, can give you an `ERESOLVE`.
+`package.json`, so a `^1` range never crosses a major. Without `@latest`, a
+package left on an old major, or a core pinned to an exact version, can give you
+an `ERESOLVE`.
 
 ```ts
 import { createAnthropicProvider } from '@rudra-js/anthropic';
