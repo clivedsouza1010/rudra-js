@@ -1,6 +1,6 @@
 {
   "name": "@rudra-js/core",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "The core of rudra-js. Lets a language model design product recommendations for a page and checks them against your own products.",
   "keywords": [
     "rudra-js",
@@ -64,7 +64,7 @@
     "@rudra-js/attested": "^1.0.0"
   },
   "devDependencies": {
-    "@rudra-js/attested": "1.0.0",
+    "@rudra-js/attested": "1.0.1",
     "@types/node": "^26.4.1"
   }
 }

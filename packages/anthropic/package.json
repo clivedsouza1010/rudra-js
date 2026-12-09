@@ -1,6 +1,6 @@
 {
   "name": "@rudra-js/anthropic",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Use Anthropic's models with rudra-js. It calls the API with fetch, so there's no Anthropic SDK to install.",
   "keywords": [
     "rudra-js",
@@ -55,7 +55,7 @@
     "@rudra-js/core": "^1.0.0"
   },
   "devDependencies": {
-    "@rudra-js/core": "1.0.0",
+    "@rudra-js/core": "1.0.1",
     "@types/node": "^26.4.1"
   }
 }
