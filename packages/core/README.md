@@ -670,6 +670,13 @@ run) and it will keep entries on its own terms. It's up to you to declare to
 your users what that store holds and for how long. That's not set by this
 package. To store nothing at all, you can pass `createNullSpecCache()`.
 
+A store all your servers share hands each of them the answers the others
+stored, but not the model calls still running. Only pages on the same server
+share a running call. Until an answer is in your store, each server that misses
+a key starts its own, so each fill, including after an entry expires, can cost
+one call per server. Count each Node process, or serverless instance, as a
+server.
+
 Cache keys can change in a minor release. So can which requests share an entry,
 and the wording of the prompt. The CHANGELOG says when. Expect one miss per key
 and re-run your [warm-up job](#building-specs-ahead-of-time) if you have one. If
