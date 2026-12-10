@@ -9,6 +9,8 @@ Notable changes to rudra-js. This file follows the format of
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-09
+
 ### Changed
 
 - `@rudra-js/a2ui` now works with `@a2ui/react` and `@a2ui/web_core` 0.17
@@ -1183,7 +1185,8 @@ and `@rudra-js/anthropic`.
   - If you have a `BlockRenderContext` built by hand, add `bundles` (the shop's
     sets keyed by id) and `formatBundlePrice`.
 
-[unreleased]: https://github.com/clivedsouza1010/rudra-js/compare/v1.0.1...HEAD
+[unreleased]: https://github.com/clivedsouza1010/rudra-js/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/clivedsouza1010/rudra-js/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/clivedsouza1010/rudra-js/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/clivedsouza1010/rudra-js/compare/v0.11.1...v1.0.0
 [0.11.1]: https://github.com/clivedsouza1010/rudra-js/compare/v0.11.0...v0.11.1
