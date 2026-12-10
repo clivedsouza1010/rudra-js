@@ -343,15 +343,20 @@ function checkPlantedDefectIsReported(programs, binary) {
   }
 }
 
-const A2UI_MISSING_EXTENSION_ERROR =
-  /node_modules\/@a2ui\/web_core\/src\/v0_8\/types\/types\.d\.ts\(\d+,\d+\): error TS2835:/;
+const A2UI_DECLARATION_ERRORS = [
+  /node_modules\/@a2ui\/web_core\/src\/v0_8\/types\/types\.d\.ts\(\d+,\d+\): error TS2835:/,
+  /node_modules\/@a2ui\/web_core\/src\/errors\.d\.ts\(\d+,\d+\): error TS2415: Class 'A2uiRpcError'/,
+];
 
 function typecheckOrThrow({ label, config, failure }, binary) {
   const result = typecheck(binary, config);
   if (result.status === 0) return;
 
   const errors = (result.stdout ?? '').split('\n').filter((line) => /error TS\d+:/.test(line));
-  if (errors.length > 0 && errors.every((line) => A2UI_MISSING_EXTENSION_ERROR.test(line))) {
+  if (
+    errors.length > 0 &&
+    errors.every((line) => A2UI_DECLARATION_ERRORS.some((known) => known.test(line)))
+  ) {
     console.log(`  ${label}: allowed ${errors.length} known errors in A2UI's own declarations`);
     return;
   }

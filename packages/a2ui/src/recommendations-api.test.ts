@@ -30,7 +30,7 @@ describe('the catalog JSON an agent is prompted with', () => {
 
   it('lets every hint be bound to the data model', () => {
     for (const hint of HINTS) {
-      expect(component.properties[hint]?.oneOf, hint).toContainEqual({
+      expect(component.properties[hint]?.anyOf, hint).toContainEqual({
         $ref: expect.stringMatching(/#\/\$defs\/DataBinding$/),
       });
     }
