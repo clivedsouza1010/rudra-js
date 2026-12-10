@@ -692,9 +692,19 @@ prompts, takes a major. See [VERSIONING.md](https://github.com/clivedsouza1010/r
   render the fallback.
 - If you shorten `ttlMs`, a bad entry will end sooner.
 - If your store has `delete`, you can drop an entry by the `key` on its
-  `GenerationEvent`. The next request will then generate again. If you delete
-  while core is still writing the entry, pages on the same generator get the
-  old answer until the write finishes, for at most 5 seconds.
+  `GenerationEvent`. The next request will then generate again.
+
+`createMemorySpecCache` writes an entry before `onEvent` runs. With a store like
+Redis and the default `waitForModel: true`, core may still be writing the entry
+when you delete it. Then pages on the same generator keep getting the old answer
+until the write finishes, for up to 5 seconds. If the write reaches your store
+after your delete, it puts the old answer back for as long as your store keeps
+it. Core can't cancel a write, so this can happen even after 5 seconds. To
+check, note the bad answer's `generatedAt`. It's on the spec `generate` returned
+and on the stored entry. Wait the longest time a write to your store can take,
+such as your client's timeout, then read the entry again. A read before then
+proves nothing. If it has the same `generatedAt`, the old answer is back, so
+delete it once more.
 
 Core can't drop all the entries of a shopper for you, because nothing maps a
 shopper to their keys. Per-shopper entries will end when they expire or when
