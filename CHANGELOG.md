@@ -9,6 +9,22 @@ Notable changes to rudra-js. This file follows the format of
 
 ## [Unreleased]
 
+### Changed
+
+- `@rudra-js/a2ui` now works with `@a2ui/react` and `@a2ui/web_core` 0.17
+  instead of 0.14. Its peer range on them is `^0.17.0`, so an app on A2UI 0.14
+  has to move to 0.17 with it. Use the new install line in the a2ui README,
+  which asks for `@a2ui/react@0.17 @a2ui/web_core@0.17`. The reason is security.
+  On A2UI 0.14 the Markdown renderer is `@a2ui/markdown-it` 0.2.2, which pins
+  DOMPurify 3.4.11, and that version has known advisories. On 0.17 it takes a
+  current DOMPurify. The A2UI protocol version is still 0.9, and
+  `buildRecommendationMessages` emits the same messages. A2UI 0.17 does write
+  each hint's choices in the agent's catalog JSON as `anyOf`, where 0.14 wrote
+  `oneOf`. A2UI 0.15, 0.16 and 0.17 have breaking changes of their own, so
+  check your own A2UI code against the `@a2ui/web_core` and `@a2ui/react`
+  changelogs. `@rudra-js/a2ui` now loads without a DOM, but `A2uiSurface` still
+  renders only in the browser, so keep `ssr: false` in Next.js.
+
 ## [1.0.1] - 2026-12-09
 
 ### Fixed

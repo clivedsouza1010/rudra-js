@@ -16,7 +16,7 @@ Flutter, Angular or any other renderer, your server can send the block as A2UI m
 [Flutter, Angular and other renderers](#flutter-angular-and-other-renderers)).
 
 This package works with version 0.9 of the A2UI protocol and uses `@a2ui/react` and `@a2ui/web_core`
-0.14.
+0.17.
 
 These parts follow A2UI, not semver. When they change, it's in a minor release, with a CHANGELOG entry
 and a new install line:
@@ -34,7 +34,7 @@ all five packages move to the next major together. The full policy is in
 ## Install
 
 ```sh
-npm install @rudra-js/a2ui@latest @rudra-js/core@latest @rudra-js/react@latest @rudra-js/attested@latest @a2ui/react@0.14 @a2ui/web_core@0.14 react react-dom
+npm install @rudra-js/a2ui@latest @rudra-js/core@latest @rudra-js/react@latest @rudra-js/attested@latest @a2ui/react@0.17 @a2ui/web_core@0.17 react react-dom
 ```
 
 To install and also to upgrade, you will need to use this same command. It doesn't matter if your
@@ -61,7 +61,8 @@ pnpm, read [zod](#zod) first.
 
 A2UI's type declarations will fail to typecheck if you don't keep `skipLibCheck: true` in your
 `tsconfig.json`. They need `"dom"` in `lib`. Two of their imports will also be refused by `nodenext`
-because these have no file extension.
+because these have no file extension. With `exactOptionalPropertyTypes`, their `A2uiRpcError` class
+also doesn't match the class it extends.
 
 ## Three pieces
 
@@ -198,13 +199,13 @@ also takes all of the `RudraComponent` props except `spec`, `products` and `bund
 
 ## Where it runs
 
-`@rudra-js/a2ui` holds `createRudraRecommendationsComponent` and its types. It can only be loaded in
-the browser, because `@a2ui/react` needs a DOM. For the agent catalog and your endpoint, import from
-`@rudra-js/a2ui/server`. This entry point can run anywhere.
+`@rudra-js/a2ui` holds `createRudraRecommendationsComponent` and its types. It loads anywhere, but
+`A2uiSurface` can't render on the server: React reports "Missing getServerSnapshot". For the agent
+catalog and your endpoint, import from `@rudra-js/a2ui/server`. This entry point can run anywhere.
 
 In Next.js, a `'use client'` file will also run on the server for the first render. To load the file
-that imports `@rudra-js/a2ui`, you will need `next/dynamic` with `ssr: false`. This call has to be
-made from a client component.
+that renders `A2uiSurface`, you will need `next/dynamic` with `ssr: false`. This call has to be made
+from a client component.
 
 Any block an agent places won't be seen by a crawler, because A2UI renders in the browser. For a
 product page, render `RudraComponent` on the server as the
@@ -218,7 +219,7 @@ server as A2UI messages that use just the basic catalog. All renderers ship with
 your server has no React, it only needs these:
 
 ```sh
-npm install @rudra-js/a2ui@latest @rudra-js/core@latest @rudra-js/attested@latest @a2ui/web_core@0.14
+npm install @rudra-js/a2ui@latest @rudra-js/core@latest @rudra-js/attested@latest @a2ui/web_core@0.17
 ```
 
 If your server has `@rudra-js/anthropic`, add `@rudra-js/anthropic@latest` to that command too.
