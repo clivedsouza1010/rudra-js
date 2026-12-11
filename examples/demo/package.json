@@ -13,7 +13,7 @@
     "@rudra-js/anthropic": "1.1.0",
     "@rudra-js/core": "1.1.0",
     "@rudra-js/react": "1.1.0",
-    "next": "^16.5.0",
+    "next": "^16.5.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
