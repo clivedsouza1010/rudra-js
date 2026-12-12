@@ -578,8 +578,9 @@ another cohort. In per-shopper mode the model is shown the categories in order.
 
 That's all `weight` does. A product the shopper bought, has in the basket or
 disliked is still left out, whatever its weight. A `most_viewed` basis counts
-views, not weight. Apart from the `mostViewed` merge above, a weight of 0 takes
-an entry out of category interest and nothing else.
+views, not weight. Apart from the `mostViewed` merge above, an entry with a
+weight of 0 adds nothing to category interest. It can still decide which of two
+equally strong categories comes first.
 
 ## What the model sees
 
