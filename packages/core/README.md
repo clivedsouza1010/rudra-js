@@ -100,7 +100,7 @@ you add one.
 
 Without a model, core will build the spec itself. In the rest of this README
 that spec is called the fallback. It has exactly one **grid** block with a
-headline from a fixed set of four. If there's nothing left to show, it will have
+headline from a fixed set of three. If there's nothing left to show, it will have
 no blocks at all. This will happen if no candidate is in stock, and also if all
 of the candidates are ruled out for this shopper.
 
