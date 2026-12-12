@@ -566,15 +566,15 @@ const signals = {
 ```
 
 Here a purchase counts half as much after 30 days. If a SKU is in `mostViewed`
-more than once, its views are added up and counted at the highest weight, so
-send one entry per SKU if you fade views.
+more than once, its views are added up, counted at the highest weight and
+credited to the first `category` given, so send one entry per SKU.
 
 With the default `rank: 'signals'`, category interest feeds core's ranking. With
 either `rank` it also decides which category, if any, the fallback names, and
-the reason core writes under a product. A `liked_category` basis can only name
-one of the shopper's strongest categories. In cohort mode the strongest category
-is part of the prompt, so a change in `weight` can move a shopper to another
-cohort. In per-shopper mode the model is shown the categories in order.
+the reason core writes under a product. A `liked_category` basis can only name a
+category among the shopper's six strongest. In cohort mode the strongest
+category is part of the prompt, so a change in `weight` can move a shopper to
+another cohort. In per-shopper mode the model is shown the categories in order.
 
 That's all `weight` does. A product the shopper bought, has in the basket or
 disliked is still left out, whatever its weight. A `most_viewed` basis counts
@@ -933,7 +933,9 @@ products is gone. If you edited a bundle, it shows the new members. On the page,
 its built-in renderers put the SKU on every card, hero link and bundle item, and
 the slot on the wrapper around the whole block. See its
 [attributes](https://github.com/clivedsouza1010/rudra-js/blob/main/packages/react/README.md#attributes).
-If you replace a renderer, add `data-rudra-sku` yourself.
+If you replace a renderer, add `data-rudra-sku` yourself. Add your own page-view
+id to both rows too, so a click joins the view it came from and not just the
+slot.
 
 ```ts
 document.addEventListener('click', (event) => {
@@ -953,11 +955,14 @@ document.addEventListener('click', (event) => {
 the model picks it, and core keeps it only if the signals back it. Otherwise it
 becomes `popular`. The line shown under a product is `reason` on its item in the
 spec. Keep `source` with each row. On `fallback` rows core built the whole
-block. On `llm` and `cache` rows the model chose the layout, the headline and
-block text, and the hero's product. In cohort mode core still fills grids and
-carousels, in its own order or in yours with `rank: 'given'`, and the line under
-each product is core's or your `reason`. Core picks the bundle in both modes.
-See [What the model decides, by mode](#what-the-model-decides-by-mode).
+block. On `llm` and `cache` rows the provider's spec set the layout, the
+headline and block text, and the hero's product. That's the model's choice
+unless the provider is one you wrote, like `createFixedSpecProvider`, so keep
+the variant or `spec.provider` with each row as well. In cohort mode core still
+fills grids and carousels, in its own order or in yours with `rank: 'given'`,
+and the line under each product is core's or your `reason`. Core picks the
+bundle in both modes. See [What the model decides, by
+mode](#what-the-model-decides-by-mode).
 
 ### Comparing two setups
 
