@@ -9,6 +9,22 @@ Notable changes to rudra-js. This file follows the format of
 
 ## [Unreleased]
 
+### Added
+
+- Candidates take an optional `itemGroupId`. Give the colours and sizes of one
+  product the same group, and core shows at most one product from each group in
+  a recommendation, in every mode. The products inside one set can still be
+  variants of each other. In cohort mode a variant the hero or the set shows is
+  the one kept. Otherwise `rank: 'signals'` keeps the best-scored one,
+  `rank: 'given'` keeps the first one you sent that the shopper can be shown,
+  and in per-shopper mode it's the first one the model placed. Exclusions still
+  go by SKU. The model never sees the field, so prompts and cache keys don't
+  change. Nothing changes for a payload without it. When the model names a
+  second variant, core drops it and reports `duplicate-group:<sku>` in
+  `violations`. Upgrade `@rudra-js/core` wherever you
+  parse products, such as a2ui's `parseRecommendationResult` in the browser,
+  because 1.1 rejects the new field.
+
 ## [1.1.0] - 2026-12-09
 
 ### Changed

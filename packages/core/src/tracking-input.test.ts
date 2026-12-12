@@ -119,6 +119,11 @@ const capCases: Array<[string, keyof typeof FIELD_LIMITS, (size: number) => Trac
     (size) => minimalPayload({ candidates: [{ ...aProduct, reason: repeat(size) }] }),
   ],
   [
+    "a product's item group",
+    'identifier',
+    (size) => minimalPayload({ candidates: [{ ...aProduct, itemGroupId: repeat(size) }] }),
+  ],
+  [
     'an interaction type',
     'identifier',
     (size) => minimalPayload({ signals: { interactions: [{ type: repeat(size) }] } }),
@@ -500,5 +505,24 @@ describe('bundles', () => {
     expect(() =>
       parseTrackingInput(withBundles([{ id: 'BUN-1', skus: ['A', 'A'], price: 25 }])),
     ).toThrow();
+  });
+});
+
+describe('the item group on a product', () => {
+  it('is optional, and kept as sent when given', () => {
+    const plain = parseTrackingInput(minimalPayload());
+    const grouped = parseTrackingInput(
+      minimalPayload({ candidates: [{ ...aProduct, itemGroupId: 'STRIDER-40' }] }),
+    );
+
+    expect(plain.candidates[0]).not.toHaveProperty('itemGroupId');
+    expect(grouped.candidates[0]?.itemGroupId).toBe('STRIDER-40');
+  });
+
+  it('rejects an empty group', () => {
+    expect(
+      safeParseTrackingInput(minimalPayload({ candidates: [{ ...aProduct, itemGroupId: '' }] }))
+        .success,
+    ).toBe(false);
   });
 });

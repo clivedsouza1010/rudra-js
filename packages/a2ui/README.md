@@ -142,6 +142,8 @@ export async function POST(request: Request): Promise<Response> {
   `per-shopper` this also goes for each shopper and each new SKU or search. Rate-limit the endpoint
   (see [SECURITY.md](https://github.com/clivedsouza1010/rudra-js/blob/main/SECURITY.md)).
 - Send back `input.candidates` and `input.bundles` instead of your raw catalog.
+- Keep `@rudra-js/core` in the browser on the same version as on the server. With an older core,
+  `parseRecommendationResult` rejects a product carrying a field added later, such as `itemGroupId`.
 
 ### The browser
 

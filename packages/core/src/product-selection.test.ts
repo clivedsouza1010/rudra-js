@@ -286,3 +286,63 @@ describe('a host that brings its own ranking', () => {
     expect(picks[1]?.reason).not.toBe('Bought together with your boots');
   });
 });
+
+describe('variants of one product', () => {
+  const inputWith = (
+    candidates: ReturnType<typeof product>[],
+    overrides: Partial<TrackingInputDraft> = {},
+  ) =>
+    parseTrackingInput({
+      user: { id: 'shopper-1' },
+      context: { surface: 'pdp' },
+      candidates,
+      ...overrides,
+    });
+
+  const STRIDER = [
+    product('STR-BLK', { itemGroupId: 'STRIDER-40', rating: 4.7 }),
+    product('TMP-BLK', { rating: 4.5 }),
+    product('STR-WHT', { itemGroupId: 'STRIDER-40', rating: 4.7 }),
+    product('GLD-GRY', { rating: 4.4 }),
+  ];
+
+  it('keeps the best-scored variant of a group and drops the rest', () => {
+    const input = inputWith(STRIDER, { signals: { mostViewed: [{ sku: 'STR-WHT', views: 3 }] } });
+
+    expect(skus(selectProducts(input, buildDigest(input)))).toEqual([
+      'STR-WHT',
+      'TMP-BLK',
+      'GLD-GRY',
+    ]);
+  });
+
+  it('keeps the first variant sent under rank given, and the rest keep their order', () => {
+    const input = inputWith(STRIDER);
+
+    expect(skus(selectProducts(input, buildDigest(input), { rank: 'given' }))).toEqual([
+      'STR-BLK',
+      'TMP-BLK',
+      'GLD-GRY',
+    ]);
+  });
+
+  it('moves on to the next variant when the first one cannot be shown', () => {
+    const input = inputWith(STRIDER, { signals: { cart: [{ sku: 'STR-BLK' }] } });
+
+    expect(skus(selectProducts(input, buildDigest(input), { rank: 'given' }))).toEqual([
+      'TMP-BLK',
+      'STR-WHT',
+      'GLD-GRY',
+    ]);
+  });
+
+  it('never merges products that carry no group', () => {
+    const input = inputWith([product('A-1'), product('A-2', { itemGroupId: 'A' }), product('A-3')]);
+
+    expect(skus(selectProducts(input, buildDigest(input), { rank: 'given' }))).toEqual([
+      'A-1',
+      'A-2',
+      'A-3',
+    ]);
+  });
+});

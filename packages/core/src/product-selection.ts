@@ -91,9 +91,22 @@ export function selectProducts(
     picks.push({ product, basis, reason: product.reason ?? reason, score });
   }
 
-  if (options.rank === 'given') return picks;
+  if (options.rank === 'given') return onePerGroup(picks);
 
-  return picks.toSorted(
-    (left, right) => right.score - left.score || left.product.sku.localeCompare(right.product.sku),
+  return onePerGroup(
+    picks.toSorted(
+      (left, right) =>
+        right.score - left.score || left.product.sku.localeCompare(right.product.sku),
+    ),
   );
+}
+
+function onePerGroup(picks: ProductPick[]): ProductPick[] {
+  const seen = new Set<string>();
+  return picks.filter(({ product }) => {
+    if (product.itemGroupId === undefined) return true;
+    if (seen.has(product.itemGroupId)) return false;
+    seen.add(product.itemGroupId);
+    return true;
+  });
 }

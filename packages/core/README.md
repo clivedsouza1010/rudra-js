@@ -183,6 +183,9 @@ You need to send `user.id`, `context.surface` and at least one entry in
 the model writes in that list. Any SKU that isn't in the list will be dropped
 before anything renders.
 
+If you send colours or sizes of one product as separate candidates, give them
+the same `itemGroupId`. See [Colour and size variants](#colour-and-size-variants).
+
 Send `likes`, `dislikes`, `lastPurchased` and `cart` newest first. Core sorts
 them by `at`, newest first. An entry without `at` counts as `at: 0`, so it sorts
 after every real timestamp, and those entries keep the order you sent them in. `recentSearches` has no
@@ -421,21 +424,21 @@ inside a model prompt and you pay for a model per token. These caps are in
 `FIELD_LIMITS`, which is exported. Validate against the same numbers instead of
 finding them out from a rejection.
 
-| Limit                | Value | Applies to                                                          |
-| -------------------- | ----- | ------------------------------------------------------------------- |
-| `identifier`         | 128   | `sku`, `category`, `surface`, `slot`, `interaction.type`, meta keys |
-| `shortText`          | 200   | `title`, `imageUrl`, `interaction.value`, meta values               |
-| `searchQuery`        | 200   | `context.searchQuery`, `recentSearches[]`                           |
-| `tag`                | 64    | `tags[]`                                                            |
-| `tagsPerProduct`     | 20    | `tags`                                                              |
-| `metaEntries`        | 50    | `interaction.meta`                                                  |
-| `signalsPerCategory` | 500   | each array under `signals`                                          |
-| `candidates`         | 200   | `candidates`                                                        |
-| `productsPerBundle`  | 5     | `bundles[].skus`, which also needs at least 2                       |
-| `bundles`            | 20    | `bundles`                                                           |
-| `localeTag`          | 35    | `context.locale`, which also has to be one language tag             |
-| `maxItems`           | 12    | `context.maxItems`, which also needs at least 1                     |
-| `reason`             | 120   | `candidates[].reason`, your own phrase for a product                |
+| Limit                | Value | Applies to                                                                         |
+| -------------------- | ----- | ---------------------------------------------------------------------------------- |
+| `identifier`         | 128   | `sku`, `category`, `itemGroupId`, `surface`, `slot`, `interaction.type`, meta keys |
+| `shortText`          | 200   | `title`, `imageUrl`, `interaction.value`, meta values                              |
+| `searchQuery`        | 200   | `context.searchQuery`, `recentSearches[]`                                          |
+| `tag`                | 64    | `tags[]`                                                                           |
+| `tagsPerProduct`     | 20    | `tags`                                                                             |
+| `metaEntries`        | 50    | `interaction.meta`                                                                 |
+| `signalsPerCategory` | 500   | each array under `signals`                                                         |
+| `candidates`         | 200   | `candidates`                                                                       |
+| `productsPerBundle`  | 5     | `bundles[].skus`, which also needs at least 2                                      |
+| `bundles`            | 20    | `bundles`                                                                          |
+| `localeTag`          | 35    | `context.locale`, which also has to be one language tag                            |
+| `maxItems`           | 12    | `context.maxItems`, which also needs at least 1                                    |
+| `reason`             | 120   | `candidates[].reason`, your own phrase for a product                               |
 
 A product's `sku` and each of `bundles[].skus` must also be well-formed Unicode.
 Half of a UTF-16 surrogate pair on its own is refused, because the default
@@ -582,6 +585,70 @@ views, not weight. Apart from the `mostViewed` merge above, an entry with a
 weight of 0 adds nothing to category interest. It can still decide which of two
 equally strong categories comes first.
 
+### Colour and size variants
+
+Core treats every SKU as its own product, so three colours of one shoe can take
+three slots in a row. Give the variants of one product the same `itemGroupId`,
+such as Google Merchant's `item_group_id` or your own product id. Core then
+shows at most one product from each group across a spec's blocks:
+
+```ts
+candidates: [
+  {
+    sku: 'STR40-BLK',
+    title: 'Strider 40, black',
+    category: 'Running Shoes',
+    price: 120,
+    itemGroupId: 'STR40',
+  },
+  {
+    sku: 'STR40-WHT',
+    title: 'Strider 40, white',
+    category: 'Running Shoes',
+    price: 120,
+    itemGroupId: 'STR40',
+  },
+  {
+    sku: 'TMP9-BLK',
+    title: 'Tempo 9, black',
+    category: 'Running Shoes',
+    price: 95,
+    itemGroupId: 'TMP9',
+  },
+];
+```
+
+Which variant stays:
+
+- With `rank: 'signals'`, the best-scored one, so a colour the shopper
+  keeps coming back to wins.
+- With `rank: 'given'`, the first one you sent that this shopper can be shown.
+  The other products keep your order.
+- In cohort mode, grids and carousels also skip variants of the hero's product
+  and of the products in the set.
+- In per-shopper mode the model picks, and core drops a second variant the way
+  it drops a repeated SKU. It doesn't refill the slot, so the block gets
+  shorter. A hero loses its product link if a variant of it was already placed.
+- A set is skipped if it holds a variant of a product already placed. The
+  products inside one set can be variants of each other.
+
+Exclusions still go by SKU, so if a shopper bought the black pair, the white
+pair can still show. Candidates without an `itemGroupId` are never grouped. The
+model never sees `itemGroupId`, so it doesn't change cohorts or cache keys.
+Each `generate` call is checked on its own, so two slots on one page can each
+show a variant of the same product.
+
+Two cases are yours to handle:
+
+- **Variants of the product being looked at.** `context.currentSku` names only
+  that SKU, so leave its other colours out of `candidates` yourself. That list
+  is the same for every shopper on the page, so it doesn't split a cohort.
+- **An "also viewed" row.** A co-view list is already an order. Under the
+  default `rank: 'signals'` core re-sorts it by its own score, and the category
+  being browsed counts toward category interest, so products from that category
+  climb to the top. Give that slot a generator of its own with
+  `rank: 'given'` to keep your order.
+
 ## What the model sees
 
 There are two generation modes and they send different things. Cohort is the
@@ -625,6 +692,7 @@ All of the above and also:
 - `interaction.value` and `interaction.meta`. The model is told which kinds of
   interaction happened and how often, but no more
 - a candidate's `reason`
+- a candidate's `itemGroupId`
 
 The candidate list will be trimmed before it's sent. Out-of-stock products will
 be dropped and no more than 60 products will go, in the order you supplied.
@@ -660,7 +728,7 @@ placed, core will drop the link and keep the words. It can't be placed if:
 
 - this shopper can't see it: it's out of stock, not a candidate, disliked,
   already bought, in the basket or being looked at
-- an earlier block already placed it
+- an earlier block already placed it, or another product with its `itemGroupId`
 - the item budget had run out by the time the hero was reached
 
 ## Any provider
@@ -1139,6 +1207,12 @@ Which parameters apply will depend on your mode and your `rank` setting:
 - In every mode, any `weight` you set on a signal changes how much it adds to
   category interest. That moves the `rank: 'signals'` order, the category the
   model is told about and the one core names in the fallback.
+- If you send `itemGroupId`, at most one product from each group is shown in a
+  recommendation, in every mode, though the products inside one set can be
+  variants of each other. In cohort mode a variant the hero or the set shows is
+  the one kept. Otherwise it's the best-scored one with `rank: 'signals'`, the
+  first one you sent that the shopper can be shown with `rank: 'given'`, and in
+  per-shopper mode the first one the model placed.
 - In per-shopper mode the model picks which candidates to show and in what
   order, from what's under [What the model sees](#what-the-model-sees).
 - In cohort mode the model picks the hero's product from the cohort list there.

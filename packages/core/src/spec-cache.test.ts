@@ -227,6 +227,7 @@ describe('the key follows the candidates the model is shown', () => {
     ['currency', { currency: 'EUR' }],
     ['image', { imageUrl: '/other.png' }],
     ['reason', { reason: 'Staff pick' }],
+    ['item group', { itemGroupId: 'STRIDER-40' }],
   ])("keeps the key when only a candidate's %s changes", (_field, change) => {
     expect(keyFor(richInput({}, withFirstCandidate(change)))).toBe(keyFor(richInput()));
   });
