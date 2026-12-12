@@ -287,7 +287,7 @@ export function heroAndSetSkus(
   const setGroups = new Set(set.flatMap((sku) => groupOf(sku, heroes) ?? []));
   const heroesShownBesideSet = [...heroes.placed].filter((sku) => {
     const group = groupOf(sku, heroes);
-    return set.includes(sku) || group === undefined || !setGroups.has(group);
+    return group === undefined || !setGroups.has(group);
   });
   const withSet = new Set([...heroesShownBesideSet, ...set]);
   return listAbove && withSet.size >= digest.maxItems ? heroes.placed : withSet;

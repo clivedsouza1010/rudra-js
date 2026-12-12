@@ -620,7 +620,7 @@ candidates: [
 
 Which variant stays:
 
-- With `rank: 'signals'`, the one core scores best, so a colour the shopper
+- With `rank: 'signals'`, the best-scored one, so a colour the shopper
   keeps coming back to wins.
 - With `rank: 'given'`, the first one you sent that this shopper can be shown.
   The other products keep your order.
@@ -1210,7 +1210,7 @@ Which parameters apply will depend on your mode and your `rank` setting:
 - If you send `itemGroupId`, at most one product from each group is shown in a
   recommendation, in every mode, though the products inside one set can be
   variants of each other. In cohort mode a variant the hero or the set shows is
-  the one kept. Otherwise it's the best-ranked one with `rank: 'signals'`, the
+  the one kept. Otherwise it's the best-scored one with `rank: 'signals'`, the
   first one you sent that the shopper can be shown with `rank: 'given'`, and in
   per-shopper mode the first one the model placed.
 - In per-shopper mode the model picks which candidates to show and in what
