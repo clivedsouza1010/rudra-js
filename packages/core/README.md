@@ -474,7 +474,14 @@ const generator = createComponentGenerator({ provider, rank: 'given' });
 
 In cohort mode, a recommender that orders the candidates per shopper gives each
 order a cohort of its own, and each cohort costs its own model call. See
-[Cohorts](#cohorts).
+[Cohorts](#cohorts). There are three ways to keep that bill down:
+
+- Send the same candidates in the same order to every shopper on a page, and
+  let core drop what one shopper can't be shown.
+- Put what's personal in each product's `reason` (below). The model never sees
+  a reason, so reasons that differ per shopper don't split a cohort.
+- With `provider: null` no model is called, so an order per shopper costs
+  nothing.
 
 You keep the other checks either way. Core still drops anything the shopper
 shouldn't be shown:
@@ -532,6 +539,48 @@ shopper's signals, like "More in Backpacks" or "Goes with what is in your cart".
 These are core's words and not the model's. In `cohort` mode they also skip the
 claim check.
 
+### Letting older activity count for less
+
+Whichever `rank` you use, you can change how much each signal counts. Each entry
+in `likes`, `dislikes`, `lastPurchased`, `cart` and `mostViewed` takes an
+optional `weight` from 0 to 1, and it defaults to 1. Core adds the signals up
+into the shopper's interest in each category, and `weight` scales how much one
+entry counts. An entry only counts toward a category if it has a `category` or
+its SKU is one of the candidates. Past orders mostly aren't candidates, so send
+their category, spelled the way your candidates spell it. A `category` on an
+entry wins over the candidate's. To let older activity fade, lower the weight
+with age:
+
+```ts
+const halfLifeMs = 30 * 24 * 60 * 60 * 1000;
+const fade = (at: number) => Math.min(1, 0.5 ** ((Date.now() - at) / halfLifeMs));
+
+const signals = {
+  lastPurchased: orders.map((order) => ({
+    sku: order.sku,
+    category: order.category,
+    at: order.at,
+    weight: fade(order.at),
+  })),
+};
+```
+
+Here a purchase counts half as much after 30 days. If a SKU is in `mostViewed`
+more than once, its views are added up, counted at the highest weight and
+credited to the first `category` given, so send one entry per SKU.
+
+With the default `rank: 'signals'`, category interest feeds core's ranking. With
+either `rank` it also decides which category, if any, the fallback names, and
+the reason core writes under a product. A `liked_category` basis can only name a
+category among the shopper's six strongest. In cohort mode the strongest
+category is part of the prompt, so a change in `weight` can move a shopper to
+another cohort. In per-shopper mode the model is shown the categories in order.
+
+That's all `weight` does. A product the shopper bought, has in the basket or
+disliked is still left out, whatever its weight. A `most_viewed` basis counts
+views, not weight. Apart from the `mostViewed` merge above, a weight of 0 takes
+an entry out of category interest and nothing else.
+
 ## What the model sees
 
 There are two generation modes and they send different things. Cohort is the
@@ -574,6 +623,7 @@ All of the above and also:
 - `imageUrl`
 - `interaction.value` and `interaction.meta`. The model is told which kinds of
   interaction happened and how often, but no more
+- a candidate's `reason`
 
 The candidate list will be trimmed before it's sent. Out-of-stock products will
 be dropped and no more than 60 products will go, in the order you supplied.
@@ -856,6 +906,146 @@ release. Match on `degradedReason`, `source` and `cache`, not on the words.
 `degradedReason` and `cache` can gain values in a minor, so keep a default
 branch.
 
+### Joining clicks to the block
+
+rudra-js doesn't record clicks. To see what a block earns, log what it showed
+and join your own click data to that. The spec `generate` returns says what
+core sent to the page:
+
+```ts
+const spec = await generator.generate(input);
+const shown = spec.blocks.flatMap((block) => {
+  if (block.kind === 'grid' || block.kind === 'carousel')
+    return block.items.map((item) => item.sku);
+  if (block.kind === 'hero' && block.sku) return [block.sku];
+  if (block.kind === 'bundle' && block.bundleId) {
+    return input.bundles?.find((bundle) => bundle.id === block.bundleId)?.skus ?? [];
+  }
+  return [];
+});
+track('rudra_shown', { slot: spec.slot, source: spec.source, shown });
+```
+
+Pass `@rudra-js/react` the same products and bundles you passed `generate`. If
+they've changed, the page can differ from this list. It drops a card or the
+hero's link when a product is gone, and a bundle when the bundle or one of its
+products is gone. If you edited a bundle, it shows the new members. On the page,
+its built-in renderers put the SKU on every card, hero link and bundle item, and
+the slot on the wrapper around the whole block. See its
+[attributes](https://github.com/clivedsouza1010/rudra-js/blob/main/packages/react/README.md#attributes).
+If you replace a renderer, add `data-rudra-sku` yourself. Add your own page-view
+id to both rows too, so a click joins the view it came from and not just the
+slot.
+
+```ts
+document.addEventListener('click', (event) => {
+  if (!(event.target instanceof Element)) return;
+  const product = event.target.closest('[data-rudra-sku]');
+  const wrapper = event.target.closest('[data-rudra-slot]');
+  if (!product || !wrapper) return;
+  track('rudra_click', {
+    slot: wrapper.getAttribute('data-rudra-slot'),
+    sku: product.getAttribute('data-rudra-sku'),
+  });
+});
+```
+
+`data-rudra-basis` on a card is a basis code like `most_viewed`, not your
+`reason`. In cohort mode and in the fallback, core sets it. In per-shopper mode
+the model picks it, and core keeps it only if the signals back it. Otherwise it
+becomes `popular`. The line shown under a product is `reason` on its item in the
+spec. Keep `source` with each row. On `fallback` rows core built the whole
+block. On `llm` and `cache` rows the provider's spec set the layout, the
+headline and block text, and the hero's product. That's the model's choice
+unless the provider is one you wrote, like `createFixedSpecProvider`, so keep
+the variant or `spec.provider` with each row as well. In cohort mode core still
+fills grids and carousels, in its own order or in yours with `rank: 'given'`,
+and the line under each product is core's or your `reason`. Core picks the
+bundle in both modes. See [What the model decides, by
+mode](#what-the-model-decides-by-mode).
+
+### Comparing two setups
+
+rudra-js doesn't split traffic either. To compare two setups, such as a model
+against no model, put each shopper in a variant in your own code and give each
+variant its own generator:
+
+```ts
+const variants = {
+  model: createComponentGenerator({ provider, onEvent: (event) => record('model', event) }),
+  plain: createComponentGenerator({ provider: null, onEvent: (event) => record('plain', event) }),
+};
+const spec = await variants[variantFor(input.user.id)].generate(input);
+```
+
+Each generator reports its own events. If the variants don't share cache
+entries (see below), the fallback share and spend come out per variant. Count
+spend the way the list above says, over events where `calledModel` is true. Log
+the variant with what the block showed, and your clicks split by variant too.
+Create the generators once per process, like any generator, so pages of a
+variant still share a model call.
+
+A generator with `provider: null` never reads or writes the cache, so it can
+share a store with the others. Two variants whose providers have the same `name`
+and `model` share entries on one store, because the key comes from the prompt
+and those two fields. For two specs you wrote (`createFixedSpecProvider` always
+uses `fixed` and `none`), or one model run two ways, like `thinking` on and off,
+each variant then shows the other's blocks. Variants that differ only in an
+option like `rank` still show their own order, because core fills grids in
+cohort mode as each page is served, but one variant's calls show up as the
+other's cache hits. Give each variant its own store, or its own provider name:
+
+```ts
+const layoutB = { ...createFixedSpecProvider(specB), name: 'layout-b' };
+```
+
+### When the provider is down
+
+Core never stores a provider error or a timeout, so during an outage the next
+miss for a key calls the provider again. With the default `waitForModel: true`
+that page may wait up to `modelTimeoutMs` before the fallback renders. To stop
+calling a provider for a while after it fails, wrap it:
+
+```ts
+import { createComponentGenerator, type ComponentProvider } from '@rudra-js/core';
+
+function withCooldown(provider: ComponentProvider, cooldownMs: number): ComponentProvider {
+  let pausedUntil = 0;
+  return {
+    name: provider.name,
+    model: provider.model,
+    async generate(request) {
+      if (Date.now() < pausedUntil) throw new Error(`${provider.name} paused after a failure`);
+      try {
+        return await provider.generate(request);
+      } catch (error) {
+        pausedUntil = Date.now() + cooldownMs;
+        throw error;
+      }
+    },
+  };
+}
+
+const generator = createComponentGenerator({ provider: withCooldown(provider, 30_000) });
+```
+
+Keep `name` and `model` as they are, so the cache keys don't change. While the
+provider is paused, a page that misses gets the fallback at once. With
+`waitForModel: true` its event says `degradedReason: 'provider-error'`. Each of
+those pages starts a call of its own, so most of those events also say
+`calledModel: true` with no `usage`, though nothing was sent. With
+`waitForModel: false` the page event says `'not-cached'` as on any miss, and
+the `'provider-error'` is on the `background: true` event. Either way `error`
+is the one your wrapper threw, so you can tell a pause from a real failure.
+
+This pauses on every error the provider throws, including an answer the adapter
+turned down. A timeout starts the pause only if the provider stops when
+`request.signal` aborts, which `@rudra-js/anthropic` does. A spec that comes
+back but can't be used doesn't throw, so it doesn't pause. Each process keeps
+its own pause. With `@rudra-js/anthropic` you can pass a `fetch` of your own
+instead, and pause only on the status codes you choose, such as 429 and 5xx. A
+hung call has no status code, so a `fetch` like that won't pause on timeouts.
+
 ## Running it in a regulated shop
 
 This isn't legal advice. Which rules apply will depend on where you sell. To
@@ -945,6 +1135,9 @@ Which parameters apply will depend on your mode and your `rank` setting:
   (the category they're browsing counts too), how often they've viewed a
   product, its rating and any tags it shares with products they've engaged with.
   Of these, category weighs most.
+- In every mode, any `weight` you set on a signal changes how much it adds to
+  category interest. That moves the `rank: 'signals'` order, the category the
+  model is told about and the one core names in the fallback.
 - In per-shopper mode the model picks which candidates to show and in what
   order, from what's under [What the model sees](#what-the-model-sees).
 - In cohort mode the model picks the hero's product from the cohort list there.
