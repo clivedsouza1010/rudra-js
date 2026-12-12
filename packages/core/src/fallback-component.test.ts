@@ -144,3 +144,18 @@ describe('survives its own reconciliation', () => {
     expect(reconcileSpec(spec, input, digest).isUsable).toBe(true);
   });
 });
+
+describe('variants of one product', () => {
+  it('shows one product from each group', () => {
+    const { spec } = build({
+      candidates: [
+        product('TR-101', { itemGroupId: 'TR-1' }),
+        product('TR-102', { itemGroupId: 'TR-1' }),
+        product('TR-103'),
+        product('NU-201', { category: 'Nutrition' }),
+      ],
+    });
+
+    expect(gridOf(spec)?.items.map((item) => item.sku)).toEqual(['NU-201', 'TR-101', 'TR-103']);
+  });
+});

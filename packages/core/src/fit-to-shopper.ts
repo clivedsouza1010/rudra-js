@@ -52,7 +52,16 @@ export function fitCohortSpec(
   rank: RankOrder,
 ): FittedSpec {
   const spokenFor = heroAndSetSkus(spec.blocks, input, digest);
+  const spokenForGroups = new Set(
+    input.candidates.flatMap((product) =>
+      spokenFor.has(product.sku) && product.itemGroupId !== undefined ? [product.itemGroupId] : [],
+    ),
+  );
   const picks = selectProducts(input, digest, { rank });
-  const forGrid = picks.filter((pick) => !spokenFor.has(pick.product.sku));
+  const forGrid = picks.filter(
+    ({ product }) =>
+      !spokenFor.has(product.sku) &&
+      (product.itemGroupId === undefined || !spokenForGroups.has(product.itemGroupId)),
+  );
   return fitToShopper(spec, forGrid, digest.maxItems - spokenFor.size);
 }

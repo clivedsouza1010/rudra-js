@@ -73,6 +73,7 @@ interface Run {
   readonly ourReasons: ReadonlyMap<string, string>;
   readonly facts: HostFacts;
   placed: Set<string>;
+  placedGroups: Set<string>;
   remaining: number;
   violations: string[];
 }
@@ -93,6 +94,7 @@ function startRun(
     ourReasons,
     facts: hostFacts(input),
     placed: new Set(),
+    placedGroups: new Set(),
     remaining: digest.maxItems,
     violations: [],
   };
@@ -119,9 +121,20 @@ function verifyBasis(basis: RecommendationBasis, product: Product, run: Run): bo
   }
 }
 
+function groupOf(sku: string, run: Run): string | undefined {
+  return run.products.get(sku)?.itemGroupId;
+}
+
 function place(run: Run, sku: string): void {
   run.placed.add(sku);
+  const group = groupOf(sku, run);
+  if (group !== undefined) run.placedGroups.add(group);
   run.remaining -= 1;
+}
+
+function isGroupPlaced(sku: string, run: Run): boolean {
+  const group = groupOf(sku, run);
+  return group !== undefined && run.placedGroups.has(group);
 }
 
 function screenClaim(
@@ -152,6 +165,7 @@ function rejectionFor(sku: string, run: Run): string | null {
   if (!run.allowed.has(sku)) return `unknown-sku:${named}`;
   if (run.blockedForPicks.has(sku)) return `blocked-sku:${named}`;
   if (run.placed.has(sku)) return `duplicate-sku:${named}`;
+  if (isGroupPlaced(sku, run)) return `duplicate-group:${named}`;
   if (run.remaining <= 0) return `budget:dropped:${named}`;
   return null;
 }
@@ -235,7 +249,11 @@ function chooseBundle(run: Run): Bundle | undefined {
     if (bundle.skus.length > run.remaining) continue;
 
     const isPlaceable = bundle.skus.every(
-      (sku) => run.allowed.has(sku) && !run.blockedForBundles.has(sku) && !run.placed.has(sku),
+      (sku) =>
+        run.allowed.has(sku) &&
+        !run.blockedForBundles.has(sku) &&
+        !run.placed.has(sku) &&
+        !isGroupPlaced(sku, run),
     );
     if (!isPlaceable) continue;
 
@@ -265,7 +283,13 @@ export function heroAndSetSkus(
     if (block.kind === 'grid' || block.kind === 'carousel') listAbove ||= block.items.length > 0;
   }
 
-  const withSet = new Set([...heroes.placed, ...(setSkus ?? [])]);
+  const set = setSkus ?? [];
+  const setGroups = new Set(set.flatMap((sku) => groupOf(sku, heroes) ?? []));
+  const heroesShownBesideSet = [...heroes.placed].filter((sku) => {
+    const group = groupOf(sku, heroes);
+    return set.includes(sku) || group === undefined || !setGroups.has(group);
+  });
+  const withSet = new Set([...heroesShownBesideSet, ...set]);
   return listAbove && withSet.size >= digest.maxItems ? heroes.placed : withSet;
 }
 

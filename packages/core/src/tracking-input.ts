@@ -84,6 +84,7 @@ export const productSchema = z.strictObject({
     .array(z.string().min(1).max(FIELD_LIMITS.tag))
     .max(FIELD_LIMITS.tagsPerProduct)
     .default([]),
+  itemGroupId: optionalIdentifier(),
 });
 export type Product = z.infer<typeof productSchema>;
 

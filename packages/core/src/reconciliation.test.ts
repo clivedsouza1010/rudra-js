@@ -2219,3 +2219,89 @@ describe('ordinary copy in the fields now screened', () => {
     });
   }
 });
+
+describe('variants of one product', () => {
+  const CANDIDATES_WITH_GROUPS = [
+    product('STR-BLK', { itemGroupId: 'STRIDER-40' }),
+    product('STR-WHT', { itemGroupId: 'STRIDER-40' }),
+    product('TMP-BLK'),
+  ];
+  const setBlock: Block = {
+    kind: 'bundle',
+    title: 'Get set up',
+    body: null,
+    ctaLabel: null,
+    bundleId: null,
+  };
+  const heroOf = (sku: string): Block => ({
+    kind: 'hero',
+    headline: 'Made for long days',
+    body: null,
+    sku,
+    ctaLabel: null,
+  });
+
+  it('drops a second variant of a group the model already placed', () => {
+    const result = reconcile(grid([ref('STR-BLK'), ref('STR-WHT'), ref('TMP-BLK')]), {
+      candidates: CANDIDATES_WITH_GROUPS,
+    });
+
+    expect(result.spec.blocks[0]).toMatchObject({
+      items: [{ sku: 'STR-BLK' }, { sku: 'TMP-BLK' }],
+    });
+    expect(result.violations).toContain('duplicate-group:STR-WHT');
+  });
+
+  it("drops a hero's product when a variant of it is already shown above", () => {
+    const result = reconcile(
+      specWith([
+        { kind: 'grid', title: 'For you', columns: 2, items: [ref('STR-BLK')] },
+        heroOf('STR-WHT'),
+      ]),
+      { candidates: CANDIDATES_WITH_GROUPS },
+    );
+
+    expect(result.spec.blocks[1]).toMatchObject({ kind: 'hero', sku: null });
+    expect(result.violations).toContain('duplicate-group:STR-WHT');
+  });
+
+  it('will not show a set holding a variant of a product already shown', () => {
+    const result = reconcile(specWith([heroOf('STR-BLK'), setBlock]), {
+      candidates: CANDIDATES_WITH_GROUPS,
+      bundles: [{ id: 'BUN-1', skus: ['STR-WHT', 'TMP-BLK'], price: 25 }],
+    });
+
+    expect(result.spec.blocks).toHaveLength(1);
+    expect(result.violations).toContain('no-bundle');
+  });
+
+  it('drops a later variant of a product the set already placed', () => {
+    const result = reconcile(
+      specWith([
+        setBlock,
+        { kind: 'grid', title: 'For you', columns: 2, items: [ref('STR-WHT'), ref('TMP-BLK')] },
+        heroOf('STR-WHT'),
+      ]),
+      {
+        candidates: [...CANDIDATES_WITH_GROUPS, product('GLD-GRY')],
+        bundles: [{ id: 'BUN-1', skus: ['STR-BLK', 'GLD-GRY'], price: 25 }],
+      },
+    );
+
+    expect(result.spec.blocks[0]).toMatchObject({ kind: 'bundle', bundleId: 'BUN-1' });
+    expect(result.spec.blocks[1]).toMatchObject({ items: [{ sku: 'TMP-BLK' }] });
+    expect(result.spec.blocks[2]).toMatchObject({ kind: 'hero', sku: null });
+    expect(
+      result.violations.filter((violation) => violation === 'duplicate-group:STR-WHT'),
+    ).toHaveLength(2);
+  });
+
+  it('still shows a set whose products are variants of each other', () => {
+    const result = reconcile(specWith([setBlock]), {
+      candidates: CANDIDATES_WITH_GROUPS,
+      bundles: [{ id: 'BUN-1', skus: ['STR-BLK', 'STR-WHT'], price: 25 }],
+    });
+
+    expect(result.spec.blocks[0]).toMatchObject({ kind: 'bundle', bundleId: 'BUN-1' });
+  });
+});

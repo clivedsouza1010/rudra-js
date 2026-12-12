@@ -71,3 +71,18 @@ describe('parseRecommendationResult', () => {
     expect(() => parseRecommendationResult(change(json))).toThrow();
   });
 });
+
+describe('a product carrying an item group', () => {
+  it('keeps the group through the trip', async () => {
+    const { json } = await sentAsJson();
+    const products = json.products.map((product) => ({ ...product, itemGroupId: 'COOKWARE-1' }));
+
+    const parsed = parseRecommendationResult({ ...json, products });
+
+    expect(parsed.products.map((product) => product.itemGroupId)).toEqual([
+      'COOKWARE-1',
+      'COOKWARE-1',
+      'COOKWARE-1',
+    ]);
+  });
+});

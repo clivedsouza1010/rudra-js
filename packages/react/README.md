@@ -86,7 +86,8 @@ look up each product in `products` by a SKU that core has already checked.
 
 **Validate `products` with `productSchema` from `@rudra-js/core`**. It's the same schema that the
 candidate products you sent to core have already passed. This prop is a second way for data to reach
-the page.
+the page. Validate with the same core version that parsed the candidates, because an older
+`productSchema` rejects a field added later, such as `itemGroupId`.
 
 `imageUrl` will end up in an `<img src>`. `productSchema` rejects a protocol-relative URL such as
 `//evil.example/pixel.png`. It also rejects a `data:` URL. Because it reads a path the way a browser

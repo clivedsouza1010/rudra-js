@@ -7,7 +7,7 @@ import {
   blockSchema,
 } from './component-spec.js';
 import { SYSTEM_PROMPT, UNTRUSTED_BEGIN, UNTRUSTED_END, buildPrompt } from './model-prompt.js';
-import { buildDigest } from './signal-digest.js';
+import { buildDigest, toCohortDigest } from './signal-digest.js';
 import {
   FIELD_LIMITS,
   parseTrackingInput,
@@ -544,6 +544,25 @@ describe('what an interaction contributes', () => {
     expect(user).toContain('add_to_cart');
     for (const marker of ['VALUE-MARKER', 'META-KEY-MARKER', 'META-VALUE-MARKER']) {
       expect(`${system}${user}`).not.toContain(marker);
+    }
+  });
+});
+
+describe('the item group', () => {
+  it('never reaches the model, in either mode', () => {
+    const candidates = [
+      product('TR-101', { itemGroupId: 'GROUP-MARKER-1' }),
+      product('TR-102', { itemGroupId: 'GROUP-MARKER-1' }),
+    ];
+    const input = parseTrackingInput({
+      user: { id: 'shopper-1' },
+      context: { surface: 'pdp' },
+      candidates,
+    });
+    const digest = buildDigest(input);
+
+    for (const prompt of [buildPrompt(input, digest), buildPrompt(input, toCohortDigest(digest))]) {
+      expect(JSON.stringify(prompt)).not.toContain('GROUP-MARKER-1');
     }
   });
 });

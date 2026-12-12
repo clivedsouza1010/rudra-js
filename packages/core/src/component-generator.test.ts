@@ -2156,3 +2156,86 @@ describe('which reasons reach the page unscreened', () => {
     expect(reasonOn(rendered)).toBeNull();
   });
 });
+
+describe('variants of one product', () => {
+  const candidates = [
+    product('STR-BLK', { itemGroupId: 'STRIDER-40' }),
+    product('STR-WHT', { itemGroupId: 'STRIDER-40' }),
+    product('STR-NVY', { itemGroupId: 'STRIDER-40' }),
+    product('TMP-BLK'),
+    product('GLD-GRY'),
+    product('RDG-OLV'),
+  ];
+  const shopper = (overrides: Partial<TrackingInputDraft> = {}): TrackingInputDraft => ({
+    user: { id: 'S-0001' },
+    context: { surface: 'pdp' },
+    candidates,
+    ...overrides,
+  });
+
+  it('keeps variants of the hero out of the grid in cohort mode', async () => {
+    const rendered = await generatorWith({
+      provider: countingProvider(specOf([heroBlock('STR-WHT'), gridBlock(['X', 'Y', 'Z'])]))
+        .provider,
+    }).generate(shopper());
+
+    expect(heroSkuOf(rendered)).toBe('STR-WHT');
+    expect(placedSkus(rendered)).toEqual(['GLD-GRY', 'RDG-OLV', 'TMP-BLK']);
+  });
+
+  it("keeps variants of the set's products out of the grid in cohort mode", async () => {
+    const rendered = await generatorWith({
+      provider: countingProvider(specOf([gridBlock(['X', 'Y', 'Z']), bundleBlock])).provider,
+    }).generate(shopper({ bundles: [{ id: 'BUN-1', skus: ['STR-NVY', 'TMP-BLK'], price: 25 }] }));
+
+    expect(bundleIdOf(rendered)).toBe('BUN-1');
+    expect(placedSkus(rendered)).toEqual(['GLD-GRY', 'RDG-OLV']);
+  });
+
+  it('saves no room for a hero below the set that names a variant of a product in it', async () => {
+    const rendered = await generatorWith({
+      provider: countingProvider(
+        specOf([bundleBlock, heroBlock('STR-WHT'), gridBlock(['X', 'Y', 'Z', 'W'])]),
+      ).provider,
+    }).generate(shopper({ bundles: [{ id: 'BUN-1', skus: ['STR-BLK', 'TMP-BLK'], price: 25 }] }));
+
+    expect(bundleIdOf(rendered)).toBe('BUN-1');
+    expect(heroSkuOf(rendered)).toBeNull();
+    expect(placedSkus(rendered)).toEqual(['GLD-GRY', 'RDG-OLV']);
+  });
+
+  it('keeps the set when a hero below it names a variant of a product in it', async () => {
+    const rendered = await generatorWith({
+      provider: countingProvider(
+        specOf([gridBlock(['X', 'Y', 'Z']), bundleBlock, heroBlock('STR-WHT')]),
+      ).provider,
+    }).generate(
+      shopper({
+        context: { surface: 'pdp', maxItems: 3 },
+        bundles: [{ id: 'BUN-1', skus: ['STR-BLK', 'TMP-BLK'], price: 25 }],
+      }),
+    );
+
+    expect(bundleIdOf(rendered)).toBe('BUN-1');
+    expect(heroSkuOf(rendered)).toBeNull();
+    expect(placedSkus(rendered)).toEqual(['GLD-GRY']);
+  });
+
+  it('drops a second variant the model picked in per-shopper mode', async () => {
+    const rendered = await generatorWith({
+      provider: countingProvider(specOf([gridBlock(['STR-BLK', 'STR-WHT', 'TMP-BLK'])])).provider,
+      generation: 'per-shopper',
+    }).generate(shopper());
+
+    expect(placedSkus(rendered)).toEqual(['STR-BLK', 'TMP-BLK']);
+  });
+
+  it('shows the same blocks as before when no product carries a group', async () => {
+    const plain = candidates.map((candidate) => product(candidate.sku));
+    const rendered = await generatorWith({
+      provider: countingProvider(specOf([gridBlock(['X', 'Y', 'Z', 'W'])])).provider,
+    }).generate(shopper({ candidates: plain }));
+
+    expect(placedSkus(rendered)).toEqual(['GLD-GRY', 'RDG-OLV', 'STR-BLK', 'STR-NVY']);
+  });
+});

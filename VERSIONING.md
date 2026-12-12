@@ -41,7 +41,8 @@ from a2ui's A2UI-facing parts below.
   fields in 1.x, because every field is required-nullable for structured output. `ComponentSpec` can
   gain optional metadata fields in a minor, and older readers strip them.
 - An older `parseComponentSpec` rejects a degraded reason added later. Upgrade the code that reads
-  specs together with the code that writes them.
+  specs together with the code that writes them. The same goes for products: an older
+  `productSchema` rejects a product carrying a field added later, such as `itemGroupId`.
 
 ## What can change in a minor
 
