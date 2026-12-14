@@ -603,11 +603,12 @@ Outside a set, core never shows a product the shopper already bought. That's
 right for a tent, but not for running gels, coffee or contact lenses. To show a
 purchase again, mark that entry `buyAgain: true`. Here `reorderGapMs` is your
 own figure for how long each product usually lasts, such as the median gap
-between repeat orders of it:
+between repeat orders of it. `orders` is newest first, and `lastPurchased` takes
+at most 500 entries, so the example keeps the newest:
 
 ```ts
 const signals = {
-  lastPurchased: orders.map((order) => ({
+  lastPurchased: orders.slice(0, FIELD_LIMITS.signalsPerCategory).map((order) => ({
     sku: order.sku,
     category: order.category,
     at: order.at,
@@ -640,7 +641,8 @@ There are two ways to use it:
   them apart.
 - **A row of its own.** Give the row a generator with `provider: null` and
   `rank: 'given'`, and pass the shopper's due products as its candidates with
-  the same signals. No model is called and nothing is cached.
+  the same signals. No model is called and nothing is cached. If nothing is
+  due, skip the row, because `generate` throws on an empty candidates list.
 
 ```ts
 const buyAgainRow = createComponentGenerator({ provider: null, rank: 'given' });
