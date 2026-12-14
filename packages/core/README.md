@@ -601,14 +601,29 @@ first.
 
 Outside a set, core never shows a product the shopper already bought. That's
 right for a tent, but not for running gels, coffee or contact lenses. To show a
-purchase again, mark that entry `buyAgain: true`. Here `reorderGapMs` is your
-own figure for how long each product usually lasts, such as the median gap
-between repeat orders of it. `orders` is newest first, and `lastPurchased` takes
-at most 500 entries, so the example keeps the newest:
+purchase again, mark that entry `buyAgain: true`. In the example below,
+`orders` is the shopper's order history, newest first. `reorderGapMs` maps each
+SKU to how long it usually lasts, such as the median gap between repeat orders
+of it, and `optedOutOfBuyAgain` is true for a shopper who turned this off.
+
+`lastPurchased` takes at most 500 entries. A product with no purchase left in
+the payload isn't hidden, and a due one loses its "You bought this before" line.
+So trim for each `generate` call: keep the newest order of every product in that
+call's `candidates`, then fill the rest newest first. A call has at most 200
+candidates, so they always fit:
 
 ```ts
+const forSale = new Set(candidates.map((product) => product.sku));
+const newestOfEach = new Map<string, Order>();
+for (const order of orders) {
+  if (forSale.has(order.sku) && !newestOfEach.has(order.sku)) newestOfEach.set(order.sku, order);
+}
+const keep = new Set(newestOfEach.values());
+let room = FIELD_LIMITS.signalsPerCategory - keep.size;
+const sent = orders.filter((order) => keep.delete(order) || room-- > 0);
+
 const signals = {
-  lastPurchased: orders.slice(0, FIELD_LIMITS.signalsPerCategory).map((order) => ({
+  lastPurchased: sent.map((order) => ({
     sku: order.sku,
     category: order.category,
     at: order.at,
@@ -640,9 +655,10 @@ There are two ways to use it:
   headline the model wrote for the whole cohort. Use a row of its own to keep
   them apart.
 - **A row of its own.** Give the row a generator with `provider: null` and
-  `rank: 'given'`, and pass the shopper's due products as its candidates with
-  the same signals. No model is called and nothing is cached. If nothing is
-  due, skip the row, because `generate` throws on an empty candidates list.
+  `rank: 'given'`, and pass the shopper's due products as its candidates, with
+  the shopper's signals trimmed against those candidates as above. No model is
+  called and nothing is cached. If nothing is due, skip the row, because
+  `generate` throws on an empty candidates list.
 
 ```ts
 const buyAgainRow = createComponentGenerator({ provider: null, rank: 'given' });
@@ -658,9 +674,9 @@ it does, core keeps it, unless a variant of it was placed first.
 
 Think about who else sees the screen. "You bought this before" tells anyone
 looking what the shopper bought, and someone who bought a gift may not want it
-offered back. Leave the flag off for a shopper who opted out, and for orders you
-know were gifts. For a shopper who opted out, don't render a row of their due
-products at all.
+offered back. Leave the flag off for a shopper who opted out, and on every order
+of a product you know they once bought as a gift. For a shopper who opted out,
+don't render a row of their due products at all.
 
 ### Colour and size variants
 
