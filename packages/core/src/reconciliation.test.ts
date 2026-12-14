@@ -323,6 +323,15 @@ describe('product truth', () => {
     expect(result.violations).toEqual([]);
   });
 
+  it('drops a due purchase that another purchase of it does not flag', () => {
+    const result = reconcile(grid([ref('TR-101'), ref('TR-102')]), {
+      signals: { lastPurchased: [{ sku: 'TR-101', buyAgain: true }, { sku: 'TR-101' }] },
+    });
+
+    expect(placedSkus(result.spec.blocks)).toEqual(['TR-102']);
+    expect(result.violations).toContain('blocked-sku:TR-101');
+  });
+
   it('places a due purchase older than the digest keeps', () => {
     const bought = Array.from({ length: 9 }, (_, index) => ({
       sku: `BUY-${index + 1}`,

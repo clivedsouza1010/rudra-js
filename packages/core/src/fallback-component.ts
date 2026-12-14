@@ -5,7 +5,13 @@ import type { TrackingInput } from './tracking-input.js';
 
 const MIN_PICKS_FOR_A_FEATURED_LEAD = 3;
 
-function headlineFor(digest: SignalDigest): { headline: string; subheadline: string | null } {
+function headlineFor(
+  digest: SignalDigest,
+  isRebuyRow: boolean,
+): { headline: string; subheadline: string | null } {
+  if (isRebuyRow) {
+    return { headline: 'Buy it again', subheadline: null };
+  }
   if (digest.isColdStart) {
     return { headline: 'You might also like', subheadline: null };
   }
@@ -25,7 +31,9 @@ export function buildFallbackSpec(
   options: SelectOptions = {},
 ): GeneratedSpec {
   const picks = selectProducts(input, digest, options).slice(0, digest.maxItems);
-  const { headline, subheadline } = headlineFor(digest);
+  const bought = new Set(input.signals.lastPurchased.map((signal) => signal.sku));
+  const isRebuyRow = picks.length > 0 && picks.every((pick) => bought.has(pick.product.sku));
+  const { headline, subheadline } = headlineFor(digest, isRebuyRow);
   const isLeadFeatured = picks.length >= MIN_PICKS_FOR_A_FEATURED_LEAD;
   const items: ProductReference[] = picks.map((pick, index) => ({
     sku: pick.product.sku,

@@ -336,6 +336,50 @@ describe('variants of one product', () => {
     ]);
   });
 
+  it('puts a due variant in the place of its group, ranked by signals', () => {
+    const input = inputWith(STRIDER, {
+      signals: {
+        mostViewed: [{ sku: 'STR-BLK', views: 3 }],
+        lastPurchased: [{ sku: 'STR-WHT', buyAgain: true }],
+      },
+    });
+
+    expect(skus(selectProducts(input, buildDigest(input)))).toEqual([
+      'STR-WHT',
+      'TMP-BLK',
+      'GLD-GRY',
+    ]);
+  });
+
+  it('puts a due variant in the place of its group under rank given', () => {
+    const input = inputWith(STRIDER, {
+      signals: { lastPurchased: [{ sku: 'STR-WHT', buyAgain: true }] },
+    });
+
+    expect(skus(selectProducts(input, buildDigest(input), { rank: 'given' }))).toEqual([
+      'STR-WHT',
+      'TMP-BLK',
+      'GLD-GRY',
+    ]);
+  });
+
+  it('keeps the first due variant when two in a group are due', () => {
+    const input = inputWith(STRIDER, {
+      signals: {
+        lastPurchased: [
+          { sku: 'STR-WHT', buyAgain: true },
+          { sku: 'STR-BLK', buyAgain: true },
+        ],
+      },
+    });
+
+    expect(skus(selectProducts(input, buildDigest(input), { rank: 'given' }))).toEqual([
+      'STR-BLK',
+      'TMP-BLK',
+      'GLD-GRY',
+    ]);
+  });
+
   it('never merges products that carry no group', () => {
     const input = inputWith([product('A-1'), product('A-2', { itemGroupId: 'A' }), product('A-3')]);
 
@@ -402,5 +446,40 @@ describe('purchases the host marked as due', () => {
       'TR-102',
       'NU-201',
     ]);
+  });
+
+  it('says the shopper bought it before, ahead of any other reason', () => {
+    const picks = pickFor({
+      signals: { lastPurchased: [due], mostViewed: [{ sku: 'TR-101', views: 3 }] },
+    });
+    const pick = picks.find((candidate) => candidate.product.sku === 'TR-101');
+
+    expect(pick?.basis).toBe('popular');
+    expect(pick?.reason).toBe('You bought this before');
+  });
+
+  it('keeps the reason the host supplied', () => {
+    const picks = pickFor({
+      candidates: [product('TR-101', { reason: 'Staff pick' }), product('TR-102')],
+      signals: { lastPurchased: [due] },
+    });
+
+    expect(picks.find((pick) => pick.product.sku === 'TR-101')?.reason).toBe('Staff pick');
+  });
+
+  it('gives the line to a purchase older than the digest keeps', () => {
+    const bought = Array.from({ length: 9 }, (_, index) => ({
+      sku: `BUY-${index + 1}`,
+      at: 1_700_000_000_000 + index,
+      buyAgain: true,
+    }));
+    const picks = pickFor({
+      candidates: bought.map((purchase) => product(purchase.sku)),
+      signals: { lastPurchased: bought },
+    });
+
+    expect(picks.find((pick) => pick.product.sku === 'BUY-1')?.reason).toBe(
+      'You bought this before',
+    );
   });
 });

@@ -2183,6 +2183,16 @@ describe('variants of one product', () => {
     expect(placedSkus(rendered)).toEqual(['GLD-GRY', 'RDG-OLV', 'TMP-BLK']);
   });
 
+  it('keeps a hero on its variant when the shopper is due another one', async () => {
+    const rendered = await generatorWith({
+      provider: countingProvider(specOf([heroBlock('STR-WHT'), gridBlock(['X', 'Y', 'Z'])]))
+        .provider,
+    }).generate(shopper({ signals: { lastPurchased: [{ sku: 'STR-BLK', buyAgain: true }] } }));
+
+    expect(heroSkuOf(rendered)).toBe('STR-WHT');
+    expect(placedSkus(rendered)).toEqual(['GLD-GRY', 'RDG-OLV', 'TMP-BLK']);
+  });
+
   it("keeps variants of the set's products out of the grid in cohort mode", async () => {
     const rendered = await generatorWith({
       provider: countingProvider(specOf([gridBlock(['X', 'Y', 'Z']), bundleBlock])).provider,
