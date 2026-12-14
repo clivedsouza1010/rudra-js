@@ -17,30 +17,33 @@ Notable changes to rudra-js. This file follows the format of
   variants of each other. In cohort mode a variant the hero or the set shows is
   the one kept. Otherwise `rank: 'signals'` keeps the best-scored one,
   `rank: 'given'` keeps the first one you sent that the shopper can be shown,
-  and in per-shopper mode it's the first one the model placed. A purchase marked
-  `buyAgain: true` takes its group's place in either `rank`. Exclusions still go
-  by SKU. The model never sees the field, so prompts and cache keys don't
-  change. Nothing changes for a payload without it. When the model names a
-  second variant, core drops it and reports `duplicate-group:<sku>` in
-  `violations`. Upgrade `@rudra-js/core` wherever you parse products, such as
-  a2ui's `parseRecommendationResult` in the browser, because 1.1 rejects the new
-  field.
+  and in per-shopper mode it's the first one the model placed. Where core picks
+  the products, a purchase marked `buyAgain: true` takes its group's place in
+  either `rank`. Exclusions still go by SKU. The model never sees the field, so prompts
+  and cache keys don't change. Nothing changes for a payload without it. When
+  the model names a second variant, core drops it and reports
+  `duplicate-group:<sku>` in `violations`. Upgrade `@rudra-js/core` wherever you
+  parse products, such as a2ui's `parseRecommendationResult` in the browser,
+  because 1.1 rejects the new field.
 - A purchase in `lastPurchased` takes an optional `buyAgain`. Set it to `true`
   when a product the shopper bought is due again, such as a refill, and core may
   show it in grids, carousels, a hero and the fallback. You decide when it's
   due: core reads no clock. Every entry for that SKU needs the flag, and a
   dislike, the basket, being out of stock and the product being viewed still
   block it. Where core picks the products, a due one gets the line "You bought
-  this before" unless you supplied a `reason`, and a fallback made only of due
-  products is headed "Buy it again". It takes its `itemGroupId` group's place.
-  The model never sees the flag, so prompts and cache keys don't change, and
-  per-shopper mode barely benefits. Only the server that parses the payload
-  needs the upgrade.
+  this before" unless you supplied a `reason`, and takes its `itemGroupId`
+  group's place. A fallback made only of due products is headed "Buy it again".
+  In per-shopper mode a due product can't back `complements_purchase` with its
+  own purchase. The model never sees the flag, so prompts and cache keys don't
+  change, and per-shopper mode barely benefits. Only the server that parses the
+  payload needs the upgrade. 1.1 rejects the field, so upgrade that server
+  before you send the flag.
 
 ### Security
 
 - The promise in SECURITY.md that a purchased product never shows outside a set
-  now has a second exception: a purchase you marked `buyAgain: true`.
+  now has a second exception: a product whose every purchase you marked
+  `buyAgain: true`.
 
 ## [1.1.0] - 2026-12-09
 

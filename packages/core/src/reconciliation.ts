@@ -110,7 +110,7 @@ function verifyBasis(basis: RecommendationBasis, product: Product, run: Run): bo
     case 'complements_cart':
       return digest.cartSkus.length > 0;
     case 'complements_purchase':
-      return digest.purchasedSkus.length > 0;
+      return digest.purchasedSkus.some((sku) => sku !== product.sku);
     case 'liked_category':
       return (
         run.engaged.has(product.category) &&

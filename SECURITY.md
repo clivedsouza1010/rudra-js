@@ -29,8 +29,8 @@ you can show any of the following, that's a vulnerability:
 
 - Generated output reaching the DOM as anything other than escaped text.
 - Any generated component naming a product outside the host's candidate set. This also covers a
-  product that is out of stock or that the shopper disliked, purchased (unless you marked that
-  purchase `buyAgain: true`) or has in the cart.
+  product that is out of stock or that the shopper disliked, purchased (unless you marked every
+  purchase of it `buyAgain: true`) or has in the cart.
 - Any stated recommendation basis (`most_viewed`, `complements_cart` and the rest) surviving into a
   rendered component when the shopper's signals don't support it.
 - Model output influencing anything other than presentation: a URL, a price, a product title, an
@@ -57,11 +57,11 @@ does a thumbs-down, the basket, being out of stock or being the product looked a
 flag never reaches the model, so it changes no prompt and no cache key.
 
 In any other placement (grid, carousel, hero) all in-basket, disliked and currently-viewed products
-are dropped, and so are bought ones unless you marked the purchase `buyAgain: true`. There is no cap
-on any of these refusals. We match against all of the signals in your payload (a set's members
-included) and not against the trimmed history we build from it. But the trimmed basket and views,
-then the current category, will decide which set wins if more than one is clean. In per-shopper mode
-the model sees that basket and views. In the default cohort mode it sees neither.
+are dropped, and so are bought ones unless you marked every purchase of them `buyAgain: true`. There
+is no cap on any of these refusals. We match against all of the signals in your payload (a set's
+members included) and not against the trimmed history we build from it. But the trimmed basket and
+views, then the current category, will decide which set wins if more than one is clean. In
+per-shopper mode the model sees that basket and views. In the default cohort mode it sees neither.
 
 **Host payloads are untrusted too. We validate them at the boundary.** Any of these is a
 vulnerability:
@@ -220,12 +220,14 @@ the primary model can act. Ours can't.
   products are ours and not the model's. In both modes the block prose will be the model's.
 
 - **What two of the six bases actually prove.** `complements_cart` and `complements_purchase` just
-  check that the basket or the purchase history is not empty. It's not possible here to know that a
-  product goes with another. This means you can end up with a sentence under those two that names
-  something the shopper does not have. For the other four, the check is against the thing they
-  claim: `most_viewed` against the viewed SKUs, `similar_to_current` against the category being
-  browsed and `liked_category` against the categories the shopper actually bought, liked, carted or
-  viewed in. But `popular` claims nothing.
+  check that the basket is not empty, or that the purchase history holds some product other than the
+  one named. It's not possible here to know that a product goes with another. This means you can end
+  up with a sentence under those two that names something the shopper does not have. For the other
+  four, the check is against the thing they claim: `most_viewed` against the viewed SKUs,
+  `similar_to_current` against the category being browsed and `liked_category` against the
+  categories the shopper actually bought, liked, carted or viewed in. But `popular` claims nothing.
+  The one exception is core's own line on a purchase you marked due, "You bought this before", which
+  states that the shopper bought it.
 
 - **A bundle's copy is written about a set the model never saw.** For each request, the shop picks
   which set fills a bundle block after the words were written. Any `bundleId` from the model is

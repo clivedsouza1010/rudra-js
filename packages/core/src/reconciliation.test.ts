@@ -485,6 +485,25 @@ describe('verifying the stated reason for a pick', () => {
     expect(basisOf(result)?.reason).toBeNull();
   });
 
+  it('downgrades complements_purchase on a due purchase that is the only thing bought', () => {
+    const result = reconcile(
+      grid([ref('TR-101', { basis: 'complements_purchase', reason: 'Goes with what you bought' })]),
+      { signals: { lastPurchased: [{ sku: 'TR-101', buyAgain: true }] } },
+    );
+
+    expect(basisOf(result)?.basis).toBe('popular');
+    expect(basisOf(result)?.reason).toBeNull();
+    expect(result.violations).toContain('unsupported-basis:complements_purchase:TR-101');
+  });
+
+  it('keeps complements_purchase on a due purchase when something else was bought', () => {
+    const result = reconcile(grid([ref('TR-101', { basis: 'complements_purchase' })]), {
+      signals: { lastPurchased: [{ sku: 'TR-101', buyAgain: true }, { sku: 'NU-201' }] },
+    });
+
+    expect(basisOf(result)?.basis).toBe('complements_purchase');
+  });
+
   it('keeps the product rather than discarding it over a false claim', () => {
     const result = reconcile(grid([ref('TR-101', { basis: 'complements_cart' })]));
 

@@ -549,12 +549,15 @@ describe('the buy-again flag on a purchase', () => {
     expect(safeParseTrackingInput(payload).success).toBe(false);
   });
 
-  it('is refused on a cart entry, because only a purchase can be due', () => {
-    const payload = {
-      ...minimalPayload(),
-      signals: { cart: [{ sku: 'TR-104', buyAgain: true }] },
-    };
+  it.each(['likes', 'dislikes', 'cart', 'mostViewed'])(
+    'is refused on a %s entry, because only a purchase can be due',
+    (signal) => {
+      const payload = {
+        ...minimalPayload(),
+        signals: { [signal]: [{ sku: 'TR-104', buyAgain: true }] },
+      };
 
-    expect(safeParseTrackingInput(payload).success).toBe(false);
-  });
+      expect(safeParseTrackingInput(payload).success).toBe(false);
+    },
+  );
 });

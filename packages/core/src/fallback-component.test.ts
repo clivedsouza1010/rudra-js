@@ -213,6 +213,44 @@ describe('a row of purchases the host marked as due', () => {
     expect(headlineWith(true).subheadline).toBe(headlineWith(false).subheadline);
   });
 
+  it('reads every purchase, not just the newest eight', () => {
+    const bought = Array.from({ length: 9 }, (_, index) => ({
+      sku: `BUY-${index + 1}`,
+      at: 1_700_000_000_000 + index,
+      buyAgain: true,
+    }));
+    const { spec } = build(
+      {
+        candidates: bought.map((purchase) => product(purchase.sku)),
+        signals: { lastPurchased: bought },
+      },
+      { rank: 'given' },
+    );
+
+    expect(gridOf(spec)?.items.map((item) => item.sku)).toEqual([
+      'BUY-1',
+      'BUY-2',
+      'BUY-3',
+      'BUY-4',
+    ]);
+    expect(spec.headline).toBe('Buy it again');
+  });
+
+  it('judges the row by what is shown, after the item budget', () => {
+    const row = (maxItems: number) =>
+      build(
+        {
+          candidates: [product('TR-101'), product('TR-102')],
+          context: { surface: 'pdp', maxItems },
+          signals: { lastPurchased: [{ sku: 'TR-101', buyAgain: true }] },
+        },
+        { rank: 'given' },
+      ).spec;
+
+    expect(row(1).headline).toBe('Buy it again');
+    expect(row(2).headline).not.toBe('Buy it again');
+  });
+
   it('keeps the usual headline when nothing can be shown', () => {
     const headlineWith = (buyAgain: boolean) =>
       build({
