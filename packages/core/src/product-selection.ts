@@ -42,7 +42,11 @@ function basisFor(
   digest: SignalDigest,
   categoryScore: number,
   revisitScore: number,
+  isRebuy: boolean,
 ): { basis: RecommendationBasis; reason: string } {
+  if (isRebuy) {
+    return { basis: 'popular', reason: 'You bought this before' };
+  }
   if (revisitScore > 0) {
     return { basis: 'most_viewed', reason: 'You looked at this recently' };
   }
@@ -69,6 +73,7 @@ export function selectProducts(
   const strongestAffinity = Math.max(1, ...affinityByCategory.values());
   const tags = engagedTags(input, digest);
   const excluded = blockedForPicks(input);
+  const rebuys = new Set(input.signals.lastPurchased.map((signal) => signal.sku));
   const viewsBySku = new Map(digest.topViewed.map((viewed) => [viewed.sku, viewed.views]));
 
   const picks: ProductPick[] = [];
@@ -87,26 +92,42 @@ export function selectProducts(
       ratingScore * SCORE_WEIGHTS.rating +
       Math.min(sharedTags, MAX_TAG_OVERLAP) * SCORE_WEIGHTS.tagOverlap;
 
-    const { basis, reason } = basisFor(product, digest, categoryScore, revisitScore);
+    const { basis, reason } = basisFor(
+      product,
+      digest,
+      categoryScore,
+      revisitScore,
+      rebuys.has(product.sku),
+    );
     picks.push({ product, basis, reason: product.reason ?? reason, score });
   }
 
-  if (options.rank === 'given') return onePerGroup(picks);
+  if (options.rank === 'given') return onePerGroup(picks, rebuys);
 
   return onePerGroup(
     picks.toSorted(
       (left, right) =>
         right.score - left.score || left.product.sku.localeCompare(right.product.sku),
     ),
+    rebuys,
   );
 }
 
-function onePerGroup(picks: ProductPick[]): ProductPick[] {
+function onePerGroup(picks: ProductPick[], rebuys: Set<string>): ProductPick[] {
+  const dueByGroup = new Map<string, ProductPick>();
+  for (const pick of picks) {
+    const group = pick.product.itemGroupId;
+    if (group !== undefined && rebuys.has(pick.product.sku) && !dueByGroup.has(group)) {
+      dueByGroup.set(group, pick);
+    }
+  }
+
   const seen = new Set<string>();
-  return picks.filter(({ product }) => {
-    if (product.itemGroupId === undefined) return true;
-    if (seen.has(product.itemGroupId)) return false;
-    seen.add(product.itemGroupId);
-    return true;
+  return picks.flatMap((pick) => {
+    const group = pick.product.itemGroupId;
+    if (group === undefined) return [pick];
+    if (seen.has(group)) return [];
+    seen.add(group);
+    return [dueByGroup.get(group) ?? pick];
   });
 }

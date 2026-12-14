@@ -336,6 +336,91 @@ describe('variants of one product', () => {
     ]);
   });
 
+  it('puts a due variant in the place of its group, ranked by signals', () => {
+    const input = inputWith(STRIDER, {
+      signals: {
+        mostViewed: [{ sku: 'STR-BLK', views: 3 }],
+        lastPurchased: [{ sku: 'STR-WHT', buyAgain: true }],
+      },
+    });
+
+    expect(skus(selectProducts(input, buildDigest(input)))).toEqual([
+      'STR-WHT',
+      'TMP-BLK',
+      'GLD-GRY',
+    ]);
+  });
+
+  it('puts a due variant in the place of its group under rank given', () => {
+    const input = inputWith(STRIDER, {
+      signals: { lastPurchased: [{ sku: 'STR-WHT', buyAgain: true }] },
+    });
+
+    expect(skus(selectProducts(input, buildDigest(input), { rank: 'given' }))).toEqual([
+      'STR-WHT',
+      'TMP-BLK',
+      'GLD-GRY',
+    ]);
+  });
+
+  it('keeps the first due variant when two in a group are due', () => {
+    const input = inputWith(STRIDER, {
+      signals: {
+        lastPurchased: [
+          { sku: 'STR-WHT', buyAgain: true },
+          { sku: 'STR-BLK', buyAgain: true },
+        ],
+      },
+    });
+
+    expect(skus(selectProducts(input, buildDigest(input), { rank: 'given' }))).toEqual([
+      'STR-BLK',
+      'TMP-BLK',
+      'GLD-GRY',
+    ]);
+  });
+
+  it.each([
+    [
+      'disliked',
+      { dislikes: [{ sku: 'STR-WHT' }], lastPurchased: [{ sku: 'STR-WHT', buyAgain: true }] },
+    ],
+    [
+      'in the cart',
+      { cart: [{ sku: 'STR-WHT' }], lastPurchased: [{ sku: 'STR-WHT', buyAgain: true }] },
+    ],
+    [
+      'bought again without the flag',
+      { lastPurchased: [{ sku: 'STR-WHT', buyAgain: true }, { sku: 'STR-WHT' }] },
+    ],
+  ])("never puts a due variant that is %s in its group's place", (_label, signals) => {
+    const input = inputWith(STRIDER, { signals });
+
+    expect(skus(selectProducts(input, buildDigest(input), { rank: 'given' }))).toEqual([
+      'STR-BLK',
+      'TMP-BLK',
+      'GLD-GRY',
+    ]);
+  });
+
+  it("puts a due variant in its group's place even when it scores lower than the next product", () => {
+    const input = inputWith(
+      [
+        product('STR-BLK', { itemGroupId: 'STRIDER-40', rating: 4.7 }),
+        product('TMP-BLK', { rating: 4.5 }),
+        product('STR-WHT', { itemGroupId: 'STRIDER-40', rating: 4 }),
+      ],
+      {
+        signals: {
+          mostViewed: [{ sku: 'STR-BLK', views: 3 }],
+          lastPurchased: [{ sku: 'STR-WHT', buyAgain: true }],
+        },
+      },
+    );
+
+    expect(skus(selectProducts(input, buildDigest(input)))).toEqual(['STR-WHT', 'TMP-BLK']);
+  });
+
   it('never merges products that carry no group', () => {
     const input = inputWith([product('A-1'), product('A-2', { itemGroupId: 'A' }), product('A-3')]);
 
@@ -344,5 +429,114 @@ describe('variants of one product', () => {
       'A-2',
       'A-3',
     ]);
+  });
+});
+
+describe('purchases the host marked as due', () => {
+  const due = { sku: 'TR-101', buyAgain: true };
+
+  it('can pick a purchase flagged buyAgain', () => {
+    expect(skus(pickFor({ signals: { lastPurchased: [due] } }))).toContain('TR-101');
+  });
+
+  it('treats buyAgain false the same as no flag', () => {
+    expect(
+      skus(pickFor({ signals: { lastPurchased: [{ sku: 'TR-101', buyAgain: false }] } })),
+    ).not.toContain('TR-101');
+  });
+
+  it.each([
+    ['flagged first', [due, { sku: 'TR-101' }]],
+    ['flagged last', [{ sku: 'TR-101' }, due]],
+  ])('keeps a SKU out when one of its purchases is not flagged, %s', (_label, lastPurchased) => {
+    expect(skus(pickFor({ signals: { lastPurchased } }))).not.toContain('TR-101');
+  });
+
+  it.each([
+    ['disliked', { signals: { lastPurchased: [due], dislikes: [{ sku: 'TR-101' }] } }],
+    ['in the cart', { signals: { lastPurchased: [due], cart: [{ sku: 'TR-101' }] } }],
+    [
+      'the product being viewed',
+      { signals: { lastPurchased: [due] }, context: { surface: 'pdp', currentSku: 'TR-101' } },
+    ],
+    [
+      'out of stock',
+      {
+        signals: { lastPurchased: [due] },
+        candidates: [product('TR-101', { isInStock: false }), product('TR-102')],
+      },
+    ],
+  ])('still never picks a flagged purchase that is %s', (_label, overrides) => {
+    expect(skus(pickFor(overrides))).not.toContain('TR-101');
+  });
+
+  it.each([
+    [3, ['TR-102', 'TR-101', 'NU-201']],
+    [5, ['TR-101', 'TR-102', 'NU-201']],
+  ])('ranks a due product rated %i by its score alone', (rating, order) => {
+    const picks = pickFor({
+      candidates: [
+        product('TR-101', { rating }),
+        product('TR-102', { rating: 4 }),
+        product('NU-201', { category: 'Nutrition' }),
+      ],
+      signals: { lastPurchased: [due] },
+    });
+
+    expect(skus(picks)).toEqual(order);
+  });
+
+  it('keeps the order it was sent under rank given', () => {
+    const input = parseTrackingInput({
+      user: { id: 'shopper-1' },
+      context: { surface: 'pdp' },
+      candidates: [
+        product('TR-101'),
+        product('TR-102'),
+        product('NU-201', { category: 'Nutrition' }),
+      ],
+      signals: { lastPurchased: [{ sku: 'TR-102', buyAgain: true }] },
+    });
+
+    expect(skus(selectProducts(input, buildDigest(input), { rank: 'given' }))).toEqual([
+      'TR-101',
+      'TR-102',
+      'NU-201',
+    ]);
+  });
+
+  it('says the shopper bought it before, ahead of any other reason', () => {
+    const picks = pickFor({
+      signals: { lastPurchased: [due], mostViewed: [{ sku: 'TR-101', views: 3 }] },
+    });
+    const pick = picks.find((candidate) => candidate.product.sku === 'TR-101');
+
+    expect(pick?.basis).toBe('popular');
+    expect(pick?.reason).toBe('You bought this before');
+  });
+
+  it('keeps the reason the host supplied', () => {
+    const picks = pickFor({
+      candidates: [product('TR-101', { reason: 'Staff pick' }), product('TR-102')],
+      signals: { lastPurchased: [due] },
+    });
+
+    expect(picks.find((pick) => pick.product.sku === 'TR-101')?.reason).toBe('Staff pick');
+  });
+
+  it('gives the line to a purchase older than the digest keeps', () => {
+    const bought = Array.from({ length: 9 }, (_, index) => ({
+      sku: `BUY-${index + 1}`,
+      at: 1_700_000_000_000 + index,
+      buyAgain: true,
+    }));
+    const picks = pickFor({
+      candidates: bought.map((purchase) => product(purchase.sku)),
+      signals: { lastPurchased: bought },
+    });
+
+    expect(picks.find((pick) => pick.product.sku === 'BUY-1')?.reason).toBe(
+      'You bought this before',
+    );
   });
 });

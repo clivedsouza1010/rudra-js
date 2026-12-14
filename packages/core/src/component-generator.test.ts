@@ -2183,6 +2183,16 @@ describe('variants of one product', () => {
     expect(placedSkus(rendered)).toEqual(['GLD-GRY', 'RDG-OLV', 'TMP-BLK']);
   });
 
+  it('keeps a hero on its variant when the shopper is due another one', async () => {
+    const rendered = await generatorWith({
+      provider: countingProvider(specOf([heroBlock('STR-WHT'), gridBlock(['X', 'Y', 'Z'])]))
+        .provider,
+    }).generate(shopper({ signals: { lastPurchased: [{ sku: 'STR-BLK', buyAgain: true }] } }));
+
+    expect(heroSkuOf(rendered)).toBe('STR-WHT');
+    expect(placedSkus(rendered)).toEqual(['GLD-GRY', 'RDG-OLV', 'TMP-BLK']);
+  });
+
   it("keeps variants of the set's products out of the grid in cohort mode", async () => {
     const rendered = await generatorWith({
       provider: countingProvider(specOf([gridBlock(['X', 'Y', 'Z']), bundleBlock])).provider,
@@ -2237,5 +2247,38 @@ describe('variants of one product', () => {
     }).generate(shopper({ candidates: plain }));
 
     expect(placedSkus(rendered)).toEqual(['GLD-GRY', 'RDG-OLV', 'STR-BLK', 'STR-NVY']);
+  });
+});
+
+describe('a purchase the host marked as due', () => {
+  const shopper = (): TrackingInputDraft => ({
+    user: { id: 'S-0001' },
+    context: { surface: 'pdp' },
+    candidates: [product('BEANS-1'), product('FILTER-2'), product('MUG-3')],
+    signals: { lastPurchased: [{ sku: 'BEANS-1', buyAgain: true }] },
+  });
+
+  it('shows it in a cohort grid, with the line', async () => {
+    const events: GenerationEvent[] = [];
+    const rendered = await generatorWith({
+      provider: countingProvider(specOf([gridBlock(['X', 'Y', 'Z'])])).provider,
+      onEvent: (event) => events.push(event),
+    }).generate(shopper());
+    const items = rendered.blocks.flatMap((block) => (block.kind === 'grid' ? block.items : []));
+    const due = items.find((item) => item.sku === 'BEANS-1');
+
+    expect(due?.basis).toBe('popular');
+    expect(due?.reason).toBe('You bought this before');
+    expect(events.flatMap((event) => event.violations ?? [])).toEqual([]);
+  });
+
+  it('shows it once, in the hero, when a hero below the grid names it', async () => {
+    const rendered = await generatorWith({
+      provider: countingProvider(specOf([gridBlock(['X', 'Y', 'Z']), heroBlock('BEANS-1')]))
+        .provider,
+    }).generate(shopper());
+
+    expect(heroSkuOf(rendered)).toBe('BEANS-1');
+    expect(placedSkus(rendered)).not.toContain('BEANS-1');
   });
 });

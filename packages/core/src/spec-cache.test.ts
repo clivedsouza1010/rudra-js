@@ -622,3 +622,22 @@ describe('the spec version is in the key', () => {
     );
   });
 });
+
+describe('the buy-again flag', () => {
+  const cohortKeyFor = (input: TrackingInput) => keyFor(input, toCohortDigest(buildDigest(input)));
+
+  it('leaves the key as it was, in either mode', () => {
+    const flagged = richInput({ lastPurchased: [{ sku: 'TR-101', buyAgain: true }] });
+
+    expect(keyFor(flagged)).toBe(keyFor(richInput()));
+    expect(cohortKeyFor(flagged)).toBe(cohortKeyFor(richInput()));
+  });
+
+  it('leaves the key as it was for a purchase that is not a candidate', () => {
+    const flagged = richInput({ lastPurchased: [{ sku: 'GONE-1', buyAgain: true }] });
+    const plain = richInput({ lastPurchased: [{ sku: 'GONE-1' }] });
+
+    expect(keyFor(flagged)).toBe(keyFor(plain));
+    expect(cohortKeyFor(flagged)).toBe(cohortKeyFor(plain));
+  });
+});

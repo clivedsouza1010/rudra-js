@@ -314,6 +314,63 @@ describe('product truth', () => {
     expect(result.violations).toContain('blocked-sku:BUY-1');
   });
 
+  it('places a purchase the host marked as due', () => {
+    const result = reconcile(grid([ref('TR-101'), ref('TR-102')]), {
+      signals: { lastPurchased: [{ sku: 'TR-101', buyAgain: true }] },
+    });
+
+    expect(placedSkus(result.spec.blocks)).toEqual(['TR-101', 'TR-102']);
+    expect(result.violations).toEqual([]);
+  });
+
+  it('drops a due purchase that another purchase of it does not flag', () => {
+    const result = reconcile(grid([ref('TR-101'), ref('TR-102')]), {
+      signals: { lastPurchased: [{ sku: 'TR-101', buyAgain: true }, { sku: 'TR-101' }] },
+    });
+
+    expect(placedSkus(result.spec.blocks)).toEqual(['TR-102']);
+    expect(result.violations).toContain('blocked-sku:TR-101');
+  });
+
+  it('places a due purchase older than the digest keeps', () => {
+    const bought = Array.from({ length: 9 }, (_, index) => ({
+      sku: `BUY-${index + 1}`,
+      at: 1_700_000_000_000 + index,
+      buyAgain: true,
+    }));
+
+    const result = reconcile(grid([ref('BUY-1'), ref('TR-101')]), {
+      candidates: [...bought.map((purchase) => product(purchase.sku)), product('TR-101')],
+      signals: { lastPurchased: bought },
+    });
+
+    expect(placedSkus(result.spec.blocks)).toEqual(['BUY-1', 'TR-101']);
+    expect(result.violations).toEqual([]);
+  });
+
+  it('keeps the product on a hero that names a due purchase', () => {
+    const result = reconcile(
+      specWith([
+        { kind: 'hero', headline: 'Pick of the season', body: null, sku: 'TR-101', ctaLabel: null },
+      ]),
+      { signals: { lastPurchased: [{ sku: 'TR-101', buyAgain: true }] } },
+    );
+
+    const [hero] = result.spec.blocks;
+    if (hero?.kind !== 'hero') throw new Error('expected a hero');
+    expect(hero.sku).toBe('TR-101');
+  });
+
+  it('changes nothing for a due purchase that is not a candidate', () => {
+    const spec = grid([ref('TR-101'), ref('TR-102')]);
+    const flagged = reconcile(spec, {
+      signals: { lastPurchased: [{ sku: 'GHOST-9', buyAgain: true }] },
+    });
+
+    expect(flagged).toEqual(reconcile(spec));
+    expect(flagged).toEqual(reconcile(spec, { signals: { lastPurchased: [{ sku: 'GHOST-9' }] } }));
+  });
+
   it('places a product once, however often the model names it', () => {
     const result = reconcile(grid([ref('TR-101'), ref('TR-101'), ref('TR-102')]));
 
@@ -426,6 +483,25 @@ describe('verifying the stated reason for a pick', () => {
     );
 
     expect(basisOf(result)?.reason).toBeNull();
+  });
+
+  it('downgrades complements_purchase on a due purchase that is the only thing bought', () => {
+    const result = reconcile(
+      grid([ref('TR-101', { basis: 'complements_purchase', reason: 'Goes with what you bought' })]),
+      { signals: { lastPurchased: [{ sku: 'TR-101', buyAgain: true }] } },
+    );
+
+    expect(basisOf(result)?.basis).toBe('popular');
+    expect(basisOf(result)?.reason).toBeNull();
+    expect(result.violations).toContain('unsupported-basis:complements_purchase:TR-101');
+  });
+
+  it('keeps complements_purchase on a due purchase when something else was bought', () => {
+    const result = reconcile(grid([ref('TR-101', { basis: 'complements_purchase' })]), {
+      signals: { lastPurchased: [{ sku: 'TR-101', buyAgain: true }, { sku: 'NU-201' }] },
+    });
+
+    expect(basisOf(result)?.basis).toBe('complements_purchase');
   });
 
   it('keeps the product rather than discarding it over a false claim', () => {

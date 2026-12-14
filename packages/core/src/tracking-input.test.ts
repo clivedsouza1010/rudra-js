@@ -526,3 +526,38 @@ describe('the item group on a product', () => {
     ).toBe(false);
   });
 });
+
+describe('the buy-again flag on a purchase', () => {
+  it('is optional, and kept as sent when given', () => {
+    const plain = parseTrackingInput(
+      minimalPayload({ signals: { lastPurchased: [{ sku: 'TR-104' }] } }),
+    );
+    const due = parseTrackingInput(
+      minimalPayload({ signals: { lastPurchased: [{ sku: 'TR-104', buyAgain: true }] } }),
+    );
+
+    expect(plain.signals.lastPurchased[0]).not.toHaveProperty('buyAgain');
+    expect(due.signals.lastPurchased[0]?.buyAgain).toBe(true);
+  });
+
+  it('refuses a value that is not a boolean', () => {
+    const payload = {
+      ...minimalPayload(),
+      signals: { lastPurchased: [{ sku: 'TR-104', buyAgain: 'yes' }] },
+    };
+
+    expect(safeParseTrackingInput(payload).success).toBe(false);
+  });
+
+  it.each(['likes', 'dislikes', 'cart', 'mostViewed'])(
+    'is refused on a %s entry, because only a purchase can be due',
+    (signal) => {
+      const payload = {
+        ...minimalPayload(),
+        signals: { [signal]: [{ sku: 'TR-104', buyAgain: true }] },
+      };
+
+      expect(safeParseTrackingInput(payload).success).toBe(false);
+    },
+  );
+});

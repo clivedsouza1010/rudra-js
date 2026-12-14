@@ -100,9 +100,11 @@ you add one.
 
 Without a model, core will build the spec itself. In the rest of this README
 that spec is called the fallback. It has exactly one **grid** block with a
-headline from a fixed set of three. If there's nothing left to show, it will have
-no blocks at all. This will happen if no candidate is in stock, and also if all
-of the candidates are ruled out for this shopper.
+headline from a fixed set of four: "You might also like", "Goes with your cart",
+"Picked for you" and, when every product shown is a due purchase, "Buy it
+again". If there's nothing left to show, it will have no blocks at all. This
+will happen if no candidate is in stock, and also if all of the candidates are
+ruled out for this shopper.
 
 All the other block kinds (hero, carousel, banner, copy, bundle) only ever come
 from a model. If you're wiring up bundles and none of them appear, this is why.
@@ -120,17 +122,17 @@ Otherwise you will get the fallback.
 All the options of `createComponentGenerator` and what you get if you leave them
 out.
 
-| Option           | What it does                                                                                            | Default                   |
-| ---------------- | ------------------------------------------------------------------------------------------------------- | ------------------------- |
-| `provider`       | The model adapter. `null` runs without a model and bills nothing.                                       | `null`                    |
-| `cache`          | Where generated specs live between requests. Pass `createNullSpecCache()` to keep none.                 | `createMemorySpecCache()` |
-| `generation`     | `'cohort'` shares one spec between shoppers who look alike. `'per-shopper'` generates for each shopper. | `'cohort'`                |
-| `rank`           | `'signals'` orders products by the shopper's signals. `'given'` keeps the order you sent.               | `'signals'`               |
-| `modelTimeoutMs` | How long the model gets before core aborts the call. With `waitForModel: false` it's `30000`.           | `1500`                    |
-| `cacheTimeoutMs` | How long a cache read gets. Then a waiting page asks the model. With `waitForModel: false`, none does.  | `50`                      |
-| `waitForModel`   | `false` keeps the model out of the page request. See [below](#keeping-the-model-off-the-page).          | `true`                    |
-| `waitUntil`      | Gets the cache write left running when the page is sent, and with `waitForModel: false` the model call. | none                      |
-| `onEvent`        | Called once per `generate`, and once per call behind a page. If your function throws, core ignores it.  | none                      |
+| Option           | What it does                                                                                                                              | Default                   |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `provider`       | The model adapter. `null` runs without a model and bills nothing.                                                                         | `null`                    |
+| `cache`          | Where generated specs live between requests. Pass `createNullSpecCache()` to keep none.                                                   | `createMemorySpecCache()` |
+| `generation`     | `'cohort'` shares one spec between shoppers who look alike. `'per-shopper'` generates for each shopper.                                   | `'cohort'`                |
+| `rank`           | `'signals'` orders products by the shopper's signals. `'given'` keeps the order you sent. In both, a due variant takes its group's place. | `'signals'`               |
+| `modelTimeoutMs` | How long the model gets before core aborts the call. With `waitForModel: false` it's `30000`.                                             | `1500`                    |
+| `cacheTimeoutMs` | How long a cache read gets. Then a waiting page asks the model. With `waitForModel: false`, none does.                                    | `50`                      |
+| `waitForModel`   | `false` keeps the model out of the page request. See [below](#keeping-the-model-off-the-page).                                            | `true`                    |
+| `waitUntil`      | Gets the cache write left running when the page is sent, and with `waitForModel: false` the model call.                                   | none                      |
+| `onEvent`        | Called once per `generate`, and once per call behind a page. If your function throws, core ignores it.                                    | none                      |
 
 The generator checks the timeouts, `generation` and `rank` when you create it.
 It throws a `RangeError` naming the option if a timeout isn't a finite number
@@ -185,6 +187,11 @@ before anything renders.
 
 If you send colours or sizes of one product as separate candidates, give them
 the same `itemGroupId`. See [Colour and size variants](#colour-and-size-variants).
+
+To show a product the shopper already bought, such as a refill that's due, mark
+every purchase of it `buyAgain: true`. Keep sending the rest of their orders
+too. An order you leave out no longer hides its product, and past orders feed
+category interest. See [Buy it again](#buy-it-again).
 
 Send `likes`, `dislikes`, `lastPurchased` and `cart` newest first. Core sorts
 them by `at`, newest first. An entry without `at` counts as `at: 0`, so it sorts
@@ -307,20 +314,21 @@ repeat the check and get the same fallback until the entry expires.
 
 ### Defaults
 
-| Field                      | Default             |
-| -------------------------- | ------------------- |
-| `schemaVersion`            | `'1'`               |
-| `context.slot`             | `'recommendations'` |
-| `context.locale`           | `'en-US'`           |
-| `context.maxItems`         | `4`                 |
-| `candidates[].currency`    | `'USD'`             |
-| `candidates[].isInStock`   | `true`              |
-| `candidates[].tags`        | `[]`                |
-| `signals.*`                | `[]`                |
-| `bundles`                  | `[]`                |
-| `bundles[].currency`       | `'USD'`             |
-| `mostViewed[].views`       | `1`                 |
-| `lastPurchased[].quantity` | `1`                 |
+| Field                      | Default                    |
+| -------------------------- | -------------------------- |
+| `schemaVersion`            | `'1'`                      |
+| `context.slot`             | `'recommendations'`        |
+| `context.locale`           | `'en-US'`                  |
+| `context.maxItems`         | `4`                        |
+| `candidates[].currency`    | `'USD'`                    |
+| `candidates[].isInStock`   | `true`                     |
+| `candidates[].tags`        | `[]`                       |
+| `signals.*`                | `[]`                       |
+| `bundles`                  | `[]`                       |
+| `bundles[].currency`       | `'USD'`                    |
+| `mostViewed[].views`       | `1`                        |
+| `lastPurchased[].quantity` | `1`                        |
+| `lastPurchased[].buyAgain` | unset, the same as `false` |
 
 `context.locale` has to be a single language tag, such as `en-US`. It can't be a
 list or an `Accept-Language` header.
@@ -468,8 +476,11 @@ a recommender you trust:
 - a merchandiser's hand-picked row
 
 If you pass `rank: 'given'`, the order you sent will be kept for grids and
-carousels in cohort mode and in the fallback. The hero's product will still be
-picked by the model. In per-shopper mode the model will pick the order too.
+carousels in cohort mode and in the fallback. The one change is a due purchase
+(see [Buy it again](#buy-it-again)), which takes the place of the first variant
+in its `itemGroupId` group that this shopper can be shown. The hero's product
+will still be picked by the model. In per-shopper mode the model will pick the
+order too.
 
 ```ts
 const generator = createComponentGenerator({ provider, rank: 'given' });
@@ -490,7 +501,7 @@ You keep the other checks either way. Core still drops anything the shopper
 shouldn't be shown:
 
 - out of stock
-- already bought
+- already bought, unless you marked it due (see [Buy it again](#buy-it-again))
 - in the basket
 - disliked
 - being looked at right now
@@ -509,8 +520,11 @@ There are six bases, but two of them prove less than their names suggest:
   liked, carted or viewed. Just standing on a category page doesn't count.
 - `popular` claims nothing, whatever the name says. Core has no data on other
   shoppers, so its default line just names the category: "From Trail Running".
+  The one exception is a purchase you marked due, where core's line is "You
+  bought this before".
 - `complements_cart` checks only that the basket isn't empty.
-- `complements_purchase` checks only that the order history isn't empty.
+- `complements_purchase` checks only that the order history holds some product
+  other than this one.
 
 Of these, the two `complements_` bases are the weak ones, because nothing here
 can know that a product goes with another. If a basis fails, the sentence and
@@ -579,11 +593,96 @@ category among the shopper's six strongest. In cohort mode the strongest
 category is part of the prompt, so a change in `weight` can move a shopper to
 another cohort. In per-shopper mode the model is shown the categories in order.
 
-That's all `weight` does. A product the shopper bought, has in the basket or
-disliked is still left out, whatever its weight. A `most_viewed` basis counts
-views, not weight. Apart from the `mostViewed` merge above, an entry with a
-weight of 0 adds nothing to category interest. It can still decide which of two
-equally strong categories comes first.
+That's all `weight` does. A product the shopper disliked, has in the basket or
+bought (unless you marked it `buyAgain: true`) is still left out, whatever its
+weight. A `most_viewed` basis counts views, not weight. Apart from the
+`mostViewed` merge above, an entry with a weight of 0 adds nothing to category
+interest. It can still decide which of two equally strong categories comes
+first.
+
+### Buy it again
+
+Outside a set, core never shows a product the shopper already bought. That's
+right for a tent, but not for running gels, coffee or contact lenses. To show a
+purchase again, mark every entry for it `buyAgain: true`. In the example below,
+`orders` is the shopper's order history, newest first. `reorderGapMs` maps each
+SKU to how long it usually lasts, such as the median gap between repeat orders
+of it, and `optedOutOfBuyAgain` is true for a shopper who turned this off.
+
+`lastPurchased` takes at most 500 entries. A product with no purchase left in
+the payload isn't hidden, and a due one loses its "You bought this before" line.
+So trim for each `generate` call: keep the newest order of every product in that
+call's `candidates`, then fill the rest newest first. A call has at most 200
+candidates, so they always fit:
+
+```ts
+const forSale = new Set(candidates.map((product) => product.sku));
+const newestOfEach = new Map<string, Order>();
+for (const order of orders) {
+  if (forSale.has(order.sku) && !newestOfEach.has(order.sku)) newestOfEach.set(order.sku, order);
+}
+const keep = new Set(newestOfEach.values());
+let room = FIELD_LIMITS.signalsPerCategory - keep.size;
+const sent = orders.filter((order) => keep.delete(order) || room-- > 0);
+
+const signals = {
+  lastPurchased: sent.map((order) => ({
+    sku: order.sku,
+    category: order.category,
+    at: order.at,
+    buyAgain:
+      !optedOutOfBuyAgain && Date.now() - order.at >= (reorderGapMs.get(order.sku) ?? Infinity),
+  })),
+};
+```
+
+You decide when something is due. Core reads no clock, and it doesn't use `at`,
+`quantity` or `price` for this. A purchase with `buyAgain: false`, or with no
+flag, stays hidden as before. If the shopper bought a SKU more than once, every
+entry for it needs the flag, so in the example above the newest order decides.
+A thumbs-down, the basket, being out of stock and being the product looked at
+right now still win over the flag.
+
+Where core picks the products (cohort grids and carousels, and the fallback),
+it writes "You bought this before" under a due product, with the basis
+`popular`, unless you gave it a `reason`. If every product in the fallback is a
+due purchase, its headline is "Buy it again".
+
+There are two ways to use it:
+
+- **The product is already in everyone's candidates.** Set the flag. Core can
+  place it in grids and carousels in cohort mode and in the fallback, and a
+  cohort hero that names it keeps it. With `rank: 'signals'` a due product often
+  ranks near the top, because its category and tags match what the shopper
+  bought. There's no cap, so several due products can fill a row under a
+  headline the model wrote for the whole cohort. Use a row of its own to keep
+  them apart.
+- **A row of its own.** Give the row a generator with `provider: null` and
+  `rank: 'given'`, and pass the shopper's due products as its candidates, with
+  the shopper's signals trimmed against those candidates as above. No model is
+  called and nothing is cached. If nothing is due, skip the row, because
+  `generate` throws on an empty candidates list. Set the flag only in this row's
+  payload. Send those purchases to every other slot without it, so the product
+  stays hidden there outside a set.
+
+```ts
+const buyAgainRow = createComponentGenerator({ provider: null, rank: 'given' });
+```
+
+Don't add one shopper's due products to the candidates of a slot that calls a
+model. Candidates go into the prompt and the cache key, so each shopper would
+become a cohort of one, with a model call of their own.
+
+In per-shopper mode the flag barely helps. The model is shown the eight products
+the shopper bought most recently and told not to suggest them, and nothing tells
+it what's due. So it never picks a product because it's due. When it does name a
+due product, core keeps it, unless a variant of it was placed first.
+
+Think about who else sees the screen. "You bought this before" tells anyone
+looking what the shopper bought, and someone who bought a gift may not want it
+offered back. Leave the flag off for a shopper who opted out, and on every order
+of a product you know they once bought as a gift. For a shopper who opted out,
+don't render a row of their due products at all.
 
 ### Colour and size variants
 
@@ -631,6 +730,12 @@ Which variant stays:
   shorter. A hero loses its product link if a variant of it was already placed.
 - A set is skipped if it holds a variant of a product already placed. The
   products inside one set can be variants of each other.
+- Where core picks the products (cohort grids and carousels, and the fallback),
+  a purchase you marked `buyAgain: true` takes its group's place in either
+  `rank`, so a sibling the shopper never bought can't push it out. If two in a
+  group are due, the first in the order wins. A cohort hero or set that already
+  shows a sibling keeps it, and the due one is left out. In per-shopper mode the
+  first variant the model placed still wins.
 
 Exclusions still go by SKU, so if a shopper bought the black pair, the white
 pair can still show. Candidates without an `itemGroupId` are never grouped. The
@@ -693,6 +798,8 @@ All of the above and also:
   interaction happened and how often, but no more
 - a candidate's `reason`
 - a candidate's `itemGroupId`
+- `buyAgain` on a purchase. In per-shopper mode a due product is listed with the
+  purchased SKUs only if it's among the eight bought most recently
 
 The candidate list will be trimmed before it's sent. Out-of-stock products will
 be dropped and no more than 60 products will go, in the order you supplied.
@@ -727,7 +834,8 @@ headline and body were written about that product. If this product can't be
 placed, core will drop the link and keep the words. It can't be placed if:
 
 - this shopper can't see it: it's out of stock, not a candidate, disliked,
-  already bought, in the basket or being looked at
+  already bought and not marked `buyAgain: true`, in the basket or being looked
+  at
 - an earlier block already placed it, or another product with its `itemGroupId`
 - the item budget had run out by the time the hero was reached
 
@@ -1033,6 +1141,11 @@ and the line under each product is core's or your `reason`. Core picks the
 bundle in both modes. See [What the model decides, by
 mode](#what-the-model-decides-by-mode).
 
+Where core picks the products, a due purchase has the basis `popular`, the same
+as a product core has nothing to say about. In per-shopper mode it keeps the
+basis the model gave it, if the signals back it. To count repeat orders from a
+block, join its SKUs to the purchases you flagged.
+
 ### Comparing two setups
 
 rudra-js doesn't split traffic either. To compare two setups, such as a model
@@ -1153,10 +1266,10 @@ But in per-shopper mode its `key` is derived from the shopper's history.
 `violations` can also name SKUs from a shopper's basket or purchases. Treat logs
 of `onEvent` as personal data.
 
-**Caching pages.** In its HTML, a personalised page will say things like
-"Goes with your cart" and "You looked at this recently". Serve those pages with
-`Cache-Control: private` or `no-store`, to be sure a shared cache never hands
-one shopper's page to another.
+**Caching pages.** In its HTML, a personalised page will say things like "Goes
+with your cart", "You looked at this recently" and "You bought this before".
+Serve those pages with `Cache-Control: private` or `no-store`, to be sure a
+shared cache never hands one shopper's page to another.
 
 **Telling shoppers a model wrote the copy.** In the wrapper, `data-rudra-source`
 says `llm` or `cache` if a model wrote the copy but `fallback` if it didn't.
@@ -1212,13 +1325,16 @@ Which parameters apply will depend on your mode and your `rank` setting:
   variants of each other. In cohort mode a variant the hero or the set shows is
   the one kept. Otherwise it's the best-scored one with `rank: 'signals'`, the
   first one you sent that the shopper can be shown with `rank: 'given'`, and in
-  per-shopper mode the first one the model placed.
+  per-shopper mode the first one the model placed. Where core picks the
+  products, a purchase you marked `buyAgain: true` takes its group's place.
 - In per-shopper mode the model picks which candidates to show and in what
   order, from what's under [What the model sees](#what-the-model-sees).
 - In cohort mode the model picks the hero's product from the cohort list there.
 - In all modes, anything out of stock, disliked or being looked at right now
   will be left out. This is also true of anything bought or in the basket,
-  except as part of a bundle.
+  except as part of a bundle. A product whose every purchase you marked
+  `buyAgain: true` can show again, so if you use the flag, describe your rule
+  for when something is due.
 - A bundle will be picked by what's in the basket, then what they viewed, then
   the category being browsed.
 

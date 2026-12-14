@@ -105,6 +105,7 @@ export type ViewSignal = z.infer<typeof viewSignalSchema>;
 export const purchaseSignalSchema = skuSignalSchema.extend({
   quantity: z.number().int().positive().default(1),
   price: z.number().nonnegative().optional(),
+  buyAgain: z.boolean().optional(),
 });
 export type PurchaseSignal = z.infer<typeof purchaseSignalSchema>;
 

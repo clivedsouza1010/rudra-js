@@ -115,6 +115,26 @@ describe('survives its own reconciliation', () => {
     ],
     ['a shopper on a product page', { context: { surface: 'pdp', currentSku: 'TR-101' } }],
     [
+      'a shopper with a due purchase',
+      { signals: { lastPurchased: [{ sku: 'TR-101', buyAgain: true }] } },
+    ],
+    [
+      'a shopper whose every pick is due',
+      {
+        candidates: [product('TR-101'), product('TR-102')],
+        signals: {
+          lastPurchased: [
+            { sku: 'TR-101', buyAgain: true },
+            { sku: 'TR-102', buyAgain: true },
+          ],
+        },
+      },
+    ],
+    [
+      'a shopper who bought the same product twice, one of them due',
+      { signals: { lastPurchased: [{ sku: 'TR-101', buyAgain: true }, { sku: 'TR-101' }] } },
+    ],
+    [
       'a shopper with everything at once',
       {
         context: { surface: 'pdp', currentSku: 'TR-101', currentCategory: 'Trail Running' },
@@ -157,5 +177,89 @@ describe('variants of one product', () => {
     });
 
     expect(gridOf(spec)?.items.map((item) => item.sku)).toEqual(['NU-201', 'TR-101', 'TR-103']);
+  });
+});
+
+describe('a row of purchases the host marked as due', () => {
+  const flaggedOrNot = (buyAgain: boolean) => (sku: string) =>
+    buyAgain ? { sku, buyAgain } : { sku };
+
+  it('says buy it again when every pick is a due purchase', () => {
+    const { spec } = build({
+      candidates: [product('TR-101'), product('TR-102')],
+      signals: {
+        lastPurchased: ['TR-101', 'TR-102'].map(flaggedOrNot(true)),
+        cart: [{ sku: 'CP-401' }],
+      },
+    });
+
+    expect(spec.headline).toBe('Buy it again');
+    expect(spec.subheadline).toBeNull();
+    expect(gridOf(spec)?.items.map((item) => item.reason)).toEqual([
+      'You bought this before',
+      'You bought this before',
+    ]);
+  });
+
+  it('keeps the usual headline when only some picks are due purchases', () => {
+    const headlineWith = (buyAgain: boolean) =>
+      build({
+        candidates: FOUR.slice(0, 3),
+        signals: { lastPurchased: ['TR-101'].map(flaggedOrNot(buyAgain)) },
+      }).spec;
+
+    expect(gridOf(headlineWith(true))?.items.map((item) => item.sku)).toContain('TR-101');
+    expect(headlineWith(true).headline).toBe(headlineWith(false).headline);
+    expect(headlineWith(true).subheadline).toBe(headlineWith(false).subheadline);
+  });
+
+  it('reads every purchase, not just the newest eight', () => {
+    const bought = Array.from({ length: 9 }, (_, index) => ({
+      sku: `BUY-${index + 1}`,
+      at: 1_700_000_000_000 + index,
+      buyAgain: true,
+    }));
+    const { spec } = build(
+      {
+        candidates: bought.map((purchase) => product(purchase.sku)),
+        signals: { lastPurchased: bought },
+      },
+      { rank: 'given' },
+    );
+
+    expect(gridOf(spec)?.items.map((item) => item.sku)).toEqual([
+      'BUY-1',
+      'BUY-2',
+      'BUY-3',
+      'BUY-4',
+    ]);
+    expect(spec.headline).toBe('Buy it again');
+  });
+
+  it('judges the row by what is shown, after the item budget', () => {
+    const row = (maxItems: number) =>
+      build(
+        {
+          candidates: [product('TR-101'), product('TR-102')],
+          context: { surface: 'pdp', maxItems },
+          signals: { lastPurchased: [{ sku: 'TR-101', buyAgain: true }] },
+        },
+        { rank: 'given' },
+      ).spec;
+
+    expect(row(1).headline).toBe('Buy it again');
+    expect(row(2).headline).not.toBe('Buy it again');
+  });
+
+  it('keeps the usual headline when nothing can be shown', () => {
+    const headlineWith = (buyAgain: boolean) =>
+      build({
+        candidates: [product('TR-101', { isInStock: false })],
+        signals: { lastPurchased: ['TR-101'].map(flaggedOrNot(buyAgain)) },
+      }).spec;
+
+    expect(headlineWith(true).blocks).toEqual([]);
+    expect(headlineWith(true).headline).not.toBe('Buy it again');
+    expect(headlineWith(true).headline).toBe(headlineWith(false).headline);
   });
 });
