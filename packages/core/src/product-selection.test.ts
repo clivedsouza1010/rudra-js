@@ -346,3 +346,61 @@ describe('variants of one product', () => {
     ]);
   });
 });
+
+describe('purchases the host marked as due', () => {
+  const due = { sku: 'TR-101', buyAgain: true };
+
+  it('can pick a purchase flagged buyAgain', () => {
+    expect(skus(pickFor({ signals: { lastPurchased: [due] } }))).toContain('TR-101');
+  });
+
+  it('treats buyAgain false the same as no flag', () => {
+    expect(
+      skus(pickFor({ signals: { lastPurchased: [{ sku: 'TR-101', buyAgain: false }] } })),
+    ).not.toContain('TR-101');
+  });
+
+  it.each([
+    ['flagged first', [due, { sku: 'TR-101' }]],
+    ['flagged last', [{ sku: 'TR-101' }, due]],
+  ])('keeps a SKU out when one of its purchases is not flagged, %s', (_label, lastPurchased) => {
+    expect(skus(pickFor({ signals: { lastPurchased } }))).not.toContain('TR-101');
+  });
+
+  it.each([
+    ['disliked', { signals: { lastPurchased: [due], dislikes: [{ sku: 'TR-101' }] } }],
+    ['in the cart', { signals: { lastPurchased: [due], cart: [{ sku: 'TR-101' }] } }],
+    [
+      'the product being viewed',
+      { signals: { lastPurchased: [due] }, context: { surface: 'pdp', currentSku: 'TR-101' } },
+    ],
+    [
+      'out of stock',
+      {
+        signals: { lastPurchased: [due] },
+        candidates: [product('TR-101', { isInStock: false }), product('TR-102')],
+      },
+    ],
+  ])('still never picks a flagged purchase that is %s', (_label, overrides) => {
+    expect(skus(pickFor(overrides))).not.toContain('TR-101');
+  });
+
+  it('keeps the order it was sent under rank given', () => {
+    const input = parseTrackingInput({
+      user: { id: 'shopper-1' },
+      context: { surface: 'pdp' },
+      candidates: [
+        product('TR-101'),
+        product('TR-102'),
+        product('NU-201', { category: 'Nutrition' }),
+      ],
+      signals: { lastPurchased: [{ sku: 'TR-102', buyAgain: true }] },
+    });
+
+    expect(skus(selectProducts(input, buildDigest(input), { rank: 'given' }))).toEqual([
+      'TR-101',
+      'TR-102',
+      'NU-201',
+    ]);
+  });
+});

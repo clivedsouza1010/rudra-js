@@ -566,3 +566,45 @@ describe('the item group', () => {
     }
   });
 });
+
+describe('the buy-again flag', () => {
+  const inputWith = (buyAgain: boolean | undefined) =>
+    parseTrackingInput({
+      user: { id: 'shopper-1' },
+      context: { surface: 'pdp' },
+      candidates: [
+        product('TR-101'),
+        product('TR-102'),
+        product('NU-201', { category: 'Nutrition' }),
+      ],
+      signals: {
+        lastPurchased: [
+          {
+            sku: 'TR-101',
+            category: 'Trail Running',
+            at: 1_700_000_000_000,
+            ...(buyAgain === undefined ? {} : { buyAgain }),
+          },
+          { sku: 'NU-201', category: 'Nutrition', at: 1_700_000_000_001 },
+        ],
+      },
+    });
+
+  it('leaves the digest as it was', () => {
+    expect(buildDigest(inputWith(true))).toEqual(buildDigest(inputWith(undefined)));
+  });
+
+  it('never reaches the model, in either mode', () => {
+    const flagged = inputWith(true);
+    const plain = inputWith(undefined);
+    const flaggedDigest = buildDigest(flagged);
+    const plainDigest = buildDigest(plain);
+
+    expect(JSON.stringify(buildPrompt(flagged, flaggedDigest))).toBe(
+      JSON.stringify(buildPrompt(plain, plainDigest)),
+    );
+    expect(JSON.stringify(buildPrompt(flagged, toCohortDigest(flaggedDigest)))).toBe(
+      JSON.stringify(buildPrompt(plain, toCohortDigest(plainDigest))),
+    );
+  });
+});

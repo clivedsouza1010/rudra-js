@@ -49,7 +49,9 @@ function blockedForBundles(input: TrackingInput): Set<string> {
 
 export function blockedForPicks(input: TrackingInput): Set<string> {
   const blocked = blockedForBundles(input);
-  for (const signal of input.signals.lastPurchased) blocked.add(signal.sku);
+  for (const signal of input.signals.lastPurchased) {
+    if (!signal.buyAgain) blocked.add(signal.sku);
+  }
   for (const signal of input.signals.cart) blocked.add(signal.sku);
   return blocked;
 }

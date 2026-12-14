@@ -115,6 +115,10 @@ describe('survives its own reconciliation', () => {
     ],
     ['a shopper on a product page', { context: { surface: 'pdp', currentSku: 'TR-101' } }],
     [
+      'a shopper with a due purchase',
+      { signals: { lastPurchased: [{ sku: 'TR-101', buyAgain: true }] } },
+    ],
+    [
       'a shopper with everything at once',
       {
         context: { surface: 'pdp', currentSku: 'TR-101', currentCategory: 'Trail Running' },

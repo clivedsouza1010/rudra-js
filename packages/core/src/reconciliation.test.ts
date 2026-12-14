@@ -314,6 +314,54 @@ describe('product truth', () => {
     expect(result.violations).toContain('blocked-sku:BUY-1');
   });
 
+  it('places a purchase the host marked as due', () => {
+    const result = reconcile(grid([ref('TR-101'), ref('TR-102')]), {
+      signals: { lastPurchased: [{ sku: 'TR-101', buyAgain: true }] },
+    });
+
+    expect(placedSkus(result.spec.blocks)).toEqual(['TR-101', 'TR-102']);
+    expect(result.violations).toEqual([]);
+  });
+
+  it('places a due purchase older than the digest keeps', () => {
+    const bought = Array.from({ length: 9 }, (_, index) => ({
+      sku: `BUY-${index + 1}`,
+      at: 1_700_000_000_000 + index,
+      buyAgain: true,
+    }));
+
+    const result = reconcile(grid([ref('BUY-1'), ref('TR-101')]), {
+      candidates: [...bought.map((purchase) => product(purchase.sku)), product('TR-101')],
+      signals: { lastPurchased: bought },
+    });
+
+    expect(placedSkus(result.spec.blocks)).toEqual(['BUY-1', 'TR-101']);
+    expect(result.violations).toEqual([]);
+  });
+
+  it('keeps the product on a hero that names a due purchase', () => {
+    const result = reconcile(
+      specWith([
+        { kind: 'hero', headline: 'Pick of the season', body: null, sku: 'TR-101', ctaLabel: null },
+      ]),
+      { signals: { lastPurchased: [{ sku: 'TR-101', buyAgain: true }] } },
+    );
+
+    const [hero] = result.spec.blocks;
+    if (hero?.kind !== 'hero') throw new Error('expected a hero');
+    expect(hero.sku).toBe('TR-101');
+  });
+
+  it('changes nothing for a due purchase that is not a candidate', () => {
+    const spec = grid([ref('TR-101'), ref('TR-102')]);
+    const flagged = reconcile(spec, {
+      signals: { lastPurchased: [{ sku: 'GHOST-9', buyAgain: true }] },
+    });
+
+    expect(flagged).toEqual(reconcile(spec));
+    expect(flagged).toEqual(reconcile(spec, { signals: { lastPurchased: [{ sku: 'GHOST-9' }] } }));
+  });
+
   it('places a product once, however often the model names it', () => {
     const result = reconcile(grid([ref('TR-101'), ref('TR-101'), ref('TR-102')]));
 
