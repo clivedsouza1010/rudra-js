@@ -380,6 +380,47 @@ describe('variants of one product', () => {
     ]);
   });
 
+  it.each([
+    [
+      'disliked',
+      { dislikes: [{ sku: 'STR-WHT' }], lastPurchased: [{ sku: 'STR-WHT', buyAgain: true }] },
+    ],
+    [
+      'in the cart',
+      { cart: [{ sku: 'STR-WHT' }], lastPurchased: [{ sku: 'STR-WHT', buyAgain: true }] },
+    ],
+    [
+      'bought again without the flag',
+      { lastPurchased: [{ sku: 'STR-WHT', buyAgain: true }, { sku: 'STR-WHT' }] },
+    ],
+  ])("never puts a due variant that is %s in its group's place", (_label, signals) => {
+    const input = inputWith(STRIDER, { signals });
+
+    expect(skus(selectProducts(input, buildDigest(input), { rank: 'given' }))).toEqual([
+      'STR-BLK',
+      'TMP-BLK',
+      'GLD-GRY',
+    ]);
+  });
+
+  it("puts a due variant in its group's place even when it scores lower than the next product", () => {
+    const input = inputWith(
+      [
+        product('STR-BLK', { itemGroupId: 'STRIDER-40', rating: 4.7 }),
+        product('TMP-BLK', { rating: 4.5 }),
+        product('STR-WHT', { itemGroupId: 'STRIDER-40', rating: 4 }),
+      ],
+      {
+        signals: {
+          mostViewed: [{ sku: 'STR-BLK', views: 3 }],
+          lastPurchased: [{ sku: 'STR-WHT', buyAgain: true }],
+        },
+      },
+    );
+
+    expect(skus(selectProducts(input, buildDigest(input)))).toEqual(['STR-WHT', 'TMP-BLK']);
+  });
+
   it('never merges products that carry no group', () => {
     const input = inputWith([product('A-1'), product('A-2', { itemGroupId: 'A' }), product('A-3')]);
 
@@ -427,6 +468,22 @@ describe('purchases the host marked as due', () => {
     ],
   ])('still never picks a flagged purchase that is %s', (_label, overrides) => {
     expect(skus(pickFor(overrides))).not.toContain('TR-101');
+  });
+
+  it.each([
+    [3, ['TR-102', 'TR-101', 'NU-201']],
+    [5, ['TR-101', 'TR-102', 'NU-201']],
+  ])('ranks a due product rated %i by its score alone', (rating, order) => {
+    const picks = pickFor({
+      candidates: [
+        product('TR-101', { rating }),
+        product('TR-102', { rating: 4 }),
+        product('NU-201', { category: 'Nutrition' }),
+      ],
+      signals: { lastPurchased: [due] },
+    });
+
+    expect(skus(picks)).toEqual(order);
   });
 
   it('keeps the order it was sent under rank given', () => {

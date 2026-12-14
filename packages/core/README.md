@@ -122,17 +122,17 @@ Otherwise you will get the fallback.
 All the options of `createComponentGenerator` and what you get if you leave them
 out.
 
-| Option           | What it does                                                                                            | Default                   |
-| ---------------- | ------------------------------------------------------------------------------------------------------- | ------------------------- |
-| `provider`       | The model adapter. `null` runs without a model and bills nothing.                                       | `null`                    |
-| `cache`          | Where generated specs live between requests. Pass `createNullSpecCache()` to keep none.                 | `createMemorySpecCache()` |
-| `generation`     | `'cohort'` shares one spec between shoppers who look alike. `'per-shopper'` generates for each shopper. | `'cohort'`                |
-| `rank`           | `'signals'` orders products by the shopper's signals. `'given'` keeps the order you sent.               | `'signals'`               |
-| `modelTimeoutMs` | How long the model gets before core aborts the call. With `waitForModel: false` it's `30000`.           | `1500`                    |
-| `cacheTimeoutMs` | How long a cache read gets. Then a waiting page asks the model. With `waitForModel: false`, none does.  | `50`                      |
-| `waitForModel`   | `false` keeps the model out of the page request. See [below](#keeping-the-model-off-the-page).          | `true`                    |
-| `waitUntil`      | Gets the cache write left running when the page is sent, and with `waitForModel: false` the model call. | none                      |
-| `onEvent`        | Called once per `generate`, and once per call behind a page. If your function throws, core ignores it.  | none                      |
+| Option           | What it does                                                                                                                              | Default                   |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `provider`       | The model adapter. `null` runs without a model and bills nothing.                                                                         | `null`                    |
+| `cache`          | Where generated specs live between requests. Pass `createNullSpecCache()` to keep none.                                                   | `createMemorySpecCache()` |
+| `generation`     | `'cohort'` shares one spec between shoppers who look alike. `'per-shopper'` generates for each shopper.                                   | `'cohort'`                |
+| `rank`           | `'signals'` orders products by the shopper's signals. `'given'` keeps the order you sent. In both, a due variant takes its group's place. | `'signals'`               |
+| `modelTimeoutMs` | How long the model gets before core aborts the call. With `waitForModel: false` it's `30000`.                                             | `1500`                    |
+| `cacheTimeoutMs` | How long a cache read gets. Then a waiting page asks the model. With `waitForModel: false`, none does.                                    | `50`                      |
+| `waitForModel`   | `false` keeps the model out of the page request. See [below](#keeping-the-model-off-the-page).                                            | `true`                    |
+| `waitUntil`      | Gets the cache write left running when the page is sent, and with `waitForModel: false` the model call.                                   | none                      |
+| `onEvent`        | Called once per `generate`, and once per call behind a page. If your function throws, core ignores it.                                    | none                      |
 
 The generator checks the timeouts, `generation` and `rank` when you create it.
 It throws a `RangeError` naming the option if a timeout isn't a finite number
@@ -190,8 +190,8 @@ the same `itemGroupId`. See [Colour and size variants](#colour-and-size-variants
 
 To show a product the shopper already bought, such as a refill that's due, mark
 every purchase of it `buyAgain: true`. Keep sending the rest of their orders
-too, because past orders feed category interest. See [Buy it
-again](#buy-it-again).
+too. An order you leave out no longer hides its product, and past orders feed
+category interest. See [Buy it again](#buy-it-again).
 
 Send `likes`, `dislikes`, `lastPurchased` and `cart` newest first. Core sorts
 them by `at`, newest first. An entry without `at` counts as `at: 0`, so it sorts
@@ -476,8 +476,11 @@ a recommender you trust:
 - a merchandiser's hand-picked row
 
 If you pass `rank: 'given'`, the order you sent will be kept for grids and
-carousels in cohort mode and in the fallback. The hero's product will still be
-picked by the model. In per-shopper mode the model will pick the order too.
+carousels in cohort mode and in the fallback. The one change is a due purchase
+(see [Buy it again](#buy-it-again)), which takes the place of the first variant
+in its `itemGroupId` group that this shopper can be shown. The hero's product
+will still be picked by the model. In per-shopper mode the model will pick the
+order too.
 
 ```ts
 const generator = createComponentGenerator({ provider, rank: 'given' });
@@ -601,7 +604,7 @@ first.
 
 Outside a set, core never shows a product the shopper already bought. That's
 right for a tent, but not for running gels, coffee or contact lenses. To show a
-purchase again, mark that entry `buyAgain: true`. In the example below,
+purchase again, mark every entry for it `buyAgain: true`. In the example below,
 `orders` is the shopper's order history, newest first. `reorderGapMs` maps each
 SKU to how long it usually lasts, such as the median gap between repeat orders
 of it, and `optedOutOfBuyAgain` is true for a shopper who turned this off.
@@ -658,7 +661,9 @@ There are two ways to use it:
   `rank: 'given'`, and pass the shopper's due products as its candidates, with
   the shopper's signals trimmed against those candidates as above. No model is
   called and nothing is cached. If nothing is due, skip the row, because
-  `generate` throws on an empty candidates list.
+  `generate` throws on an empty candidates list. Set the flag only in this row's
+  payload. Send those purchases to every other slot without it, so the product
+  stays hidden there outside a set.
 
 ```ts
 const buyAgainRow = createComponentGenerator({ provider: null, rank: 'given' });
@@ -668,9 +673,10 @@ Don't add one shopper's due products to the candidates of a slot that calls a
 model. Candidates go into the prompt and the cache key, so each shopper would
 become a cohort of one, with a model call of their own.
 
-In per-shopper mode the flag barely helps. The model is still shown what the
-shopper bought and told not to suggest it, so it rarely names a due product. If
-it does, core keeps it, unless a variant of it was placed first.
+In per-shopper mode the flag barely helps. The model is shown the eight products
+the shopper bought most recently and told not to suggest them, and nothing tells
+it what's due. So it never picks a product because it's due. When it does name a
+due product, core keeps it, unless a variant of it was placed first.
 
 Think about who else sees the screen. "You bought this before" tells anyone
 looking what the shopper bought, and someone who bought a gift may not want it
@@ -792,8 +798,8 @@ All of the above and also:
   interaction happened and how often, but no more
 - a candidate's `reason`
 - a candidate's `itemGroupId`
-- `buyAgain` on a purchase. In per-shopper mode a due product is still listed
-  with the purchased SKUs
+- `buyAgain` on a purchase. In per-shopper mode a due product is listed with the
+  purchased SKUs only if it's among the eight bought most recently
 
 The candidate list will be trimmed before it's sent. Out-of-stock products will
 be dropped and no more than 60 products will go, in the order you supplied.
