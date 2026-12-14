@@ -29,18 +29,19 @@ you can show any of the following, that's a vulnerability:
 
 - Generated output reaching the DOM as anything other than escaped text.
 - Any generated component naming a product outside the host's candidate set. This also covers a
-  product that is out of stock or that the shopper disliked, purchased or has in the cart.
+  product that is out of stock or that the shopper disliked, purchased (unless you marked that
+  purchase `buyAgain: true`) or has in the cart.
 - Any stated recommendation basis (`most_viewed`, `complements_cart` and the rest) surviving into a
   rendered component when the shopper's signals don't support it.
 - Model output influencing anything other than presentation: a URL, a price, a product title, an
   image source or an attribute value outside the schema's enums.
 
-There is one exception to the second bullet. It's deliberate and not an oversight. A bundle is a set
-_you_ defined and it is placed whole. This means a set may hold something the shopper already bought
-or has in their basket. But any member with a thumbs-down will block the whole set. This is also
-true of a member that is out of stock, already on the page or the product being looked at right now.
-If you sell a set as one "add all" offer, this is worth knowing: a shopper can be shown a set
-holding the thing already in their basket.
+There are two exceptions to the second bullet. Both are deliberate and not an oversight. The first
+is a bundle. A bundle is a set _you_ defined and it is placed whole. This means a set may hold
+something the shopper already bought or has in their basket. But any member with a thumbs-down will
+block the whole set. This is also true of a member that is out of stock, already on the page or the
+product being looked at right now. If you sell a set as one "add all" offer, this is worth knowing:
+a shopper can be shown a set holding the thing already in their basket.
 
 It's also worth knowing about the currently-viewed half of this rule, because it costs you a
 placement. A "frequently bought together, including this item" set names the product whose page it
@@ -49,12 +50,18 @@ just the companions, this rejection goes away. They will then pass or fail the o
 set. And if a bundle block is the only block the model asked for, refusing the set leaves the
 component with nothing to show. The deterministic component will then be rendered in its place.
 
-In any other placement (grid, carousel, hero) all bought, in-basket, disliked and currently-viewed
-products are dropped. There is no cap on any of these refusals. We match against all of the signals
-in your payload (a set's members included) and not against the trimmed history we build from it. But
-the trimmed basket and views, then the current category, will decide which set wins if more than one
-is clean. In per-shopper mode the model sees that basket and views. In the default cohort mode it
-sees neither.
+The second is a purchase you marked as due. If every `lastPurchased` entry for a SKU has
+`buyAgain: true`, that product may show again in a grid, a carousel or a hero. You decide when it's
+due, and core reads no clock to check. One entry for the SKU without the flag still blocks it. So
+does a thumbs-down, the basket, being out of stock or being the product looked at right now. The
+flag never reaches the model, so it changes no prompt and no cache key.
+
+In any other placement (grid, carousel, hero) all in-basket, disliked and currently-viewed products
+are dropped, and so are bought ones unless you marked the purchase `buyAgain: true`. There is no cap
+on any of these refusals. We match against all of the signals in your payload (a set's members
+included) and not against the trimmed history we build from it. But the trimmed basket and views,
+then the current category, will decide which set wins if more than one is clean. In per-shopper mode
+the model sees that basket and views. In the default cohort mode it sees neither.
 
 **Host payloads are untrusted too. We validate them at the boundary.** Any of these is a
 vulnerability:

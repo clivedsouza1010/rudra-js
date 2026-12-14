@@ -119,6 +119,18 @@ describe('survives its own reconciliation', () => {
       { signals: { lastPurchased: [{ sku: 'TR-101', buyAgain: true }] } },
     ],
     [
+      'a shopper whose every pick is due',
+      {
+        candidates: [product('TR-101'), product('TR-102')],
+        signals: {
+          lastPurchased: [
+            { sku: 'TR-101', buyAgain: true },
+            { sku: 'TR-102', buyAgain: true },
+          ],
+        },
+      },
+    ],
+    [
       'a shopper who bought the same product twice, one of them due',
       { signals: { lastPurchased: [{ sku: 'TR-101', buyAgain: true }, { sku: 'TR-101' }] } },
     ],
