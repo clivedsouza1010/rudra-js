@@ -16,7 +16,7 @@ Flutter, Angular or any other renderer, your server can send the block as A2UI m
 [Flutter, Angular and other renderers](#flutter-angular-and-other-renderers)).
 
 This package works with version 0.9 of the A2UI protocol and uses `@a2ui/react` and `@a2ui/web_core`
-0.17.
+0.17.0.
 
 These parts follow A2UI, not semver. When they change, it's in a minor release, with a CHANGELOG entry
 and a new install line:
@@ -37,18 +37,28 @@ all five packages move to the next major together. The full policy is in
 npm install --prefer-dedupe @rudra-js/a2ui@latest @rudra-js/core@latest @rudra-js/react@latest @rudra-js/attested@latest @a2ui/react@0.17.0 @a2ui/web_core@0.17.0 @a2ui/markdown-it@0.2.5 react react-dom
 ```
 
-The three `@a2ui` versions are exact on purpose. `@a2ui/react` 0.17.1 needs `@a2ui/web_core` 0.18,
-which this package doesn't support yet. With `@a2ui/react@0.17`, npm installs 0.17.1 with its own
-copy of web_core 0.18 next to your 0.17. A surface that puts the block in a `Column` then renders
-nothing, and Markdown in a `Text` shows `[object Object]`. `@a2ui/markdown-it` is on the line for
-the same reason, since 0.2.6 needs web_core 0.18 too. If an earlier install left that second copy,
-`--prefer-dedupe` removes it. npm saves all three with a `^`. Take it off in your `package.json`, or
-`npm update` stops with `ERESOLVE`.
-
 To install and also to upgrade, you will need to use this same command. It doesn't matter if your
 app already uses rudra-js or A2UI.
 Any app that has `@rudra-js/anthropic` will also need to add `@rudra-js/anthropic@latest` to this
 command.
+
+The three `@a2ui` versions are exact on purpose. `@a2ui/react` 0.17.1 needs `@a2ui/web_core` 0.18,
+which this package doesn't support yet. With `@a2ui/react@0.17`, npm installs 0.17.1 with its own
+copy of web_core 0.18 next to your 0.17. A `Column` then renders none of its children, so a block
+inside one never shows, and a `Text` shows `[object Object]` in place of its words. Run
+`npm ls @a2ui/web_core` to check: it should list 0.17.0 only. If an earlier install left a 0.18
+copy, `--prefer-dedupe` removes it.
+
+`@a2ui/markdown-it` is on the line because `@a2ui/react` 0.17.0 depends on it, and its latest
+release, 0.2.6, wants web_core 0.18. Without 0.2.5 on the line, npm warns about a conflicting peer
+and `npm ls @a2ui/web_core` reports the tree as invalid.
+
+Each time you run the line, npm saves all three with a `^`. Take it off afterwards. Otherwise
+`npm update` stops with `ERESOLVE`, and so does an install without your lockfile:
+
+```sh
+npm pkg set dependencies.@a2ui/react=0.17.0 dependencies.@a2ui/web_core=0.17.0 dependencies.@a2ui/markdown-it=0.2.5
+```
 
 All the `@rudra-js` packages are released together. For each package, the peer range for the others
 starts at the minor of that package. For a package name with no version, npm will stay inside the
@@ -65,7 +75,8 @@ rest anyway, because your code imports most of these itself.
 With pnpm your code can only import the packages your `package.json` names. You will need the whole
 list on Yarn because it doesn't install peers. It will also move a name with no version to its
 latest release. So if your app already has React, leave out `react` and `react-dom` on Yarn. On
-pnpm, read [zod](#zod) first.
+pnpm and Yarn, leave out `--prefer-dedupe`. It's an npm flag, and both refuse it. On pnpm, read
+[zod](#zod) first.
 
 A2UI's type declarations will fail to typecheck if you don't keep `skipLibCheck: true` in your
 `tsconfig.json`. They need `"dom"` in `lib`. Two of their imports will also be refused by `nodenext`

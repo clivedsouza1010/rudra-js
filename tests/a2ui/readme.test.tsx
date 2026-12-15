@@ -76,6 +76,21 @@ describe('the README install commands', () => {
     },
   );
 
+  it('pin the @a2ui releases the tests run on in the browser command', () => {
+    const readme = readFileSync(join(REPO_ROOT, 'packages/a2ui/README.md'), 'utf8');
+    const manifest: { devDependencies: Record<string, string> } = JSON.parse(
+      readFileSync(join(REPO_ROOT, 'packages/a2ui/package.json'), 'utf8'),
+    );
+    const browserCommand = (readme.match(/^npm install (.*)$/m)?.[1] ?? '').split(' ');
+
+    for (const name of ['@a2ui/react', '@a2ui/web_core']) {
+      expect(browserCommand, name).toContain(`${name}@${manifest.devDependencies[name]}`);
+    }
+    expect(browserCommand).toContainEqual(
+      expect.stringMatching(/^@a2ui\/markdown-it@\d+\.\d+\.\d+$/),
+    );
+  });
+
   it('leave React out of the server-only command, and nothing else is optional', () => {
     const readme = readFileSync(join(REPO_ROOT, 'packages/a2ui/README.md'), 'utf8');
     const manifest: {

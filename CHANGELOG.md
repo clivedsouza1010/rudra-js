@@ -9,6 +9,17 @@ Notable changes to rudra-js. This file follows the format of
 
 ## [Unreleased]
 
+### Fixed
+
+- The browser install line in the a2ui README asked for `@a2ui/react@0.17`.
+  Since `@a2ui/react` 0.17.1 came out on 12 December, that installs a second
+  `@a2ui/web_core`, 0.18, next to your 0.17. A `Column` then renders none of its
+  children and a `Text` shows `[object Object]`. The line now asks for
+  `@a2ui/react@0.17.0`, `@a2ui/web_core@0.17.0` and `@a2ui/markdown-it@0.2.5`,
+  with `--prefer-dedupe` to remove a second copy an earlier install left. Run it
+  again, then take the `^` off those three in your `package.json`. A test keeps
+  the line on the releases the tests run on.
+
 ## [1.2.0] - 2026-12-14
 
 ### Added

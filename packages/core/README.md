@@ -41,7 +41,8 @@ needs it. If your `package.json` pins core to an exact version, that fails with
 `ERESOLVE` instead.
 
 If your app has `@rudra-js/a2ui`, you need to use the install line in the README
-of that package instead. That line also names the two A2UI packages.
+of that package instead. That line also names the A2UI packages, at the exact
+versions to use.
 
 Be sure to keep `@latest` on all the names. For a bare name, npm picks the
 newest release inside the range your `package.json` already has, so a `^1`
