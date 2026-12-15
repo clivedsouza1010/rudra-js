@@ -69,7 +69,7 @@ describe('the README install commands', () => {
       );
       const releases = [
         ...readme.matchAll(new RegExp(`^npm install .*${name}(?:@(\\S+))?(?= |$)`, 'gm')),
-      ].map((match) => `^${match[1]}.0`);
+      ].map((match) => `^${match[1]?.split('.').slice(0, 2).join('.')}.0`);
 
       expect(releases.length, name).toBeGreaterThan(0);
       expect(new Set(releases)).toStrictEqual(new Set([manifest.peerDependencies[name]]));

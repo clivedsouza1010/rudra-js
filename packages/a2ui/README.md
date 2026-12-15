@@ -34,8 +34,16 @@ all five packages move to the next major together. The full policy is in
 ## Install
 
 ```sh
-npm install @rudra-js/a2ui@latest @rudra-js/core@latest @rudra-js/react@latest @rudra-js/attested@latest @a2ui/react@0.17 @a2ui/web_core@0.17 react react-dom
+npm install --prefer-dedupe @rudra-js/a2ui@latest @rudra-js/core@latest @rudra-js/react@latest @rudra-js/attested@latest @a2ui/react@0.17.0 @a2ui/web_core@0.17.0 @a2ui/markdown-it@0.2.5 react react-dom
 ```
+
+The three `@a2ui` versions are exact on purpose. `@a2ui/react` 0.17.1 needs `@a2ui/web_core` 0.18,
+which this package doesn't support yet. With `@a2ui/react@0.17`, npm installs 0.17.1 with its own
+copy of web_core 0.18 next to your 0.17. A surface that puts the block in a `Column` then renders
+nothing, and Markdown in a `Text` shows `[object Object]`. `@a2ui/markdown-it` is on the line for
+the same reason, since 0.2.6 needs web_core 0.18 too. If an earlier install left that second copy,
+`--prefer-dedupe` removes it. npm saves all three with a `^`. Take it off in your `package.json`, or
+`npm update` stops with `ERESOLVE`.
 
 To install and also to upgrade, you will need to use this same command. It doesn't matter if your
 app already uses rudra-js or A2UI.
