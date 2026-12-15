@@ -86,9 +86,15 @@ describe('the README install commands', () => {
     for (const name of ['@a2ui/react', '@a2ui/web_core']) {
       expect(browserCommand, name).toContain(`${name}@${manifest.devDependencies[name]}`);
     }
-    expect(browserCommand).toContainEqual(
-      expect.stringMatching(/^@a2ui\/markdown-it@\d+\.\d+\.\d+$/),
+
+    const lockfile: { packages: Record<string, { version?: string }> } = JSON.parse(
+      readFileSync(join(REPO_ROOT, 'package-lock.json'), 'utf8'),
     );
+    const markdownIt = Object.entries(lockfile.packages)
+      .filter(([path]) => path.endsWith('node_modules/@a2ui/markdown-it'))
+      .map(([, entry]) => entry.version);
+    expect(markdownIt).toHaveLength(1);
+    expect(browserCommand).toContain(`@a2ui/markdown-it@${markdownIt[0]}`);
   });
 
   it('leave React out of the server-only command, and nothing else is optional', () => {
