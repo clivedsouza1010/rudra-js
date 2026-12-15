@@ -2328,6 +2328,18 @@ describe('variants of one product', () => {
     expect(result.violations).toContain('duplicate-group:STR-WHT');
   });
 
+  it('shows a variant when the one named before it is in the cart', () => {
+    const result = reconcile(grid([ref('STR-BLK'), ref('STR-WHT'), ref('TMP-BLK')]), {
+      candidates: CANDIDATES_WITH_GROUPS,
+      signals: { cart: [{ sku: 'STR-BLK' }] },
+    });
+
+    expect(result.spec.blocks[0]).toMatchObject({
+      items: [{ sku: 'STR-WHT' }, { sku: 'TMP-BLK' }],
+    });
+    expect(result.violations).toEqual(['blocked-sku:STR-BLK']);
+  });
+
   it("drops a hero's product when a variant of it is already shown above", () => {
     const result = reconcile(
       specWith([

@@ -2195,7 +2195,8 @@ describe('variants of one product', () => {
 
   it("keeps variants of the set's products out of the grid in cohort mode", async () => {
     const rendered = await generatorWith({
-      provider: countingProvider(specOf([gridBlock(['X', 'Y', 'Z']), bundleBlock])).provider,
+      provider: countingProvider(specOf([gridBlock(['X', 'Y']), bundleBlock])).provider,
+      rank: 'given',
     }).generate(shopper({ bundles: [{ id: 'BUN-1', skus: ['STR-NVY', 'TMP-BLK'], price: 25 }] }));
 
     expect(bundleIdOf(rendered)).toBe('BUN-1');
