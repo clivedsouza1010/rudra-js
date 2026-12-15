@@ -9,6 +9,8 @@ Notable changes to rudra-js. This file follows the format of
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-14
+
 ### Added
 
 - Candidates take an optional `itemGroupId`. Give the colours and sizes of one
@@ -1221,7 +1223,8 @@ and `@rudra-js/anthropic`.
   - If you have a `BlockRenderContext` built by hand, add `bundles` (the shop's
     sets keyed by id) and `formatBundlePrice`.
 
-[unreleased]: https://github.com/clivedsouza1010/rudra-js/compare/v1.1.0...HEAD
+[unreleased]: https://github.com/clivedsouza1010/rudra-js/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/clivedsouza1010/rudra-js/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/clivedsouza1010/rudra-js/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/clivedsouza1010/rudra-js/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/clivedsouza1010/rudra-js/compare/v0.11.1...v1.0.0
