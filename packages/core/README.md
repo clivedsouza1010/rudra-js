@@ -373,9 +373,9 @@ image never reaches the model, so changing one keeps the spec you have.
 
 #### Lists that share a spec
 
-Order isn't the only thing that splits a cohort. Anything that makes the list
-differ from one request to the next gives that request a key of its own. These
-are the usual causes:
+Order isn't the only thing that splits a cohort. Anything that changes the part
+of the list the model sees, the first 60 in stock, gives that request a key of
+its own. These are the usual causes:
 
 - **Leaving out the product on the page.** "The rest of this category" is a
   different list on every product page. Keep the product in, and send its SKU
@@ -777,7 +777,7 @@ Two cases are yours to handle:
 - **Variants of the product being looked at.** `context.currentSku` names only
   that SKU, so leave its other colours out of `candidates` yourself. That list
   is the same for every shopper on the page, so it doesn't split a cohort
-  between shoppers. Each product page does get a key of its own, as
+  between shoppers. Each product page can then get a key of its own, as
   [Lists that share a spec](#lists-that-share-a-spec) explains.
 - **An "also viewed" row.** A co-view list is already an order. Under the
   default `rank: 'signals'` core re-sorts it by its own score, and the category
@@ -960,11 +960,14 @@ const generator = createComponentGenerator({
 });
 ```
 
-A longer `ttlMs` can't serve copy about products the model didn't see. The key
-is the whole prompt, so a new title, category, rating or tag, or a product that
-sells out or comes back, gives a new key and a new call. Prices and images never
-reach the model, and prices, titles and stock are read from your catalog at
-render time.
+A longer `ttlMs` doesn't serve copy written about an older list. The key is the
+whole prompt, so a new title, category, rating or tag on one of the first 60 in
+stock, or a product moving into or out of those 60, gives a new key and a new
+call. Prices and images never reach the model, and prices, titles and stock are
+read from your catalog at render time. Whatever the TTL, grid and carousel items
+are filled in per request from your whole list, so they can include products
+past the first 60 that the model never saw. See
+[What the model decides, by mode](#what-the-model-decides-by-mode).
 
 What a longer `ttlMs` costs:
 
