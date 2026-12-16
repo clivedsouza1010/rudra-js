@@ -373,30 +373,28 @@ image never reaches the model, so changing one keeps the spec you have.
 
 #### Lists that share a spec
 
-Order isn't the only thing that splits a cohort. Anything that changes the part
-of the list the model sees, the first 60 in stock, gives that request a key of
-its own. These are the usual causes:
+The order of the list isn't the only thing that splits a cohort. If two requests
+differ in the part of the list the model sees, the first 60 in stock, they will
+get a key each. These are the usual causes:
 
 - **Leaving out the product on the page.** "The rest of this category" is a
-  different list on every product page. Keep the product in, and send its SKU
-  as `context.currentSku`. Core never shows that product, and cohort prompts
-  leave the field out, so it doesn't split the key. Then every product page in
-  the category can share one list and one spec. If the model made that product
-  its hero, its own page shows the hero's headline and text with no product. If
-  no other block on that page shows a product, the page gets the fallback
-  instead, with `degradedReason: 'unusable-on-serve'`. Either way `onEvent`
-  lists it in `violations`. Products with colours or sizes are a trade-off: core
-  leaves out only the one SKU, so its other colours can show on its page.
-  Leaving them out yourself, as
-  [Colour and size variants](#colour-and-size-variants) suggests, makes a list
-  per page again.
-- **Taking the shopper out of shared data.** Co-view counts that leave out the
+  different list on each product page. Keep the product in the list and send its
+  SKU as `context.currentSku`. Core will never show it, and cohort prompts leave
+  that field out, so all the product pages in a category can share a list and a
+  spec. If the model picked that product as its hero, its own page will show the
+  hero's headline and text without it. If nothing else on that page shows a
+  product, the page gets the fallback instead, with
+  `degradedReason: 'unusable-on-serve'`. For a product with colours or sizes,
+  core only leaves out that SKU, so its other colours can show up on its page.
+  Taking them out yourself, as
+  [Colour and size variants](#colour-and-size-variants) suggests, gives you a
+  list per page again.
+- **Taking the shopper out of shared data.** Co-view counts that skip the
   shopper's own views are a different list for each shopper. Count them from
   everyone.
-- **A list built for one product,** such as "nearest in price". This gives
-  each product page its own key. That's fine, but each page fills on its own, so
-  it's the kind of list that gains the most from a longer
-  [`ttlMs`](#how-long-to-keep-entries).
+- **A list built for one product,** such as "nearest in price", gives each
+  product page a key of its own. That's fine, but these are the lists that gain
+  the most from a longer [`ttlMs`](#how-long-to-keep-entries).
 
 #### Who can create a cohort
 
@@ -947,11 +945,11 @@ prompts, takes a major. See [VERSIONING.md](https://github.com/clivedsouza1010/r
 ### How long to keep entries
 
 An entry only saves a model call if the same key comes back before `ttlMs` runs
-out. With the default minute, a key that's asked for less than once a minute
-pays for a call every time.
+out. With the default of a minute, a key that's asked for less than once a
+minute will pay for a call every time.
 
-In cohort mode, with segments and candidate lists that are the same for every
-shopper, in the same order, you can keep entries for much longer:
+In cohort mode, if segments and candidate lists are the same for all shoppers
+and in the same order, you can keep entries for much longer:
 
 ```ts
 const generator = createComponentGenerator({
@@ -960,29 +958,19 @@ const generator = createComponentGenerator({
 });
 ```
 
-A longer `ttlMs` doesn't serve copy written about an older list. The key is the
+A longer `ttlMs` won't serve copy written about an older list. The key is the
 whole prompt, so a new title, category, rating or tag on one of the first 60 in
-stock, or a product moving into or out of those 60, gives a new key and a new
-call. Prices and images never reach the model, and prices, titles and stock are
-read from your catalog at render time. Whatever the TTL, grid and carousel items
-are filled in per request from your whole list, so they can include products
-past the first 60 that the model never saw. See
-[What the model decides, by mode](#what-the-model-decides-by-mode).
+stock, or a product moving into or out of those 60, will be a new key and a new
+call.
 
-What a longer `ttlMs` costs:
-
-- A bad answer stays up for longer. See
-  [When a generation is wrong](#when-a-generation-is-wrong).
-- The store holds more entries. Count the distinct `key` values in your
-  `onEvent` log over one `ttlMs`, and keep `maxEntries` above that. A full
-  store pushes entries out before they expire.
-- Each process still fills its own memory store. With several servers, a
-  [store they share](#the-cache) keeps one answer for all of them.
+It also means more entries in the store. To size `maxEntries`, count the
+distinct `key` values in your `onEvent` log over one `ttlMs` and keep it above
+that, or a full store will push entries out before they expire.
 
 Keep `ttlMs` short when entries are about one shopper: in per-shopper mode, or
-when a segment or candidate list was picked or ordered for one shopper. Those
-entries are personal data until they're gone. See
-[Running it in a regulated shop](#running-it-in-a-regulated-shop).
+if a segment or candidate list was picked or ordered for one shopper. Those
+entries are personal data until they're gone. See [Running it in a regulated
+shop](#running-it-in-a-regulated-shop).
 
 ### When a generation is wrong
 
