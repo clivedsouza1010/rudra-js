@@ -371,6 +371,33 @@ Prices, titles and stock will always be read from your catalog at render time.
 This is to make sure a stale value never shows in those fields. A price or an
 image never reaches the model, so changing one keeps the spec you have.
 
+#### Lists that share a spec
+
+Order isn't the only thing that splits a cohort. Anything that makes the list
+differ from one request to the next gives that request a key of its own. These
+are the usual causes:
+
+- **Leaving out the product on the page.** "The rest of this category" is a
+  different list on every product page. Keep the product in, and send its SKU
+  as `context.currentSku`. Core never shows that product, and cohort prompts
+  leave the field out, so it doesn't split the key. Then every product page in
+  the category can share one list and one spec. If the model made that product
+  its hero, its own page shows the hero's headline and text with no product. If
+  no other block on that page shows a product, the page gets the fallback
+  instead, with `degradedReason: 'unusable-on-serve'`. Either way `onEvent`
+  lists it in `violations`. Products with colours or sizes are a trade-off: core
+  leaves out only the one SKU, so its other colours can show on its page.
+  Leaving them out yourself, as
+  [Colour and size variants](#colour-and-size-variants) suggests, makes a list
+  per page again.
+- **Taking the shopper out of shared data.** Co-view counts that leave out the
+  shopper's own views are a different list for each shopper. Count them from
+  everyone.
+- **A list built for one product,** such as "nearest in price". This gives
+  each product page its own key. That's fine, but each page fills on its own, so
+  it's the kind of list that gains the most from a longer
+  [`ttlMs`](#how-long-to-keep-entries).
+
 #### Who can create a cohort
 
 You supply all of the cohort fields above and each distinct value will make a
@@ -491,8 +518,9 @@ In cohort mode, a recommender that orders the candidates per shopper gives each
 order a cohort of its own, and each cohort costs its own model call. See
 [Cohorts](#cohorts). There are three ways to keep that bill down:
 
-- Send the same candidates in the same order to every shopper on a page, and
-  let core drop what one shopper can't be shown.
+- Send the same candidates in the same order to every shopper on every page
+  that should share an answer, and let core drop what one shopper can't be
+  shown. See [Lists that share a spec](#lists-that-share-a-spec).
 - Put what's personal in each product's `reason` (below). The model never sees
   a reason, so reasons that differ per shopper don't split a cohort.
 - With `provider: null` no model is called, so an order per shopper costs
@@ -748,7 +776,9 @@ Two cases are yours to handle:
 
 - **Variants of the product being looked at.** `context.currentSku` names only
   that SKU, so leave its other colours out of `candidates` yourself. That list
-  is the same for every shopper on the page, so it doesn't split a cohort.
+  is the same for every shopper on the page, so it doesn't split a cohort
+  between shoppers. Each product page does get a key of its own, as
+  [Lists that share a spec](#lists-that-share-a-spec) explains.
 - **An "also viewed" row.** A co-view list is already an order. Under the
   default `rank: 'signals'` core re-sorts it by its own score, and the category
   being browsed counts toward category interest, so products from that category
@@ -913,6 +943,43 @@ core can't parse an entry, it counts as a miss and the entry gets overwritten,
 so an old entry never breaks a page. The list of what the model sees in each
 mode is under semver. A minor can drop a field from it, but sending a new field, or moving a per-shopper field into cohort
 prompts, takes a major. See [VERSIONING.md](https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md).
+
+### How long to keep entries
+
+An entry only saves a model call if the same key comes back before `ttlMs` runs
+out. With the default minute, a key that's asked for less than once a minute
+pays for a call every time.
+
+In cohort mode, with segments and candidate lists that are the same for every
+shopper, in the same order, you can keep entries for much longer:
+
+```ts
+const generator = createComponentGenerator({
+  provider,
+  cache: createMemorySpecCache({ ttlMs: 60 * 60_000 }),
+});
+```
+
+A longer `ttlMs` can't serve copy about products the model didn't see. The key
+is the whole prompt, so a new title, category, rating or tag, or a product that
+sells out or comes back, gives a new key and a new call. Prices and images never
+reach the model, and prices, titles and stock are read from your catalog at
+render time.
+
+What a longer `ttlMs` costs:
+
+- A bad answer stays up for longer. See
+  [When a generation is wrong](#when-a-generation-is-wrong).
+- The store holds more entries. Count the distinct `key` values in your
+  `onEvent` log over one `ttlMs`, and keep `maxEntries` above that. A full
+  store pushes entries out before they expire.
+- Each process still fills its own memory store. With several servers, a
+  [store they share](#the-cache) keeps one answer for all of them.
+
+Keep `ttlMs` short when entries are about one shopper: in per-shopper mode, or
+when a segment or candidate list was picked or ordered for one shopper. Those
+entries are personal data until they're gone. See
+[Running it in a regulated shop](#running-it-in-a-regulated-shop).
 
 ### When a generation is wrong
 
