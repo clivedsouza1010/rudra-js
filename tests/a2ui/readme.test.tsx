@@ -69,12 +69,33 @@ describe('the README install commands', () => {
       );
       const releases = [
         ...readme.matchAll(new RegExp(`^npm install .*${name}(?:@(\\S+))?(?= |$)`, 'gm')),
-      ].map((match) => `^${match[1]}.0`);
+      ].map((match) => `^${match[1]?.split('.').slice(0, 2).join('.')}.0`);
 
       expect(releases.length, name).toBeGreaterThan(0);
       expect(new Set(releases)).toStrictEqual(new Set([manifest.peerDependencies[name]]));
     },
   );
+
+  it('pin the @a2ui releases the tests run on in the browser command', () => {
+    const readme = readFileSync(join(REPO_ROOT, 'packages/a2ui/README.md'), 'utf8');
+    const manifest: { devDependencies: Record<string, string> } = JSON.parse(
+      readFileSync(join(REPO_ROOT, 'packages/a2ui/package.json'), 'utf8'),
+    );
+    const browserCommand = (readme.match(/^npm install (.*)$/m)?.[1] ?? '').split(' ');
+
+    for (const name of ['@a2ui/react', '@a2ui/web_core']) {
+      expect(browserCommand, name).toContain(`${name}@${manifest.devDependencies[name]}`);
+    }
+
+    const lockfile: { packages: Record<string, { version?: string }> } = JSON.parse(
+      readFileSync(join(REPO_ROOT, 'package-lock.json'), 'utf8'),
+    );
+    const markdownIt = Object.entries(lockfile.packages)
+      .filter(([path]) => path.endsWith('node_modules/@a2ui/markdown-it'))
+      .map(([, entry]) => entry.version);
+    expect(markdownIt).toHaveLength(1);
+    expect(browserCommand).toContain(`@a2ui/markdown-it@${markdownIt[0]}`);
+  });
 
   it('leave React out of the server-only command, and nothing else is optional', () => {
     const readme = readFileSync(join(REPO_ROOT, 'packages/a2ui/README.md'), 'utf8');

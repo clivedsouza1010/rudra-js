@@ -33,7 +33,7 @@ rudra-js.
 
 - For an app with `@rudra-js/anthropic`, you have to add it to the command with `@latest` too.
 - For an app with `@rudra-js/a2ui`, you have to use the install line in that package's README
-  instead. It also names the two A2UI packages.
+  instead. It also names the A2UI packages, at the exact versions to use.
 
 You have to keep `@latest` on all the `@rudra-js` packages. These packages are published together.
 For each package, the peer ranges on the others start at its own minor. With just a bare name, npm
