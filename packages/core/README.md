@@ -195,10 +195,13 @@ too. An order you leave out no longer hides its product, and past orders feed
 category interest. See [Buy it again](#buy-it-again).
 
 Send `likes`, `dislikes`, `lastPurchased` and `cart` newest first. Core sorts
-them by `at`, newest first. An entry without `at` counts as `at: 0`, so it sorts
-after every real timestamp, and those entries keep the order you sent them in. `recentSearches` has no
-`at`, so core keeps the entries at the front of the list. If you send it oldest
-first, core keeps your oldest searches.
+them by `at`, newest first, when it picks the most recent SKUs from each list.
+An entry without `at` counts as `at: 0`, so it sorts after every real timestamp,
+and those entries keep the order you sent them in. Category interest doesn't use
+`at`, though. Core adds up each list in the order you sent it, so that order
+still decides which of two equally strong categories comes first. `recentSearches`
+has no `at`, so core keeps the entries at the front of the list. If you send it
+oldest first, core keeps your oldest searches.
 
 `bundles` is optional. These are the sets you sell together. Each of these has
 your own price for the set and the currency of that price. It can also have your
