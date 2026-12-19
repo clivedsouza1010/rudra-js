@@ -1,8 +1,9 @@
 # Changelog
 
-Notable changes to rudra-js. This file follows the format of
-[Keep a Changelog][kac] and the project follows [Semantic Versioning][semver].
-[`VERSIONING.md`](VERSIONING.md) says what semver covers.
+Notable changes to rudra-js will be documented in this file. It follows the
+format of [Keep a Changelog][kac] and the project also follows
+[Semantic Versioning][semver]. [`VERSIONING.md`](VERSIONING.md) says what
+semver covers.
 
 [kac]: https://keepachangelog.com/en/1.1.0/
 [semver]: https://semver.org/spec/v2.0.0.html
@@ -11,370 +12,387 @@ Notable changes to rudra-js. This file follows the format of
 
 ### Fixed
 
-- The browser install line in the a2ui README asked for `@a2ui/react@0.17`.
-  Since `@a2ui/react` 0.17.1 came out on 12 December, that installs a second
-  `@a2ui/web_core`, 0.18, next to your 0.17. A `Column` then renders none of its
-  children and a `Text` shows `[object Object]`. The line now asks for
+- In the a2ui README the browser install line asked for `@a2ui/react@0.17`.
+  Since `@a2ui/react` 0.17.1 came out on 12 December, that will install a second
+  `@a2ui/web_core`, 0.18, next to your 0.17. Then a `Column` will render none of
+  its children and a `Text` will show `[object Object]`. The line now asks for
   `@a2ui/react@0.17.0`, `@a2ui/web_core@0.17.0` and `@a2ui/markdown-it@0.2.5`,
-  with `--prefer-dedupe` to remove a second copy an earlier install left. Run it
-  again, then take the `^` off those three in your `package.json`. A test keeps
-  the line on the releases the tests run on.
+  with `--prefer-dedupe` to remove a second copy left by an earlier install. Run
+  it again, then take the `^` off those three in your `package.json`. There is a
+  test to keep the line on the releases the tests run on.
 
 ## [1.2.0] - 2026-12-14
 
 ### Added
 
-- Candidates take an optional `itemGroupId`. Give the colours and sizes of one
-  product the same group, and core shows at most one product from each group in
-  a recommendation, in every mode. The products inside one set can still be
-  variants of each other. In cohort mode a variant the hero or the set shows is
-  the one kept. Otherwise `rank: 'signals'` keeps the best-scored one,
-  `rank: 'given'` keeps the first one you sent that the shopper can be shown,
-  and in per-shopper mode it's the first one the model placed. Where core picks
-  the products, a purchase marked `buyAgain: true` takes its group's place in
-  either `rank`. Exclusions still go by SKU. The model never sees the field, so prompts
-  and cache keys don't change. Nothing changes for a payload without it. When
-  the model names a second variant, core drops it and reports
-  `duplicate-group:<sku>` in `violations`. Upgrade `@rudra-js/core` wherever you
-  parse products, such as a2ui's `parseRecommendationResult` in the browser,
-  because 1.1 rejects the new field.
-- A purchase in `lastPurchased` takes an optional `buyAgain`. Set it to `true`
-  when a product the shopper bought is due again, such as a refill, and core may
-  show it in grids, carousels, a hero and the fallback. You decide when it's
-  due: core reads no clock. Every entry for that SKU needs the flag, and a
-  dislike, the basket, being out of stock and the product being viewed still
-  block it. Where core picks the products, a due one gets the line "You bought
-  this before" unless you supplied a `reason`, and takes its `itemGroupId`
-  group's place. A fallback made only of due products is headed "Buy it again".
-  In per-shopper mode a due product can't back `complements_purchase` with its
-  own purchase. The model never sees the flag, so prompts and cache keys don't
-  change, and per-shopper mode barely benefits. Only the server that parses the
-  payload needs the upgrade. 1.1 rejects the field, so upgrade that server
-  before you send the flag.
+- Candidates take an optional `itemGroupId`. If the colours and sizes of a
+  product share a group, core will show at most one per group in a
+  recommendation, whatever the mode. The products inside a set are allowed to be
+  variants of each other. In cohort mode the variant shown by the hero or the
+  set is kept. Otherwise `rank: 'signals'` keeps the best-scored one and
+  `rank: 'given'` keeps the first one you sent that the shopper can be shown. In
+  per-shopper mode it's the first one the model placed. If core picks the
+  products, a purchase marked `buyAgain: true` takes the place of its group in
+  either `rank`. Exclusions go by SKU, as before. Prompts and cache keys will
+  not change because the field is never shown to the model. Nothing will change
+  for a payload without it. If the model names a second variant, core will drop
+  it and report `duplicate-group:<sku>` in `violations`. Since 1.1 rejects the
+  new field, you will need to upgrade `@rudra-js/core` wherever you parse
+  products (for example a2ui's `parseRecommendationResult` in the browser).
+- A purchase in `lastPurchased` can take an optional `buyAgain`. You can set it
+  to `true` if a product the shopper bought is due again (a refill, for
+  example). Core may then show it in grids, carousels, a hero and the fallback.
+  It's up to you to decide when it's due, as core doesn't read a clock. All
+  entries for that SKU need to have the flag. A dislike, the basket, being out
+  of stock and being the product that's viewed will still block it. If core
+  picks the products, a due one will be given the line "You bought this before"
+  unless you supplied a `reason`. It also takes the place of its `itemGroupId`
+  group. If a fallback is made up only of due products it will be headed
+  "Buy it again". In per-shopper mode a due product can't be used to back
+  `complements_purchase` with its own purchase. Because the flag is never shown
+  to the model, prompts and cache keys don't change. This also means per-shopper
+  mode gets little out of it. Only the server that parses the payload has to be
+  upgraded. Upgrade it before you start to send the flag, as 1.1 rejects the
+  field.
 
 ### Security
 
-- The promise in SECURITY.md that a purchased product never shows outside a set
-  now has a second exception: a product whose every purchase you marked
-  `buyAgain: true`.
+- SECURITY.md promises that a purchased product will never be shown outside a
+  set. There is now a second exception to that promise: a product where you have
+  marked all of its purchases `buyAgain: true`.
 
 ## [1.1.0] - 2026-12-09
 
 ### Changed
 
 - `@rudra-js/a2ui` now works with `@a2ui/react` and `@a2ui/web_core` 0.17
-  instead of 0.14. Its peer range on them is `^0.17.0`, so an app on A2UI 0.14
-  has to move to 0.17 with it. Use the new install line in the a2ui README,
-  which asks for `@a2ui/react@0.17 @a2ui/web_core@0.17`. The reason is security.
-  On A2UI 0.14 the Markdown renderer is `@a2ui/markdown-it` 0.2.2, which pins
-  DOMPurify 3.4.11, and that version has known advisories. On 0.17 it takes a
-  current DOMPurify. The A2UI protocol version is still 0.9, and
-  `buildRecommendationMessages` emits the same messages. A2UI 0.17 does write
-  each hint's choices in the agent's catalog JSON as `anyOf`, where 0.14 wrote
-  `oneOf`. A2UI 0.15, 0.16 and 0.17 have breaking changes of their own, so
-  check your own A2UI code against the `@a2ui/web_core` and `@a2ui/react`
-  changelogs. `@rudra-js/a2ui` now loads without a DOM, but `A2uiSurface` still
-  renders only in the browser, so keep `ssr: false` in Next.js.
+  instead of 0.14. Its peer range on both is `^0.17.0`. An app on A2UI 0.14 will
+  have to move to 0.17 along with it. You should use the new install line in the
+  a2ui README. It asks for `@a2ui/react@0.17 @a2ui/web_core@0.17`. The reason
+  for this is security. On A2UI 0.14 the Markdown renderer is
+  `@a2ui/markdown-it` 0.2.2. It pins DOMPurify 3.4.11, a version with known
+  advisories. On 0.17 it takes a current DOMPurify. The A2UI protocol version is
+  still 0.9. There is also no change to the messages
+  `buildRecommendationMessages` emits. In the agent's catalog JSON, A2UI 0.17
+  will write the choices of each hint as `anyOf` (0.14 wrote `oneOf`). A2UI
+  0.15, 0.16 and 0.17 also have breaking changes of their own. Any A2UI code of
+  yours should be checked against the `@a2ui/web_core` and `@a2ui/react`
+  changelogs. `@rudra-js/a2ui` will now load without a DOM. But `A2uiSurface`
+  will still only render in the browser. In Next.js you have to keep
+  `ssr: false`.
 
 ## [1.0.1] - 2026-12-09
 
 ### Fixed
 
-- With the default `waitForModel: true`, core stopped sharing a model call as
-  soon as the model answered, before the answer was in your store. A page on the
-  same generator that missed the key during that write started a second call.
-  The call is now shared until the write finishes, or until the write's 5-second
-  limit runs out.
+- With the default `waitForModel: true`, core stopped sharing a model call once
+  the model had answered. At that point the answer wasn't in your store yet. If
+  a page on that generator missed the key while the answer was being written, it
+  would start a second call. Now the call will be shared until the write is done
+  or its 5-second limit runs out.
 
 ## [1.0.0] - 2026-12-08
 
 ### Upgrading from 0.11
 
-- Upgrade every `@rudra-js` package your app has in one command, with `@latest`
-  on each name, as the install lines in the core, react, anthropic and a2ui
-  READMEs do. Your 0.11 ranges keep a bare name on 0.11. If a 0.11 package is
-  left behind, the upgrade can finish with only a warning, and the next
-  `npm install` or `npm ci` then fails with `ERESOLVE`.
-- Add `model` to `createAnthropicProvider`. Pass the one you ran on, usually
-  `'claude-sonnet-5'`, and the request stays the same. A missing or blank
-  `model`, or a `maxTokens` that isn't a positive integer, now throws at
-  startup.
-- Fix any generator option the new check rejects. The `RangeError` names it.
-- Delete CSS, analytics rules and tone-map keys for `urgent`, `urgency` and
-  `restock` (nothing flags this). Fixed specs switch to `'neutral'` or `'info'`.
-  A spec you stored yourself with a removed tone now fails `parseComponentSpec`
-  (nothing flags this until it's read).
-- Delete `as unknown as ReadonlyMap` casts. A custom renderer that iterated
-  `context.products` reads the block's items with `get` instead. Custom
-  renderers no longer see sold-out rows (nothing flags this).
+- Upgrade all of the `@rudra-js` packages in your app in a single command, with
+  `@latest` on each name. The install lines in the core, react, anthropic and
+  a2ui READMEs do just that. With a bare name, your 0.11 ranges will keep it on
+  0.11. If a 0.11 package is left behind the upgrade can finish with just a
+  warning. After that the next `npm install` or `npm ci` will fail with
+  `ERESOLVE`.
+- Add `model` to `createAnthropicProvider`. Pass the model you were running on,
+  usually `'claude-sonnet-5'`, to keep the request as it was. It will now throw
+  at startup if `model` is missing or blank or if `maxTokens` isn't a positive
+  integer.
+- You will have to fix any generator option the new check rejects. Its name
+  will be in the `RangeError`.
+- You will have to delete CSS, analytics rules and tone-map keys for `urgent`,
+  `urgency` and `restock` (nothing flags this). Fixed specs should be switched
+  to `'neutral'` or `'info'`. If you stored a spec yourself with a removed tone
+  it will now fail `parseComponentSpec` (nothing flags this until it's read).
+- Delete `as unknown as ReadonlyMap` casts. If a custom renderer iterated
+  `context.products`, it should read the items of the block with `get` instead.
+  Sold-out rows are no longer shown to custom renderers (nothing flags this).
 - Replace imports of the removed core internals with the generator's
-  `generate()` and `generateDeterministic()`, or with
+  `generate()` and `generateDeterministic()` or with
   `GenerationEvent.violations`. Replace `foldLookalikes(t)` with
-  `listLookalikeReadings(t)[0]!`, and `foldLookalikes(t, true)` with
+  `listLookalikeReadings(t)[0]!`. For `foldLookalikes(t, true)` use
   `listLookalikeReadings(t)[1] ?? listLookalikeReadings(t)[0]!`. If you typed
   something as `PromptPair`, use `Pick<ProviderRequest, 'system' | 'user'>`.
-- `BANNED_PHRASES` is frozen, so code that pushes to it throws. Pass
-  `bannedPhrases` to `verify` instead. Core's own screen takes no extra
-  phrases.
-- `FIELD_LIMITS` values are typed `number`, not literals. The object is frozen
-  too, so assigning to a cap throws.
-- Expect one cache miss per key, because the prompt changed. Re-run your
-  warm-up job (nothing flags this).
+- `BANNED_PHRASES` is frozen. Code that pushes to it will throw. Pass
+  `bannedPhrases` to `verify` instead. Extra phrases can't be given to core's
+  own screen.
+- `FIELD_LIMITS` values are now typed `number` and not literals. The object is
+  also frozen. Assigning to a cap will throw.
+- Expect a single cache miss per key because the prompt has changed. Re-run
+  your warm-up job (nothing flags this).
 
 ### Added
 
-- `ProductLookup`, the get/has shape of a keyed catalog, exported from
-  `@rudra-js/core/schemas` and `@rudra-js/react`. `findSellableProduct`
-  accepts it.
-- `VERSIONING.md`, which says what semver covers in 1.x, which unions can gain
-  members, what can change in a minor, and the rules for Node, React and TypeScript
-  support.
+- `ProductLookup` is exported from `@rudra-js/core/schemas` and
+  `@rudra-js/react`. It's the get/has shape of a keyed catalog.
+  `findSellableProduct` accepts it too.
+- `VERSIONING.md`. It sets out what semver covers in 1.x, which unions can gain
+  members, what can change in a minor and the rules for Node, React and
+  TypeScript support.
 
 ### Changed
 
 - **Breaking.** `@rudra-js/anthropic` no longer picks a model for you. `model`
-  is required. A built-in default would be frozen for all of 1.x, and swapping
-  it when that model is retired would itself be a breaking change, so the choice
-  is now yours. Pass `model: 'claude-sonnet-5'` to keep the same request.
-  `createAnthropicProvider` now also throws when it's created if `model` is
-  missing or blank, or if `maxTokens` isn't a whole number of at least 1. A
-  numeric string such as `'1024'` throws too, so wrap env values in `Number()`.
-  Before, a blank `model` or a bad `maxTokens` failed every call.
-- **Breaking.** `createComponentGenerator` now checks `modelTimeoutMs`,
-  `cacheTimeoutMs`, `generation` and `rank` when it's created, and throws a
-  `RangeError` naming the bad one. A numeric string such as `'1500'` throws
-  too, so wrap env values in `Number()`. Before, a timeout of `NaN` (for
-  example `Number()` of an unset environment variable) fired after about 1ms. A
-  `NaN` `modelTimeoutMs` made every page fall back, and so did a `NaN`
-  `cacheTimeoutMs` with `waitForModel: false` and a cache slower than 1ms. A
-  misspelled `generation` like `'Cohort'` ran per shopper and sent each
-  shopper's full signals to the model.
-- **Breaking.** `BlockRenderContext.products` is a `ProductLookup` instead of a
-  `ReadonlyMap`, and so is the keyed side of `ProductCatalog`, the type of the
-  `products` prop. A custom renderer can call only `get` and `has`, and
-  `context.products` is now always a get/has object, whatever you pass as
-  `products`. The README told hosts to pass a get/has view cast to
-  `ReadonlyMap`, and on that view a renderer that read `.size` got `undefined`
-  and one that iterated it threw. To show the products a block names, look
-  each one up with `get`. A renderer that needs the whole catalog should read
-  it from your own code, not the context. The `as unknown as ReadonlyMap` cast
-  is no longer needed.
-- **Breaking.** Custom renderers no longer see sold-out rows.
-  `context.products.get` returns `undefined`, and `has` returns `false`, for a
-  product with `isInStock: false`, the same rule the built-in renderers already
-  follow. A renderer that showed sold-out rows on purpose has to read them from
-  your own catalog.
-- **Breaking.** `BANNED_PHRASES` in `@rudra-js/attested` is now frozen. `verify`
-  reads it on every call, so a `push` onto it changed the screen for the whole
-  process, and now throws a `TypeError`. To screen more phrases, pass
-  `bannedPhrases` in the facts you give `verify`. That list applies to that
-  call only.
-- **Breaking.** The `FIELD_LIMITS` caps are typed `number` instead of their
-  literal values, so a cap can rise in a minor without changing the type. The
-  values are the same. Code that relied on the literal types breaks, like
-  `const max: 12 = FIELD_LIMITS.maxItems`.
-  `FIELD_LIMITS` is also frozen. `metaEntries` was read on every parse, so
-  assigning to a cap changed validation for the whole process. Assigning to one
-  now throws.
-- **Breaking.** The `urgent` tone and the `urgency` and `restock` banner tones
-  are gone. `TONES` is now `neutral`, `enthusiastic` and `editorial`, and
-  `BANNER_TONES` is `info` and `promo`. Nothing core reads could back them:
-  there's no stock data, no end dates and no offers, and copy in those tones,
-  like "Back in stock" or "Hurry", is what the claim screen strips. Delete CSS,
-  analytics rules and tone-map keys for `urgent`, `urgency` and `restock`. A
-  fixed spec that used one switches to `'neutral'` or `'info'`. A spec you
-  stored yourself with a removed tone now fails `parseComponentSpec`, and
-  nothing flags that until it's read. The system prompt changed, so every cache
-  key moves and each page asks the model once more. `SPEC_VERSION` stays `'1'`.
+  is required. A built-in default would be frozen for all of 1.x. Swapping it
+  out when that model is retired would itself be a breaking change. That's why
+  the choice is now up to you. Passing `model: 'claude-sonnet-5'` will keep the
+  request as it was. `createAnthropicProvider` will now also throw when it's
+  created if `model` is missing or blank or if `maxTokens` isn't a whole number
+  of at least 1. You'll need to wrap env values in `Number()`, as a numeric
+  string such as `'1024'` throws too. Until now a blank `model` or a bad
+  `maxTokens` made all calls fail.
+- **Breaking.** `modelTimeoutMs`, `cacheTimeoutMs`, `generation` and `rank` are
+  now checked when `createComponentGenerator` creates the generator. A
+  `RangeError` naming the bad one will be thrown. Numeric strings such as
+  `'1500'` throw as well. Wrap env values in `Number()`. Before this, a timeout
+  of `NaN` (for example `Number()` of an unset environment variable) would fire
+  after about 1ms. A `NaN` `modelTimeoutMs` made all pages fall back. That was
+  also true of a `NaN` `cacheTimeoutMs` used with `waitForModel: false` and a
+  cache slower than 1ms. A misspelled `generation` such as `'Cohort'` ran per
+  shopper and sent the full signals of each shopper to the model.
+- **Breaking.** `BlockRenderContext.products` is now a `ProductLookup` rather
+  than a `ReadonlyMap`. So is the keyed side of `ProductCatalog` (the type of
+  the `products` prop). A custom renderer will only be able to call `get` and
+  `has`. Whatever you pass as `products`, `context.products` will now always be
+  a get/has object. The README used to tell hosts to pass a get/has view cast to
+  `ReadonlyMap`. On that view, reading `.size` gave `undefined` and iterating it
+  threw. Look up the products a block names with `get`. If a renderer needs the
+  whole catalog it should read it from your own code and not from the context.
+  You won't need the `as unknown as ReadonlyMap` cast any more.
+- **Breaking.** Custom renderers won't see sold-out rows any more. For a
+  product with `isInStock: false`, `context.products.get` will return
+  `undefined` and `has` will return `false`. This is the rule that the built-in
+  renderers follow already. If a renderer was meant to show sold-out rows, it
+  will have to read them from your own catalog.
+- **Breaking.** `BANNED_PHRASES` in `@rudra-js/attested` is now frozen. As
+  `verify` reads it whenever it's called, a `push` onto it used to change the
+  screen for the whole process. Doing that will now throw a `TypeError`. To
+  screen more phrases, pass `bannedPhrases` in the facts you give `verify`. That
+  list will only be applied to that call.
+- **Breaking.** The `FIELD_LIMITS` caps are now typed `number` instead of being
+  typed as their literal values. This is to let a cap be raised in a minor
+  without changing the type. The values haven't changed. Code like
+  `const max: 12 = FIELD_LIMITS.maxItems` that relied on the literal types will
+  break. `FIELD_LIMITS` is also frozen. As `metaEntries` was read on each parse,
+  assigning to a cap used to change validation for the whole process. Assigning
+  to one will now throw.
+- **Breaking.** The `urgent` tone has been removed, as have the `urgency` and
+  `restock` banner tones. `TONES` is now `neutral`, `enthusiastic` and
+  `editorial`. `BANNER_TONES` is `info` and `promo`. None of the removed tones
+  could be backed by anything core reads. There is no stock data, there are no
+  end dates and there are no offers. And copy in those tones, like
+  "Back in stock" or "Hurry", is just what the claim screen strips. You should
+  delete CSS, analytics rules and tone-map keys for `urgent`, `urgency` and
+  `restock`. A fixed spec that used one will have to be switched to `'neutral'`
+  or `'info'`. Specs you have stored yourself with a removed tone will now fail
+  `parseComponentSpec`. Nothing will flag this until it's read. Because the
+  system prompt changed, all cache keys will move. Each page will have to ask
+  the model once more. `SPEC_VERSION` is still `'1'`.
 
 ### Removed
 
-- From `@rudra-js/core` thirteen pipeline internals are no longer exported:
+- Thirteen pipeline internals are no longer exported from `@rudra-js/core`:
   `buildDigest`, `toCohortDigest`, `DIGEST_LIMITS`, `SignalDigest`,
   `CategoryAffinity`, `InteractionCount`, `ViewedProduct`, `reconcileSpec`,
   `ReconcileResult`, `selectProducts`, `ProductPick`, `buildPrompt` and
   `PromptPair`. If you typed something as `PromptPair`, use
-  `Pick<ProviderRequest, 'system' | 'user'>`. The rest have no public
-  replacement. `RankOrder` stays. After 1.0 taking those away would be a
+  `Pick<ProviderRequest, 'system' | 'user'>`. There is no public replacement for
+  the rest. `RankOrder` stays exported. Taking those away after 1.0 would be a
   breaking change.
-- `@rudra-js/attested` no longer exports `foldLookalikes`. `verify` still uses
-  it inside the package. `listLookalikeReadings(text)` stays exported and
-  returns the readings of the text that the screen checks, folded two ways
-  (plus a third when the text holds a Cyrillic palochka).
+- `@rudra-js/attested` no longer exports `foldLookalikes`, but `verify` will go
+  on using it inside the package. `listLookalikeReadings(text)` will stay
+  exported. It returns the readings of the text that the screen checks, folded
+  in two ways (and a third if the text has a Cyrillic palochka in it).
 
 ## [0.11.1] - 2026-12-05
 
 ### Changed
 
-- `waitUntil` now also gets the cache write when `waitForModel` is `true`, so a
-  serverless host doesn't cut it off after the response. Before, core only used
-  it with `waitForModel: false`. The write gets 5 seconds, so a store that hangs
-  can't keep the host running.
-- Core no longer claims popularity it can't measure. It has no data on other
-  shoppers, and the claim check already drops "most popular" when the model
-  writes it. When core builds the block without a model, a shopper with no
-  history now sees "You might also like" instead of "Popular right now". The
-  default line for the `popular` basis is now "From Trail Running" instead of
-  "Popular in Trail Running". In cohort mode that line also shows on the grid
-  and carousel cards of a block the model wrote, unless the product has its own
-  `reason`. The basis keeps its name.
+- The cache write is now also given to `waitUntil` when `waitForModel` is
+  `true`. That's to stop a serverless host from cutting it off after the
+  response. Until now core only used it with `waitForModel: false`. The write
+  has 5 seconds to finish. A store that hangs won't be able to keep the host
+  running.
+- Core won't claim popularity it can't measure any more. It doesn't have any
+  data on other shoppers. The claim check already drops "most popular" when it's
+  written by the model. If core builds the block without a model, a shopper with
+  no history will now be shown "You might also like" instead of
+  "Popular right now". The default line for the `popular` basis is now
+  "From Trail Running" instead of "Popular in Trail Running". In cohort mode
+  that line will also be shown on the grid and carousel cards of a block written
+  by the model, unless the product has a `reason` of its own. The basis keeps
+  its name.
 
 ### Fixed
 
-- With `waitForModel: false`, a store whose `set` never settled kept that key in
-  flight for the life of the generator. Later misses for it started no call and
-  reported nothing. A cache write now gets 5 seconds. One that runs out reports a
-  `background: true` event with `source: 'fallback'` and `cache: 'timeout'`, and
-  the next miss starts a new call.
+- With `waitForModel: false`, a store whose `set` never settled would keep that
+  key in flight for as long as the generator lived. Later misses for the key
+  started no call and reported nothing. Now a cache write will be given 5
+  seconds. If it runs out of time, a `background: true` event will be reported
+  with `source: 'fallback'` and `cache: 'timeout'`. The next miss will then
+  start a new call.
 
 ## [0.11.0] - 2026-11-26
 
 ### Added
 
-- `createComponentGenerator` takes `waitForModel` and `waitUntil`. With
-  `waitForModel: false`, no page waits on the model. A page that misses the
-  cache gets the fallback at once, with `degradedReason: 'not-cached'`, and
-  core asks the model behind it. The answer goes into the cache for the next
-  shopper in that cohort. Pages on one server that miss while the call runs
-  share it. `waitUntil` gets that call so a serverless host keeps it running
-  after the response, for example Next.js's `after`. In this mode
-  `modelTimeoutMs` defaults to 30,000, a store that can't be read starts no
-  call, and `generation: 'per-shopper'` and `createNullSpecCache()` throw. The
-  call reports its own `GenerationEvent` when it ends, with `background: true`.
-  The default, `waitForModel: true`, works as before. The core README shows how
-  to fill the cache from a job before the first shopper arrives.
+- `createComponentGenerator` can now be given `waitForModel` and `waitUntil`.
+  With `waitForModel: false`, no page will wait on the model. If a page misses
+  the cache, it will get the fallback straight away with
+  `degradedReason: 'not-cached'` while core asks the model in the background.
+  The answer will be put in the cache for the next shopper in that cohort. Other
+  pages on the same server will share the call if they miss while it is running.
+  The call is passed to `waitUntil` (for example Next.js's `after`) to keep a
+  serverless host running it after the response. In this mode `modelTimeoutMs`
+  defaults to 30,000 and a store that can't be read won't start a call, while
+  `generation: 'per-shopper'` and `createNullSpecCache()` throw. When the call
+  ends it will report a `GenerationEvent` of its own with `background: true`.
+  Nothing changes with the default, `waitForModel: true`. In the core README you
+  can see how to fill the cache from a job before the first shopper arrives.
 
 ### Changed
 
-- `DegradedReason` has a new member, `'not-cached'`. Only `waitForModel: false`
-  produces it, but a `Record` or an exhaustive `switch` over `DegradedReason`
-  will need an entry for it.
+- There is a new member of `DegradedReason`, `'not-cached'`. It's only produced
+  by `waitForModel: false`. Even so, it will need an entry in a `Record` or an
+  exhaustive `switch` over `DegradedReason`.
 
 ## [0.10.0] - 2026-11-22
 
 ### Added
 
-- `@rudra-js/attested` exports `listLookalikeReadings(text)`. It returns the ways
-  both screens read a text for look-alike letters: by case, by look, and, when
-  the text has a `Ӏ`, by look with that `Ӏ` read as an l. A reading that comes
-  out the same as an earlier one is left out. Neither screen catches or lets
-  through anything it didn't before. `@rudra-js/core` now uses it instead of
-  keeping its own copy of the same readings. This is why core now needs the
-  attested from this release.
+- `@rudra-js/attested` exports `listLookalikeReadings(text)`. This returns the
+  ways both screens read a text for look-alike letters: by case, by look and, if
+  the text has a `Ӏ`, by look with that `Ӏ` read as an l. Readings that match an
+  earlier one are left out. What the screens catch and let through hasn't
+  changed. `@rudra-js/core` now uses it instead of keeping a copy of these
+  readings itself. That's why core needs the attested from this release.
 - `@rudra-js/core/schemas` exports `defaultHrefForSku`, `defaultFormatPrice`,
-  `defaultFormatBundlePrice` and `findSellableProduct`. These are the defaults a
-  block uses to link to a product, show a price, and leave out a product that is
-  out of stock. `@rudra-js/react` now re-exports the first three from there, so
-  its API stays the same, and `@rudra-js/a2ui` uses them instead of its own copy.
-  Neither package renders anything differently. This is why react and a2ui now
-  need the core from this release. Core also ships a `schemas/package.json`
-  that points at the built files, so tools that resolve modules without reading
-  package `exports`, such as TypeScript's `moduleResolution: node`, can still
-  find `@rudra-js/core/schemas`, which react now loads.
-- `@rudra-js/core` exports `RankOrder`, the type of the generator's `rank`
-  option, `'signals' | 'given'`. `ComponentGeneratorOptions` already used it,
-  but you couldn't import it, so you had to write
+  `defaultFormatBundlePrice` and `findSellableProduct`. A block uses these
+  defaults to link to a product, to show a price and to leave out a product
+  that's out of stock. `@rudra-js/react` now re-exports the first three from
+  there to keep its API as it was. `@rudra-js/a2ui` now uses them in place of
+  its own copy. Neither package will render anything differently. This is also
+  why react and a2ui need the core from this release. Core also ships a
+  `schemas/package.json` that points to the built files. This is so tools that
+  resolve modules without reading package `exports` (TypeScript's
+  `moduleResolution: node`, for example) will still be able to find
+  `@rudra-js/core/schemas`. The react package now loads that subpath.
+- `@rudra-js/core` exports `RankOrder`, the type of the `rank` option of the
+  generator (`'signals' | 'given'`). It was already used by
+  `ComponentGeneratorOptions` but couldn't be imported, so you had to write
   `ComponentGeneratorOptions['rank']`.
 
 ### Changed
 
-- `createComponentGenerator` now reads `onEvent` once, when you create the
-  generator, like its other options. Setting or replacing `options.onEvent`
-  afterwards has no effect, and an `onEvent` written as a method no longer gets
-  your options object as `this`.
-- `productSchema` and `bundleSchema` now refuse a SKU that isn't well-formed
-  Unicode, meaning it has half of a UTF-16 surrogate pair on its own, such as a
-  lone U+D800. The default product link runs the SKU through
-  `encodeURIComponent`, which throws on one, so the whole React block or A2UI
-  message build used to fail. Now a host with such a SKU gets a parse error that
-  names the field. The SKU isn't cleaned up for you, because that would change
-  which product it names. Emoji and other characters outside the basic plane are
-  still fine. SKUs in signals and `currentSku` aren't checked, because they
-  never become links, and a stale one in a shopper's history shouldn't fail the
-  whole request.
-- `parseComponentSpec` now refuses a spec whose `degradedReason` is written out
-  as `undefined`. It used to drop the key. A spec that arrives as JSON parses
-  the same as before, because JSON can't carry `undefined`, and core never
-  writes one. The `RudraRecommendations` component in `@rudra-js/a2ui` runs your
-  loader's result through this check, so a loader that returns such a spec
-  without going through JSON now shows nothing and calls `onError`.
-  `ComponentSpec` is now inferred from the schema `parseComponentSpec` checks,
-  so the two can't drift apart. Its fields haven't changed.
-- The cache key is now a hash of the exact prompt core sends, with the provider
-  and the spec version. It used to be built from the digest, the candidate SKUs
-  and a hash of the system prompt alone. A change to how core describes the
-  shopper or the candidates kept every key, so a shared cache kept serving specs
-  written under the old prompt until they expired. Now a change to anything the
-  model is shown moves the key, and this changes which requests share a spec.
-  The same candidates in another order now get a spec each, so a shop that
-  orders them per shopper, for example under `rank: 'given'`, gets a cohort per
-  order. So does a page where a product has sold out or come back, or where a
-  title, category, rating or tag has changed. In per-shopper mode two shoppers
-  whose prompts match now share an entry, because the prompt never carries
-  `user.id`. A change to a price or an image, or to a product the model isn't
-  shown, keeps the key. Every key moves once with this release, so each entry
-  misses once and is generated again.
+- `createComponentGenerator` will now read `onEvent` just once, when you create
+  the generator, as it does for its other options. Setting or replacing
+  `options.onEvent` afterwards will have no effect. An `onEvent` written as a
+  method also won't get your options object as `this` any more.
+- `productSchema` and `bundleSchema` will now refuse a SKU that isn't
+  well-formed Unicode. That is, it has half of a UTF-16 surrogate pair on its
+  own (a lone U+D800, for example). The SKU is passed to `encodeURIComponent` by
+  the default product link. As that throws on one, the whole React block or A2UI
+  message build used to fail. A host with a SKU like this will now get a parse
+  error naming the field. It won't be cleaned up for you because that would
+  change which product it names. Emoji and other characters outside the basic
+  plane can still be used. SKUs in signals and `currentSku` are not checked, as
+  they never become links and a stale one in the history of a shopper shouldn't
+  fail the whole request.
+- `parseComponentSpec` will now refuse a spec with `degradedReason` written out
+  as `undefined`, where it used to drop the key. Specs that arrive as JSON will
+  parse as they did, since JSON can't carry `undefined`. Core also never writes
+  one. In `@rudra-js/a2ui`, the `RudraRecommendations` component puts the result
+  of your loader through this check. If a loader returns a spec like that
+  without going through JSON, it will now show nothing and will call `onError`.
+  `ComponentSpec` is now inferred from the schema `parseComponentSpec` checks.
+  This means the two can't drift apart. Its fields are unchanged.
+- Now the cache key will be a hash of the exact prompt core sends, along with
+  the provider and the spec version. It used to be built from the digest, the
+  candidate SKUs and a hash of just the system prompt. A change to how core
+  described the shopper or the candidates would leave all of the keys as they
+  were. This meant a shared cache would keep serving specs written under the old
+  prompt until they had expired. Now the key will move if there is any change to
+  what is shown to the model. This will also change which requests share a spec.
+  If the same candidates come in another order, they will now get a spec for
+  each order. This means a shop ordering them per shopper (for example under
+  `rank: 'given'`) will get a cohort per order. A page will also get a new key
+  if a product on it has sold out or come back, or if a title, category, rating
+  or tag has changed. In per-shopper mode two shoppers with matching prompts
+  will now share an entry, as `user.id` is never in the prompt. The key will not
+  move for a change to a price or an image, or to a product the model isn't
+  shown. All keys move once with this release. Each entry will have to miss once
+  and be generated again.
 
 ### Removed
 
-- `@rudra-js/core` no longer exports `parseGeneratedSpec`, which 0.7.0
-  deprecated. It only passed its argument to `generatedSpecSchema.parse`, so
-  call that to get the same throwing check, or use `safeParseGeneratedSpec` to
-  get a result back instead of an error.
+- `@rudra-js/core` no longer exports `parseGeneratedSpec`. It was deprecated in
+  0.7.0. It only passed its argument to `generatedSpecSchema.parse`. You can
+  call that for the same throwing check or use `safeParseGeneratedSpec` to get a
+  result back rather than an error.
 
 ### Fixed
 
-- In cohort mode the grid only left out the heroes' products and slots when it
-  was also keeping room for a set. When the spec had no bundle block, the shop
-  had no set to offer, or the set and the heroes filled the item budget, the grid
-  could take a hero's product or the slot it needed. With the hero above the
-  grid, the grid could lose a card, and the event logged `duplicate-sku` or
-  `budget:dropped` as if the model had got it wrong. With the grid above the
-  hero, the hero lost its product. The grid now always leaves out the heroes'
-  products and slots, so a grid above a hero may show one card fewer.
-- In cohort mode, the first bundle block, when no grid or carousel with cards
-  sits above it, now always has its room kept, because its set shows whatever
-  the grid does. Before, the grid could take the set's products or the slots the
-  heroes needed, and log them as `duplicate-sku` or `budget:dropped`. Now the
-  grid gets what's left. If that's nothing, the block is dropped and the event
-  logs `empty-block:grid` or `empty-block:carousel`.
-- In cohort mode, when a grid or carousel with cards sits anywhere above the
-  bundle block and the set and the heroes fill the budget, the grid still comes
-  first, as before. Which set shows here, if any, can change both ways, and the
-  page can show fewer products. Some sets only showed because the grid lost a
-  card to a duplicate, and those don't show now. A set that fits in the slots
-  the grid leaves for heroes below the bundle block can now take them, and those
-  heroes log `budget:dropped` or `duplicate-sku`.
-- The fallback spec's `rationale` could name a ranking that didn't run. It
-  picked its text by whether the shopper had any history and never looked at
-  `rank`. Under `rank: 'given'` it named a score, when the products were in the
-  order you sent. Under the default `rank: 'signals'`, a shopper with no history
-  was told the products were ranked by rating and stock, but the category being
-  browsed, if there is one, counts most, and stock only filters. Now it says the
-  order is the one you sent under `rank: 'given'`, and otherwise names what core
-  ranks by. Only the text changes. It shows in `spec.rationale` and under
-  `hasDiagnostics`, and the products and their order are the same.
+- In cohort mode the grid would only leave out the products and slots of the
+  heroes if it was also keeping room for a set. The grid could take the product
+  of a hero or the slot it needed if the spec had no bundle block, if the shop
+  had no set to offer or if the set and the heroes filled the item budget. If
+  the hero was above the grid, the grid could lose a card. The event then logged
+  `duplicate-sku` or `budget:dropped` as if the model had got it wrong. If the
+  grid was above the hero, the hero lost its product. Now the grid will always
+  leave out the products and slots of the heroes. As a result a grid above a
+  hero may show a card fewer.
+- In cohort mode, room will now always be kept for the first bundle block if
+  there's no grid or carousel with cards above it. This is because its set is
+  shown whatever the grid does. Up to now the grid could take the products of
+  the set or the slots needed by the heroes and log those as `duplicate-sku` or
+  `budget:dropped`. Now the grid will get what's left. If nothing is left the
+  block will be dropped. The event then logs `empty-block:grid` or
+  `empty-block:carousel`.
+- In cohort mode, if a grid or carousel with cards sits anywhere above the
+  bundle block and the set and the heroes fill the budget, the grid comes first,
+  as it did before. Which set is shown here, if any, can change both ways. The
+  page can also show fewer products. Some sets were only shown because the grid
+  lost a card to a duplicate. Those won't be shown now. A set that fits in the
+  slots the grid leaves for heroes below the bundle block is now allowed to take
+  those slots. Those heroes will then log `budget:dropped` or `duplicate-sku`.
+- The `rationale` of the fallback spec could name a ranking that didn't run. Its
+  text was picked by whether the shopper had any history. It didn't look at
+  `rank` at all. Under `rank: 'given'` it named a score, but the products were
+  just in the order you sent. Under the default `rank: 'signals'` a shopper with
+  no history would be told the products were ranked by rating and stock. But the
+  category being browsed counts most if there is one. Stock is only used to
+  filter. Now it will say the order is the one you sent if `rank: 'given'` is
+  used. Otherwise it will name what core ranks by. Just the text has changed. It
+  can be seen in `spec.rationale` and under `hasDiagnostics`. The products and
+  their order haven't changed.
 
 ## [0.9.1] - 2026-11-08
 
 ### Changed
 
-- The READMEs, this changelog, CONTRIBUTING.md and SECURITY.md are reworded. No
-  code changed and every code block in them is the same as in 0.9.0, so this
-  release only brings the new READMEs to npm.
+- The READMEs, this changelog, CONTRIBUTING.md and SECURITY.md have been
+  reworded. No code changed, and all of the code blocks in them are as they
+  were in 0.9.0. This release just brings the new READMEs to npm.
 
 ## [0.9.0] - 2026-10-31
 
 ### Added
 
-- `buildRecommendationMessages` in `@rudra-js/a2ui/server`. This turns a
-  recommendation result into A2UI messages that use only the basic catalog. That
+- `buildRecommendationMessages` in `@rudra-js/a2ui/server`. It turns a
+  recommendation result into A2UI messages that only use the basic catalog. This
   lets Flutter, Angular and other A2UI renderers show the block without
-  `RudraRecommendations` or React. Prices are formatted on your server and
+  `RudraRecommendations` or React. Prices will be formatted on your server and
   product cards link to their pages with `openUrl`. In grids and carousels there
   will be two cards to a row. An empty link will be refused, as will a link or
   an image that isn't `http` or `https`. All of the text uses heading and
-  caption styles. Also square brackets are turned into parentheses, `<` and `>`
+  caption styles. Square brackets are also turned into parentheses, `<` and `>`
   into `‹` and `›` and line breaks into spaces. This means no text can load an
   image and only a bare web or email address can show as a link.
 
@@ -404,14 +422,14 @@ Notable changes to rudra-js. This file follows the format of
 ### Fixed
 
 - In the root README, Getting started didn't mention Cache Components (new
-  Next.js apps turn this on). With it on, the build stops with "Next.js
+  Next.js apps turn this on). If it's on, the build will stop with "Next.js
   encountered the unstable value `Date.now()` while prerendering". It now says
   to either create the app with `--no-cache-components` or remove
   `cacheComponents` and `partialPrefetching` from `next.config.ts`.
 - In the root README, questions were sent to GitHub Discussions. That is turned
   off and the link was a 404. Now they will be sent to Issues.
 - READMEs for anthropic, attested, core and react linked to anchors on
-  `rudrajs.com/docs` that the rebuilt docs site no longer has. Those links
+  `rudrajs.com/docs` that are no longer on the rebuilt docs site. Those links
   landed on the reference index. They now go to the reference pages for each
   package. And the core README no longer says that all exports are documented
   there.
@@ -612,7 +630,7 @@ Notable changes to rudra-js. This file follows the format of
 ### Changed
 
 - In core and anthropic the zod range is `^4.0.0`, down from `^4.5.0`. Neither
-  package uses anything newer than 4.0. That floor only fixed how the tool
+  package uses anything newer than 4.0. All that floor fixed was how the tool
   schema is worded, but it shut out all apps on zod 4.0 to 4.4. On those
   versions a nullable field in the tool schema will be written as `anyOf`
   instead of a type array. And before 4.1.13 the block list will also be `anyOf`
@@ -711,16 +729,16 @@ Notable changes to rudra-js. This file follows the format of
   narrower than they read. All three are wider now.
 
   Now the set of products that must never be recommended is read from the
-  payload instead of from the digest. Only the eight most recent purchases and
-  eight most recent basket entries are kept in the digest, because that is what
-  a prompt can afford. But the blocklist was reading those shortened lists too.
-  This meant a shopper with more orders could be recommended something they
-  already own or have in the basket. Also nothing was recorded in `violations`.
-  As `SECURITY.md` now says out loud, a bundle keeps its exception and can still
-  hold a bought or in-basket product.
+  payload instead of from the digest. Just the eight most recent purchases and
+  eight most recent basket entries are kept in the digest, because that is as
+  much as a prompt can afford. But the blocklist was reading those shortened
+  lists too. This meant a shopper with more orders could be recommended
+  something they already own or have in the basket. Also nothing was recorded in
+  `violations`. As `SECURITY.md` now says out loud, a bundle keeps its
+  exception. It can still hold a bought or in-basket product.
 
-  If the stated basis does not hold, a product's badge will now be dropped along
-  with its reason. By that point the reason was already dropped, the basis
+  If the stated basis does not hold, the badge of a product will now be dropped
+  along with its reason. By that point the reason was already dropped, the basis
   already downgraded to `popular` and the downgrade already recorded. But a
   badge repeating that reason in three words would then be rendered underneath.
   There is room in twenty-four characters to say "You viewed this".
@@ -735,15 +753,14 @@ Notable changes to rudra-js. This file follows the format of
   that.
 
 - Any member the shopper thumbed down or is looking at will now be refused by a
-  bundle. It skips the never-recommend set on purpose, because a set is placed
-  whole and may hold something already bought or in the basket. But it was
-  reading dislikes from the digest (this keeps only the twelve most recent) and
-  it never looked at `context.currentSku` at all. This let a thirteenth
-  thumbs-down come back inside a set. It also let the product on the page the
-  shopper was standing on come back. Both will be read from the payload now, the
-  source all of the other blocks read. There is no change to the
-  purchase-and-basket exception. `SECURITY.md` had already claimed both of
-  these.
+  bundle. It skips the never-recommend set on purpose, as a set is placed whole
+  and may hold something already bought or in the basket. But it was reading
+  dislikes from the digest (this keeps only the twelve most recent). It also
+  never looked at `context.currentSku` at all. This let a thirteenth thumbs-down
+  come back inside a set. It also let the product on the page the shopper was
+  standing on come back. Both will be read from the payload now, the source all
+  of the other blocks read. There is no change to the purchase-and-basket
+  exception. `SECURITY.md` had already claimed both of these.
 
 - Now a claim that was cut in half by the length cap will be caught. All model
   copy is truncated to fit its field and then read for price, discount, stock,
@@ -755,18 +772,18 @@ Notable changes to rudra-js. This file follows the format of
   of characters long is enough. It also recorded no violation, so an evaluation
   counted it as clean. Now the patterns will read the text the model wrote as
   well as the text that will render. If either flags, the field goes. But the
-  numeral and wording passes will still read only the rendered text: a number
+  numeral and wording passes will still only read the rendered text, as a number
   the cap threw away cannot mislead anybody.
 
 - In the prompt, invisible characters the general Unicode categories miss will
-  now be escaped. `Default_Ignorable_Code_Point` is in the class now, to cover
-  the ones that are marks or letters rather than format characters: the Hangul
-  fillers, the Mongolian selectors and the thirteen variation selectors at
-  U+FE00 that spell no emoji. There were twenty-eight such code points that used
-  to reach the model as themselves. That's an alphabet and it is enough to carry
-  a sentence inside a search term that will read as ordinary text in the logs of
-  a shop. Three will still be let through (the zero-width joiner, U+FE0E and
-  U+FE0F) because emoji are spelled with those. This leaves ordinary text,
+  now be escaped. `Default_Ignorable_Code_Point` has been added to the class to
+  cover the ones that are marks or letters rather than format characters: the
+  Hangul fillers, the Mongolian selectors and the thirteen variation selectors
+  at U+FE00 that spell no emoji. There were twenty-eight such code points that
+  used to reach the model as themselves. That's an alphabet and it is enough to
+  carry a sentence inside a search term that will read as ordinary text in the
+  logs of a shop. Three will still be let through (the zero-width joiner, U+FE0E
+  and U+FE0F) because emoji are spelled with those. This leaves ordinary text,
   accented text, non-Latin text and emoji untouched.
 
 - Now the escaped form of a host value is capped too, and not just the value
@@ -795,20 +812,20 @@ Notable changes to rudra-js. This file follows the format of
 - There are now two fields in the cache key for the provider name and the model
   id, instead of just one joined string. With a colon to join those they were
   ambiguous because hosted model ids carry colons. This means two different
-  provider configurations sharing a store could read each other's entries.
-  **Every cache key changes with this**. After the upgrade a shared persistent
+  provider configurations sharing a store could read each other's entries. **All
+  cache keys will change with this**. After the upgrade a shared persistent
   store will miss once per key and then settle. An in-process cache will not
   notice anything.
 
 - `SECURITY.md` and the package READMEs now state four limits that were true
   before but not written down: there is no basis in block prose and so nothing
   will check it against the history of a shopper; `complements_cart` and
-  `complements_purchase` check only that a basket or an order history exists;
+  `complements_purchase` only check that a basket or an order history exists;
   the copy of a bundle is written before the shop picks which set fills the
   block; and a cohort key made from anything a visitor can choose (a `locale`
   taken from `Accept-Language`, a category read off a URL slug) can be used by a
-  single visitor to make new cohorts, pay for a model call each and evict the
-  entries real shoppers were being served from.
+  single visitor to make new cohorts, to pay for a model call each and to evict
+  the entries real shoppers were being served from.
 
 ## [0.5.0] - 2026-09-14
 
@@ -906,20 +923,20 @@ Notable changes to rudra-js. This file follows the format of
 ### Added
 
 - `@rudra-js/attested` is a new package without any dependencies or node
-  builtins. It checks model-written copy against the facts a shop stands behind,
-  in two layers reported apart. Its quantity layer inverts the check core's
-  `CLAIM_PATTERNS` cannot do: all runs of digits in the text have to be values
-  the host supplied, whatever language the sentence is in. This stops "Nur noch
-  2 übrig" and "4,8 von 5" from being accepted. For claims without a number in
-  them the wording layer stays a denylist and this is stated in
-  `strength: 'best-effort'` on all results. It can take phrases the host adds
+  builtins. It checks model-written copy against the facts a shop stands behind.
+  This is done in two layers that are reported apart. Its quantity layer inverts
+  the check core's `CLAIM_PATTERNS` cannot do: all runs of digits in the text
+  have to be values the host supplied, whatever language the sentence is in.
+  This stops "Nur noch 2 übrig" and "4,8 von 5" from being accepted. For claims
+  without a number in them the wording layer stays a denylist and this is stated
+  in `strength: 'best-effort'` on all results. It can take phrases the host adds
   for their own language. Via `allowedPhrases` it can also take wording the shop
   stands behind. This way a shop that really offers free shipping is not barred
   from saying that. `verifyFields` also reads the fields joined, because a card
   renders those next to each other and the model picks where a field ends. In
-  the README the guarantee is stated in a single sentence and all bypasses left
-  open are listed under their own heading. There is nothing in `@rudra-js/core`
-  wired to this yet.
+  the README the guarantee is stated in a single sentence. All of the bypasses
+  left open are listed under a heading of their own. There is nothing in
+  `@rudra-js/core` wired to this yet.
 
 ### Fixed
 
@@ -958,23 +975,23 @@ Notable changes to rudra-js. This file follows the format of
   wording layer takes this class. To do that it composes accents before dropping
   anything, to let `café` keep its `é` while `"fr<U+0305>ee shipping"` won't
   hide from its own entry any more.
-- `@rudra-js/attested` got garbage from a string fact in exponent notation. For
-  the number arm the layout was positional but not for the string arm. This
-  meant `'1e21'` could still support `"Only 21 sold"`. Now if the whole content
-  of a string is a number in exponent notation it will be laid out that way too;
-  any other string will still be read exactly as typed: `'SKU AX-220e5'` keeps
-  giving 220 and 5.
+- `@rudra-js/attested` used to get garbage from a string fact in exponent
+  notation. For the number arm the layout was positional but not for the string
+  arm. This meant `'1e21'` could still be used to support `"Only 21 sold"`. Now
+  if the whole content of a string is a number in exponent notation it will be
+  laid out that way too; any other string will still be read exactly as typed:
+  `'SKU AX-220e5'` keeps giving 220 and 5.
 - `@rudra-js/attested` threw a `TypeError` on any fact that was not a number or
   a string. With `values: [product.price]` a null price took the whole call
   down. And a bigint (the only way to hand over an id past 2^53 without
   `JSON.parse` rounding that id) threw as well. Now `values` can also take
   bigints and anything else will support no numeral instead of throwing.
 - `@rudra-js/attested` let an allowance reach across a paragraph break. An
-  allowance works on normalised copy, where a blank line and a `---` rule both
-  collapsed to a space. This let `['we do not offer free shipping']` forgive
-  `"We do not offer"` above a rule with `"Free shipping on every order"` below.
-  Now a line break will survive normalisation. For matching it is still read
-  straight past, to let the denylist catch `"Free\n\nshipping"`, but an
+  allowance works on normalised copy. In that copy a blank line and a `---` rule
+  were both collapsed to a space. This let `['we do not offer free shipping']`
+  forgive `"We do not offer"` above a rule with `"Free shipping on every order"`
+  below. Now a line break will survive normalisation. For matching it is still
+  read straight past, to let the denylist catch `"Free\n\nshipping"`, but an
   allowance will not bridge one. These two rules pull opposite ways on purpose.
 
 - `@rudra-js/core`'s claim screen read the model's text with nothing more than
@@ -995,14 +1012,14 @@ Notable changes to rudra-js. This file follows the format of
 
 ### Changed
 
-- `@rudra-js/attested` documents three holes it does not close, all in the
-  best-effort wording layer. Any character that folds into an allowance counts
-  as that allowance: `"№ SALE"` passes under `['no sale']`. Any footnote marker
-  glued to a phrase will drop the finding: `"FREE SHIPPINGᵃ"` is not reported.
-  And the quantity layer trusts Unicode about what renders as nothing, but a
-  font is free to disagree with that. But laying facts out positionally also
-  costs scientific notation in the copy: `"1e-7 g"` won't match a fact of `1e-7`
-  any more. You will have to write out the value in full.
+- `@rudra-js/attested` documents three holes it does not close. They are all in
+  the best-effort wording layer. Any character that folds into an allowance
+  counts as that allowance: `"№ SALE"` passes under `['no sale']`. Any footnote
+  marker glued to a phrase will drop the finding: `"FREE SHIPPINGᵃ"` is not
+  reported. And the quantity layer trusts Unicode about what renders as nothing,
+  but a font is free to disagree with that. But laying facts out positionally
+  also costs scientific notation in the copy: `"1e-7 g"` won't match a fact of
+  `1e-7` any more. You will have to write out the value in full.
 
 ## [0.3.1] - 2026-09-13
 
@@ -1015,12 +1032,12 @@ on the registry. This release carries everything that version was meant to.
 
 - `rank` on `createComponentGenerator`. By default (`'signals'`) products are
   ordered by the signals of the shopper as before. With `'given'` the order you
-  sent is kept, for a shop whose own recommender is better than four weights.
-  Either way the exclusions and the stock check still apply, all products still
-  carry a basis reconciliation verifies and everything the model writes is still
-  screened. Until now the host's ordering never reached the page in either
-  generation mode, which meant that to adopt this you had to replace a ranker
-  you trust.
+  sent is kept. This is for a shop whose own recommender is better than four
+  weights. Either way the exclusions and the stock check will still apply. All
+  products will still carry a basis reconciliation verifies, and everything the
+  model writes will still be screened. Until now the host's ordering never
+  reached the page in either generation mode, which meant that to adopt this you
+  had to replace a ranker you trust.
 - Any candidate can carry its own `reason`, the phrase shown under the product,
   for when your ranking knows something the signals do not. Any reason you
   supply will be your own words (like the title). It will render as written and
@@ -1060,12 +1077,12 @@ on the registry. This release carries everything that version was meant to.
 
 ### Changed
 
-- `@rudra-js/react` takes React 18 as well as 19. Its peer range said `^19.0.0`
-  while the package imports only two types from React and no runtime API. This
-  means the build touches nothing but `react/jsx-runtime` (this has existed
-  since React 17). That range was refusing installs the code supports. Now a
-  test will fail if anything in the package imports a React value rather than a
-  type, to keep the range true.
+- `@rudra-js/react` takes React 18 as well as 19. Its peer range used to say
+  `^19.0.0` even though the package imports just two types from React and no
+  runtime API. This means the build touches nothing but `react/jsx-runtime`
+  (this has existed since React 17). That range was refusing installs the code
+  supports. Now a test will fail if anything in the package imports a React
+  value rather than a type, to keep the range true.
 
 ## [0.2.0] - 2026-09-10
 
@@ -1083,9 +1100,9 @@ on the registry. This release carries everything that version was meant to.
 - `FIELD_LIMITS` names two caps that were written into the schema by hand:
   `localeTag` (35) and `maxItems` (12). You can find both in the table of limits
   in the core README.
-- Now the claim screen reads six more ways of writing claims it already banned:
-  a currency code before the number, the rupee and the krona, a score as "4.8
-  out of 5", "limited stock", a count that "remains" and money off with no
+- Now the claim screen will read six more ways of writing claims it already
+  banned: a currency code before the number, the rupee and the krona, a score as
+  "4.8 out of 5", "limited stock", a count that "remains" and money off with no
   percent sign on it.
 - READMEs say what leaves the machine. In the core README you will find, per
   mode, all fields that reach the model and all that stay behind (`user.id`,
@@ -1166,8 +1183,8 @@ on the registry. This release carries everything that version was meant to.
   takes and the range the other three READMEs print. It said `zod` and this
   reads as though any major would do.
 - `defaultFormatBundlePrice` guards what `defaultFormatPrice` guards (this
-  covers building the formatter but not running it). This is the parity the
-  react README claims.
+  covers building the formatter but not running it). This is the parity claimed
+  by the react README.
 - Now the placeholder image of the example carries a width and a height. This
   stops an unstyled card from filling the viewport. Its route also sends
   `no-cache` rather than pinning a stale image in the browser for a year.
@@ -1206,17 +1223,18 @@ and `@rudra-js/anthropic`.
 - `@rudra-js/react` renders a specification as React Server Components. At
   render time, product facts come from the shop's catalog and never from the
   model. Also the recommendation area needs no client JavaScript.
-- There is a bundle block: a set the shop sells together, shown as one offer at
-  the shop's own price. It is up to the shop to supply the sets in `bundles`.
-  All the model may do is ask for the block and write the words around it. When
-  the page is served the framework picks which set, from the shopper's basket,
-  views and category. All members of a set are drawn from the catalog all of the
-  other blocks use. Any price shown will always be the shop's, in the currency
-  the shop put on the set, never a sum of the parts. Any words the model writes
-  for the block are steered by the prompt (write about the offer, never state a
-  saving) and text that makes such a claim is dropped, though spotting one is
-  not a guarantee. You can pass a `label` on the bundle to put the words of the
-  shop on the set. This is text the shop wrote rather than text the model wrote.
+- There is a bundle block. This is a set the shop sells together, to be shown as
+  a single offer at the shop's own price. It is up to the shop to supply the
+  sets in `bundles`. All the model may do is ask for the block and write the
+  words around it. When the page is served the framework picks which set, from
+  the shopper's basket, views and category. All members of a set are drawn from
+  the catalog all of the other blocks use. Any price shown will always be the
+  shop's, in the currency the shop put on the set, never a sum of the parts. Any
+  words the model writes for the block are steered by the prompt (write about
+  the offer, never state a saving) and text that makes such a claim is dropped,
+  though spotting one is not a guarantee. You can pass a `label` on the bundle
+  to put the words of the shop on the set. This is text the shop wrote rather
+  than text the model wrote.
 
 ### Changed
 
@@ -1228,9 +1246,9 @@ and `@rudra-js/anthropic`.
   host and each has a one-line fix.
   - If you have a `switch` over `block.kind` that ends in a `never` default, add
     a `case 'bundle'`.
-  - If you have a `BlockRegistry` written out by hand, add a `bundle` entry or
-    build it with `extendRegistry` (this keeps the defaults for whatever you
-    leave out).
+  - If you have a `BlockRegistry` written out by hand, you will need to add a
+    `bundle` entry or build it with `extendRegistry` (this keeps the defaults
+    for whatever you leave out).
   - If you have a `BlockRenderContext` built by hand, add `bundles` (the shop's
     sets keyed by id) and `formatBundlePrice`.
 

@@ -189,23 +189,25 @@ plain form:
 - A handful of Cyrillic and Greek letters that look like Latin ones are folded
   to Latin.
 - In Greek, letters lose their accents: `ΕΥΚΑΙΡΙΑ` matches `ευκαιρία`. Greek
-  words told apart only by their accent will read as a single word: `προσφορά`
-  also catches `πρόσφορα`.
+  words that differ only in their accent will be read as a single word:
+  `προσφορά` also catches `πρόσφορα`.
 - Spaces are dropped: `送料 無料` reads as `送料無料`.
 
-If a phrase starts or ends with an ASCII letter or digit, it won't match glued
-inside a longer word. For example, `cheap` misses `cheapskate`. But a trailing
-`s` will be allowed. That way `discount` will catch `discounts`. This word-gap
-rule reads the folded letters. This means a Greek phrase that starts or ends on
-a letter folded to Latin is also held to this rule: `φθηνό` misses `φθηνότερο`.
-You will have to list all of the forms you want caught.
+If a phrase starts or ends with an ASCII letter or digit, it won't match when
+it's glued inside a longer word. For example, `cheap` misses `cheapskate`. But a
+trailing `s` is allowed, to let `discount` catch `discounts`. This word-gap rule
+works on the folded letters. That means a Greek phrase that starts or ends on a
+letter folded to Latin is also held to it: `φθηνό` misses `φθηνότερο`. You will
+have to list all of the forms you want caught.
 
-The built-in phrases and look-alike tables can grow in any release, because each addition is a
-safety fix. If a release lets through something they used to catch, that's a minor with its own
-CHANGELOG entry. Anything that makes your `bannedPhrases` catch less, or your `allowedPhrases`
-forgive more, is a major. A look-alike addition counts as a safety fix even when it changes what
-your own lists match. If you use attested through `@rudra-js/core`, a stricter check can turn a
-cached cohort spec into the fallback, because core re-runs it on every cache hit. More in
+Any release can add to the built-in phrases and look-alike tables, because an
+addition to either of them is a safety fix. If a release lets through something
+they used to catch, that will ship as a minor with its own CHANGELOG entry.
+Anything that makes your `bannedPhrases` catch less or your `allowedPhrases`
+forgive more is a major. Adding a look-alike counts as a safety fix, even if it
+changes the text your lists match. If you use attested through `@rudra-js/core`,
+a stricter check can turn a cached cohort spec into the fallback, because core
+re-runs the check whenever there's a cache hit. You can read more about this in
 [VERSIONING.md](https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md).
 
 ## The result
@@ -231,12 +233,13 @@ interface Finding {
 }
 ```
 
-`Finding.reason` is log text, and its wording can change in any release. Match on `layer` and
-`token`. `layer` can gain values in a minor, so keep a default branch.
+`Finding.reason` is log text. Since its wording can be changed in any release,
+you should match on `layer` and `token`. `layer` can also gain values in a minor
+release. Keep a default branch for those.
 
 `checked` tells you how much a layer actually looked at. If `quantity.checked`
 is 0, the text held no numeral and that layer proved nothing about it. Numerals
-it refuses to read are also counted. This is why `"Only ② left"` gives a finding
+it refuses to read are counted too. That's why `"Only ② left"` gives a finding
 instead of a silent zero.
 
 ## Facts
@@ -284,15 +287,16 @@ that gives. For a `Date`, that's the day, the year, the time zone offset and all
 the digits of the clock. If you pass a raw `listedAt`, it won't be ignored. You
 can find this hazard under [What it cannot catch](#what-it-cannot-catch).
 
-That section also lists the costs of a flat list. There are two habits to keep
-the cost down:
+That section also lists the costs of a flat list. You can keep the cost down
+with two habits:
 
 - **Only supply numbers you're happy to see anywhere.** With a SKU of `AT-2199`
   in `values`, `"Was $2,199"` will be a supported sentence. If a number in your
-  record isn't a fact about the product that a shopper would read, leave it out.
+  record isn't a product fact that a shopper would read, just leave it out.
 - **Treat `values` as a trust boundary.** On a marketplace, the product title is
   written by the seller and not by you. If you put it in `values`, you hand the
-  model all the numbers the seller chose to type. Supply only fields you write.
+  model all of the numbers the seller chose to type. Supply only the fields you
+  write.
 
 ## Many fields, one product
 
@@ -309,12 +313,12 @@ result.fields; // [{ field, result }, ...] in the order the fields were given
 result.acrossFields; // the wording layer over every field read as one
 ```
 
-These facts are read once and reused for all the fields. On a card the fields
-are shown next to each other and it's up to the model to pick where a field ends
-and the next begins. To a shopper,
+These facts are read once and reused for all of the fields. On a card the fields
+are shown side by side. It's up to the model to pick where a field ends and the
+next begins. To a shopper,
 `{ badge: 'Free', delivery: 'delivery on every order' }` reads as a single
 sentence, though neither field carries the claim alone. `acrossFields` checks
-the joined text and counts toward `supported`.
+the joined text. It also counts toward `supported`.
 
 ## What it cannot catch
 
@@ -356,8 +360,8 @@ the joined text and counts toward `supported`.
 - **Negation.** Because the list matches substrings,
   `"there is no sale on this product"` is caught as a sale claim. There's no
   rule that reads the `no`. You can use `allowedPhrases: ['no sale']` to let
-  that sentence pass. But this allowance is narrow: a `sale` elsewhere in the
-  text will still fail.
+  that sentence pass. But this allowance is narrow. Any other `sale` in the
+  text will be caught.
 - **A character that folds into your allowance.** Allowances match the copy
   after the folding described under layer two. Anything that folds to your words
   will count as your words. If you allow `no sale`, then `"№ SALE"` passes,
@@ -365,16 +369,16 @@ the joined text and counts toward `supported`.
   the shopper the numero sign is decoration, but to the package it's a word.
   Write allowances the way a shop really would.
 - **A letter glued to the end of a phrase.** `"FREE SHIPPINGᵃ see terms"` isn't
-  reported. This superscript folds to an `a` that glues onto `shipping`. Then
-  the word-gap rule that stops `cheap` matching `cheapskate` will treat the
-  whole thing as a longer word. This holds for all entries on the list. A
+  reported. Its superscript folds to an `a` that glues onto `shipping`. Then the
+  word-gap rule that stops `cheap` matching `cheapskate` will treat the whole
+  thing as a longer word. That holds for all of the entries on the list. A
   footnote marker is exactly how a real shop writes a claim like this.
 
 ### Preconditions the package cannot check for you
 
 - **You have to render the text you checked.** `verify` sees a string, but
   something downstream may decode it, like an HTML sink turning `&half;` into ½
-  or `&#50;` into a 2. If this happens, the string you checked and the string on
+  or `&#50;` into a 2. If that happens, the string you checked and the string on
   the page will be different documents. This guarantee only covers the string
   you checked.
 - **Your font has to agree with Unicode about what renders as nothing.** This

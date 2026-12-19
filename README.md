@@ -2,32 +2,31 @@
 
 rudra-js is an open-source TypeScript library for generating dynamic product recommendations.
 
-You specify the tracking input to the generator, rudra-js does all the work.
+You pass a tracking input to the generator and rudra-js does all the work.
 
-- It sends the sanitized data to an LLM (Large Language Model), which is applicable only when a provider is configured.
-- The model comes back with one recommendation block for a product page.
-- rudra-js checks everything against your catalog and react renders it out.
+- It sends the sanitized data to an LLM (Large Language Model), but only if you have configured a provider.
+- The model will then come back with one recommendation block for a product page.
+- rudra-js checks all of it against your catalog, then React renders it.
 
-The whole point is to stop the model from just writing html because that can lead to fake prices or products you dont even sell. Instead the model returns a spec using only fields the library defines. It can pick a layout and write a headline but there is no place for prices or names or links so it has to use skus from what you provided.
+The point of all this is to stop the model from writing the HTML itself, since that can lead to fake prices or to products you don't even sell. Instead the model returns a spec made up only of fields the library defines. It's free to pick a layout and write a headline, but there's no place in the spec for prices, names or links. So it has to use SKUs from the products you provided.
 
 ![The demo's product page for a made-up outdoor store, with a gallery, a buy box and the first recommendation section. In that section the line under the heading and the cards marked Featured are the model's. The products, their order and the line under each are core's picks, and every title, price and image comes from the demo's catalog.](docs/demo.png)
 
-`@rudra-js/react` turns the spec into html by pulling real details from your catalog at render time and anything from the model gets escaped.
+`@rudra-js/react` turns the spec into HTML by pulling the real details of the products from your catalog at render time. Anything the model wrote gets escaped.
 
-rudra-js also runs three checks on the words the model produces. One looks for patterns around prices and ratings and stock. Another checks that any digits match things from your input like categories or tags. The last one is a list of claims without numbers like top pick.
+rudra-js also runs three checks on the words the model produces. The first looks for patterns around prices, ratings and stock. Another checks that any digits match something from your input, like a category or a tag. The last one is a list of claims that have no numbers, like "top pick".
 
-Fields that fail get dropped. Even so some rewordings can slip through if they avoid the lists and spelled out numbers get past the digit check. That is why the main protection is that the model never sees a price and has nowhere to put one anyway. If you render the block on the server, it ends up in the first html response so crawlers see it without needing javascript.
+Fields that fail will be dropped. Even so, some rewordings can get past if they avoid the lists. Numbers spelled out in words will also get past the digit check. That is why the main protection is that the model never sees a price and has nowhere to put one anyway. If you render the block on the server, it will be part of the first HTML response. This means crawlers will see it without needing JavaScript.
 
-On our benchmark, the default mode uses fewer model calls than generating per shopper.
+On our benchmark the default mode makes fewer model calls than generating per shopper.
 
-rudra-js doesn't learn from what other shoppers do, run A/B tests, report clicks or sales per block, or give you a chat UI. You bring the products it can choose from. If a recommender already picks those for you, see [bringing your own ranking](packages/core/README.md#bringing-your-own-ranking) to keep its order in grids and carousels. The core README also shows how to [join clicks to a block](packages/core/README.md#joining-clicks-to-the-block) and [compare two setups](packages/core/README.md#comparing-two-setups) in your own stack.
+There are some things rudra-js won't do. It won't learn from the behaviour of other shoppers or run A/B tests. It also won't report clicks or sales per block or give you a chat UI. You'll need to bring the products it can choose from. If you already use a recommender to pick those, you can keep its order in grids and carousels: see [bringing your own ranking](packages/core/README.md#bringing-your-own-ranking). In the core README you can also see how to [join clicks to a block](packages/core/README.md#joining-clicks-to-the-block) and [compare two setups](packages/core/README.md#comparing-two-setups) in your own stack.
 
 > **Status: `1.2.0`.** The public API follows semver. [VERSIONING.md](VERSIONING.md) says what that covers and what can still change in a minor.
 
 ## Getting started
 
-No API key is needed if you skip the provider because `@rudra-js/core` just builds the block itself
-and the same input always gives the same block.
+You don't need an API key if you skip the provider, because `@rudra-js/core` just builds the block itself. It's always the same block for the same input.
 
 ```sh
 npm install @rudra-js/core@latest @rudra-js/react@latest @rudra-js/attested@latest
@@ -64,32 +63,25 @@ async function recommendations() {
 }
 ```
 
-With this sample, a shopper looking at the skillet with the dutch oven already in their cart will be
-shown the knife, under the heading "Goes with your cart". They won't be shown the product they're
-viewing or the one in their cart. No model will be asked and nothing will be billed.
+In this sample the shopper looking at the skillet with the dutch oven already in their cart will be shown the knife, under the heading "Goes with your cart". They won't be shown the skillet they're viewing or the dutch oven in their cart. No model will be asked and nothing will be billed.
 
-In Next.js, add `export default recommendations` at the bottom of the sample to turn it into a page.
+In Next.js, just add `export default recommendations` at the bottom of the sample to turn it into a page.
 
-New Next.js apps from `create-next-app` have Cache Components turned on. This will stop the build
-with "Next.js encountered the unstable value `Date.now()` while prerendering", because the sample
-and `generate` read the clock while the page renders. To fix this, you can create the app with
-`npx create-next-app@latest my-app --yes --no-cache-components`. You can also delete
-`cacheComponents: true` and `partialPrefetching: true` from `next.config.ts`. There's more in the
+New Next.js apps from `create-next-app` have Cache Components turned on. This will stop the build with "Next.js encountered the unstable value `Date.now()` while prerendering", since the sample and `generate` read the clock while the page renders. To fix it, you can create the app with `npx create-next-app@latest my-app --yes --no-cache-components`. You can also delete `cacheComponents: true` and `partialPrefetching: true` from `next.config.ts`. There's more in the
 [quick start](https://rudrajs.com/learn/quick-start#cache-components).
 
-When adding a model, add [`@rudra-js/anthropic`](packages/anthropic) and pass it as the
-`provider`. The wording and layout get handled by it but core still picks the products from your candidates on each request.
+To add a model, add [`@rudra-js/anthropic`](packages/anthropic) and pass it as the
+`provider`. It will then do the wording and layout, but core still picks the products from your candidates on each request.
 
-You can set `waitForModel: false` so the page serves a fallback right away and the model result caches for later.
-See [Keeping the model off the page](packages/core#keeping-the-model-off-the-page).
+You can also set `waitForModel: false` to have the page serve a fallback right away and have the model's result cached for later.
+There's more on this in [Keeping the model off the page](packages/core#keeping-the-model-off-the-page).
 
-If you're going to send real shopper traffic, read
-[Running it in a regulated shop](packages/core#running-it-in-a-regulated-shop) first.
+Read [Running it in a regulated shop](packages/core#running-it-in-a-regulated-shop) first if you're going to be sending real shopper traffic.
 
-You don't have to use the Anthropic adapter: any model can be put behind the small interface
+You don't have to use the Anthropic adapter at all. Any model can be put behind the small interface
 described in [Any provider](packages/core#any-provider).
 
-If an [A2UI](https://a2ui.org) agent builds your pages, add [`@rudra-js/a2ui`](packages/a2ui) too.
+Add [`@rudra-js/a2ui`](packages/a2ui) as well if your pages are built by an [A2UI](https://a2ui.org) agent.
 
 ## Packages
 
@@ -103,7 +95,7 @@ If an [A2UI](https://a2ui.org) agent builds your pages, add [`@rudra-js/a2ui`](p
 
 ## Development
 
-You need Node `>=22.12` to work on this repo.
+To work on this repo you'll need Node `>=22.12`.
 
 ```sh
 nvm use
@@ -119,22 +111,19 @@ npm test
 npm run verify:consumer   # packs every package and uses them from outside the repo
 ```
 
-To see the cost of each generation mode under a stub model, run
-`ANTHROPIC_API_KEY= RUDRA_REPLAY_ONLY=1 npm run bench`. [bench/README.md](bench/README.md) explains
+You can see the cost of each generation mode under a stub model by running `ANTHROPIC_API_KEY= RUDRA_REPLAY_ONLY=1 npm run bench`. [bench/README.md](bench/README.md) explains
 the columns.
 
-There's also a second job to build the demo
-and check that a crawler still sees the block as part of the page. Because CI doesn't set
-`RUDRA_DEMO_MODE`, the demo will replay. That job runs the plain build:
+There's also a second job to build the demo and check that a crawler still sees the block as part of the page. Because CI doesn't set `RUDRA_DEMO_MODE`, the demo will replay. That job runs the plain build:
 
 ```sh
 npm run build --workspace @rudra-js/example-demo
 npm run verify:crawlable
 ```
 
-That build is safe to run locally on its own: building doesn't call a model. Serving the demo will
-only spend money with `RUDRA_DEMO_MODE=record`. Use the prefix below to make that a rule and not
-just a default:
+It's safe to run that build locally on its own, because building doesn't call a model. Serving the
+demo will only spend money with `RUDRA_DEMO_MODE=record`. To make that a rule and not just a
+default, use this prefix:
 
 ```sh
 ANTHROPIC_API_KEY= RUDRA_REPLAY_ONLY=1 npm run build --workspace @rudra-js/example-demo
@@ -142,22 +131,22 @@ ANTHROPIC_API_KEY= RUDRA_REPLAY_ONLY=1 npm run build --workspace @rudra-js/examp
 
 ## Example
 
-[`examples/demo`](examples/demo) itself is a small next js site that requests four recommendation sections and renders them server side with committed transcripts so replays show the model answers instead of core picks.
+[`examples/demo`](examples/demo) is a small Next.js site. It asks for four recommendation sections and renders them on the server. Because the transcripts are committed, a replay will show the model's answers instead of core's picks.
 
-You can run it locally to see the page and recordings are safe as long as they only use demo data.
+You can run it locally to see the page. Recordings are safe as long as they only use demo data.
 
 ```sh
 npm run dev --workspace @rudra-js/example-demo
 # then visit http://localhost:3000/product/RJ-00001?shopper=S-0001
 ```
 
-If you want to record new ones you set the demo mode to record but that actually calls the model and spends money.
+To record new ones, you'll have to set the demo mode to record. That will actually call the model and spend money.
 
 ```sh
 RUDRA_DEMO_MODE=record npm run dev --workspace @rudra-js/example-demo
 ```
 
-More details for the demo are here [`examples/demo/README.md`](examples/demo/README.md)
+There are more details in [`examples/demo/README.md`](examples/demo/README.md).
 
 ## Getting help
 
@@ -166,8 +155,7 @@ More details for the demo are here [`examples/demo/README.md`](examples/demo/REA
 
 ## Contributing
 
-The main purpose of this repository is to continue evolving rudra-js, making it better and easier to use. [CONTRIBUTING.md](./CONTRIBUTING.md) covers setup and the scope the
-project holds to. It also covers the naming and testing conventions. We expect everyone taking part
+The main purpose of this repo is to keep improving rudra-js and make it easier to use. [CONTRIBUTING.md](./CONTRIBUTING.md) covers setup and the scope the project holds to. It also covers the naming and testing conventions. We expect everyone taking part
 to follow the [code of conduct](./CODE_OF_CONDUCT.md).
 
 ## Patent
