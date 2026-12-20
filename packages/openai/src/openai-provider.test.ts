@@ -441,6 +441,22 @@ describe('the OpenAI adapter', () => {
     await expect(failure).rejects.not.toThrow(/SHOPPER-SEARCH-TERM/);
   });
 
+  it('keeps an unknown key out of the error, even when a strict schema names it', async () => {
+    const provider = createOpenAIProvider({
+      apiKey: 'k',
+      model: MODEL,
+      responseFormat: 'json_object',
+      fetch: answer(chatAnswer({ ...spec, 'Runners for SHOPPER-SEARCH-TERM': 1 })),
+    });
+
+    const error = await provider
+      .generate({ ...request(), schema: generatedSpecSchema.strict() })
+      .catch((caught: unknown) => caught);
+
+    expect(String(error)).toMatch(/does not fit the schema/);
+    expect(inspect(error, { depth: 10 })).not.toContain('SHOPPER');
+  });
+
   it('stops when the caller aborts', async () => {
     const controller = new AbortController();
     const fetch = vi.fn(

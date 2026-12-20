@@ -236,10 +236,10 @@ function readSpec(
 
   const asSent = schema.safeParse(parsed);
   const result = asSent.success ? asSent : schema.safeParse(unwrapSingleKey(parsed));
+  // No cause: a strict schema's ZodError names the unknown keys, and those are model text.
   if (!result.success) {
     throw new Error(
       `openai returned JSON that does not fit the schema. It sent ${describeShape(parsed)}.`,
-      { cause: asSent.error },
     );
   }
 
