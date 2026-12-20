@@ -116,8 +116,9 @@ export function createAnthropicProvider(options: AnthropicProviderOptions): Comp
       });
 
       if (!response.ok) {
-        const suffix = await errorTypeSuffix(response);
-        throw new Error(`anthropic responded ${response.status}${suffix}`);
+        // The body is never read, so cancel it or Node holds the connection until GC.
+        void response.body?.cancel().catch(() => {});
+        throw new Error(`anthropic responded ${response.status}`);
       }
 
       const text = await response.text();
@@ -203,7 +204,9 @@ async function send(call: typeof globalThis.fetch, url: string, init: RequestIni
     return await call(url, init);
   } catch (error) {
     if (init.signal?.aborted) throw error;
-    throw new Error(`anthropic did not answer: ${transportFault(error)}`, { cause: error });
+    // No cause: the fetch error can quote a redirect's Location header.
+    // oxlint-disable-next-line preserve-caught-error
+    throw new Error(`anthropic did not answer: ${transportFault(error)}`);
   }
 }
 
@@ -215,16 +218,6 @@ function transportFault(error: unknown): string {
   }
   if (cause instanceof Error) return cause.message;
   return String(cause);
-}
-
-async function errorTypeSuffix(response: Response): Promise<string> {
-  try {
-    const body: unknown = JSON.parse(await response.text());
-    const type = (body as { error?: { type?: unknown } })?.error?.type;
-    return typeof type === 'string' ? ` (${type})` : '';
-  } catch {
-    return '';
-  }
 }
 
 const USAGE_FIELDS = [

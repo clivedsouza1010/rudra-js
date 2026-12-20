@@ -164,10 +164,9 @@ covers you.
 This package is a piece of code in the middle. It _isn't_ a party to anything.
 
 If the API answers with an error, the adapter will throw an `Error` that carries
-the status code and Anthropic's error category, like
-`anthropic responded 400 (invalid_request_error)`. It leaves out Anthropic's
-error message, because that message quotes back a request that can hold a
-shopper's search terms. If the adapter kept the message, those terms would be
+only the status code, like `anthropic responded 400`. It leaves out Anthropic's
+error body, because its message quotes back a request that can hold a shopper's
+search terms. If the adapter kept the message, those terms would be
 written to a log by a `console.error(error)` in your app. There is a test for
 this in `anthropic-provider.test.ts`. It puts a search term in the message to
 check that the term doesn't reach the thrown error.

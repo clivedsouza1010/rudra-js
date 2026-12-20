@@ -42,6 +42,11 @@ semver covers.
     object, not a plain object.
   - A timeout from your own `fetch` read as `anthropic did not answer: 23`, a
     legacy `DOMException` number. It now gives the timeout's message.
+- Errors from the anthropic API say only the status now, like
+  `anthropic responded 400`, without the error type in brackets. The adapter
+  doesn't read the error body any more. Errors for calls that never reach the
+  API drop `fetch`'s own error from `cause`, since it can quote a redirect's
+  `Location` header.
 
 ## [1.2.0] - 2026-12-14
 

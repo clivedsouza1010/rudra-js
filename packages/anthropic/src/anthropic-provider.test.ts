@@ -179,18 +179,6 @@ describe('the Anthropic adapter', () => {
     await expect(provider.generate(request())).rejects.toThrow(/529/);
   });
 
-  it('keeps the status code even when the error body fails to read', async () => {
-    const fetch = vi.fn(async () => ({
-      ok: false,
-      status: 529,
-      text: () => Promise.reject(new Error('stream reset')),
-    })) as unknown as typeof globalThis.fetch;
-
-    const provider = createAnthropicProvider({ apiKey: 'k', model: MODEL, fetch });
-
-    await expect(provider.generate(request())).rejects.toThrow(/529/);
-  });
-
   it('rejects when the body is null rather than reading a field off it', async () => {
     const provider = createAnthropicProvider({ apiKey: 'k', model: MODEL, fetch: answer(null) });
 
@@ -443,7 +431,7 @@ describe('the Anthropic adapter', () => {
 });
 
 describe('what reaches the caller on a failure', () => {
-  it('keeps the vendor error category but not the body it came in', async () => {
+  it('names the status and leaves the error body out', async () => {
     const provider = createAnthropicProvider({
       model: MODEL,
       apiKey: 'k',
@@ -456,18 +444,9 @@ describe('what reaches the caller on a failure', () => {
       ),
     });
 
-    await expect(provider.generate(request())).rejects.toThrow(/400 \(invalid_request_error\)/);
-    await expect(provider.generate(request())).rejects.not.toThrow(/SHOPPER-SEARCH-TERM/);
-  });
-
-  it('still names the status when the body is not JSON at all', async () => {
-    const provider = createAnthropicProvider({
-      model: MODEL,
-      apiKey: 'k',
-      fetch: answerText('<html>502</html>', 502),
-    });
-
-    await expect(provider.generate(request())).rejects.toThrow(/anthropic responded 502/);
+    await expect(provider.generate(request())).rejects.toThrow(
+      new Error('anthropic responded 400'),
+    );
   });
 
   it('says a 200 body was not JSON without quoting it', async () => {
@@ -601,18 +580,24 @@ describe('an identity-linked key', () => {
 });
 
 describe('when the call never reaches the vendor', () => {
-  it('names the transport fault instead of reporting a bare fetch failure', async () => {
+  it('names the transport fault and drops the fetch error, which can quote a redirect', async () => {
     const provider = createAnthropicProvider({
       model: MODEL,
       apiKey: 'k',
       fetch: async () => {
         throw Object.assign(new TypeError('fetch failed'), {
-          cause: Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }),
+          cause: Object.assign(new TypeError('Invalid URL'), {
+            code: 'ERR_INVALID_URL',
+            input: 'http://[SHOPPER-SEARCH-TERM',
+          }),
         });
       },
     });
 
-    await expect(provider.generate(request())).rejects.toThrow(/did not answer: ECONNREFUSED/);
+    const error = await provider.generate(request()).catch((caught: unknown) => caught);
+
+    expect(String(error)).toBe('Error: anthropic did not answer: ERR_INVALID_URL');
+    expect(inspect(error, { depth: 10 })).not.toContain('SHOPPER');
   });
 
   it('names a timeout of its own fetch in words, not by its legacy number', async () => {
