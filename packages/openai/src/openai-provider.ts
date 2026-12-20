@@ -1,10 +1,19 @@
-import type {
-  ComponentProvider,
-  ProviderRequest,
-  ProviderResult,
-  TokenUsage,
-} from '@rudra-js/core';
+import type { ComponentProvider, ProviderRequest, ProviderResult } from '@rudra-js/core';
 import { strictJsonSchema } from './strict-schema.js';
+import {
+  buildHeaders,
+  checkBaseUrl,
+  describeShape,
+  parseJson,
+  send,
+  toUsage,
+  unwrapSingleKey,
+  type ChatReply,
+} from './utils.js';
+
+// Same default as @rudra-js/anthropic.
+const DEFAULT_MAX_TOKENS = 8192;
+const DEFAULT_BASE_URL = 'https://api.openai.com/v1';
 
 export interface OpenAIProviderOptions {
   apiKey: string;
@@ -17,35 +26,6 @@ export interface OpenAIProviderOptions {
   fetch?: typeof globalThis.fetch;
 }
 
-// Typed for reading only: the body is whatever the server sent, so every field goes through ?.
-interface ChatReply {
-  choices?: { finish_reason?: unknown; message?: { content?: unknown; refusal?: unknown } }[];
-  usage?: {
-    prompt_tokens?: unknown;
-    completion_tokens?: unknown;
-    prompt_tokens_details?: { cached_tokens?: unknown; cache_write_tokens?: unknown } | null;
-  };
-}
-
-function describeShape(input: unknown): string {
-  if (input === null) return 'null';
-  if (Array.isArray(input)) return `an array of ${input.length}`;
-  if (typeof input !== 'object') return typeof input;
-
-  // Counts the keys without naming them: if the server doesn't enforce the schema, they're model text.
-  const count = Object.keys(input).length;
-  return count === 0
-    ? 'an empty object'
-    : `an object with ${count} ${count === 1 ? 'key' : 'keys'}`;
-}
-
-// Some models wrap the spec in one key when the server doesn't enforce the schema.
-function unwrapSingleKey(input: unknown): unknown {
-  if (typeof input !== 'object' || input === null || Array.isArray(input)) return undefined;
-  const values = Object.values(input);
-  return values.length === 1 ? values[0] : undefined;
-}
-
 export function createOpenAIProvider(options: OpenAIProviderOptions): ComponentProvider {
   if (typeof options.model !== 'string' || options.model.trim() === '') {
     throw new TypeError(
@@ -53,7 +33,7 @@ export function createOpenAIProvider(options: OpenAIProviderOptions): ComponentP
     );
   }
   const model = options.model;
-  const maxTokens = options.maxTokens ?? 8192;
+  const maxTokens = options.maxTokens ?? DEFAULT_MAX_TOKENS;
   if (!Number.isSafeInteger(maxTokens) || maxTokens < 1) {
     const hint = Number.isNaN(maxTokens)
       ? ' (a common cause is Number() on an environment variable that is not set)'
@@ -64,18 +44,8 @@ export function createOpenAIProvider(options: OpenAIProviderOptions): ComponentP
     );
   }
 
-  let baseUrl = options.baseUrl ?? 'https://api.openai.com/v1';
-  while (baseUrl.endsWith('/')) baseUrl = baseUrl.slice(0, -1);
-  // fetch's error quotes a URL it can't use, password included, so a bad one is refused here.
-  const url = URL.parse(baseUrl);
-  if (url?.protocol !== 'http:' && url?.protocol !== 'https:') {
-    throw new TypeError('baseUrl must be an absolute http or https URL');
-  }
-  if (url.username || url.password) {
-    throw new TypeError('baseUrl must not hold a user name or password');
-  }
-
-  const headers = buildHeaders(options);
+  const baseUrl = checkBaseUrl(options.baseUrl ?? DEFAULT_BASE_URL);
+  const headers = buildHeaders(options.apiKey, options.headers);
   const call = options.fetch ?? globalThis.fetch;
 
   return {
@@ -114,29 +84,15 @@ export function createOpenAIProvider(options: OpenAIProviderOptions): ComponentP
       });
 
       if (!response.ok) {
-        throw new Error(`openai responded ${response.status}${await errorSuffix(response)}`);
+        // The body is never read, so cancel it or Node holds the connection until GC.
+        void response.body?.cancel().catch(() => {});
+        throw new Error(`openai responded ${response.status}`);
       }
 
       const reply = parseJson(await response.text(), 'a body') as ChatReply | null;
       return readSpec(reply, request.schema, maxTokens);
     },
   };
-}
-
-// Built once, so a bad key fails at creation. The Headers error would quote the value.
-function buildHeaders(options: OpenAIProviderOptions): Record<string, string> {
-  try {
-    const headers = new Headers({
-      'content-type': 'application/json',
-      authorization: `Bearer ${options.apiKey}`,
-    });
-    for (const [name, value] of Object.entries(options.headers ?? {})) headers.set(name, value);
-    return Object.fromEntries(headers);
-  } catch {
-    throw new TypeError(
-      "apiKey or headers can't be sent as an HTTP header. Look for a line break, a NUL, a character outside Latin-1 or a bad header name.",
-    );
-  }
 }
 
 function readSpec(
@@ -174,63 +130,4 @@ function readSpec(
 
   const usage = toUsage(reply?.usage);
   return usage ? { spec: result.data, usage } : { spec: result.data };
-}
-
-// JSON.parse's own error quotes part of the text, so it's never passed on.
-function parseJson(text: string, what: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new Error(`openai returned ${what} that is not JSON (${text.length} characters)`);
-  }
-}
-
-async function send(call: typeof globalThis.fetch, url: string, init: RequestInit) {
-  try {
-    return await call(url, init);
-  } catch (error) {
-    if (init.signal?.aborted) throw error;
-    throw new Error(`openai did not answer: ${transportFault(error)}`, { cause: error });
-  }
-}
-
-function transportFault(error: unknown): string {
-  const cause = error instanceof Error ? (error.cause ?? error) : error;
-  // DOMException carries a legacy numeric code, so only a string code is used.
-  const code = (cause as { code?: unknown } | null | undefined)?.code;
-  if (typeof code === 'string') return code;
-  return cause instanceof Error ? cause.message : String(cause);
-}
-
-// Keeps an error's type, code and param but never its message, which can quote the request.
-async function errorSuffix(response: Response): Promise<string> {
-  try {
-    const { error } = JSON.parse(await response.text()) as { error?: Record<string, unknown> };
-    const parts = [error?.type, error?.code, error?.param].filter(
-      (part) => typeof part === 'string' && part !== '',
-    );
-    return parts.length > 0 ? ` (${parts.join(', ')})` : '';
-  } catch {
-    return '';
-  }
-}
-
-// prompt_tokens includes cache reads and writes; core counts them apart.
-function toUsage(usage: ChatReply['usage']): TokenUsage | undefined {
-  const prompt = usage?.prompt_tokens;
-  const completion = usage?.completion_tokens;
-  const read = usage?.prompt_tokens_details?.cached_tokens;
-  const write = usage?.prompt_tokens_details?.cache_write_tokens;
-
-  const mapped: TokenUsage = {};
-  if (typeof read === 'number') mapped.cacheReadTokens = read;
-  if (typeof write === 'number') mapped.cacheWriteTokens = write;
-  if (typeof prompt === 'number') {
-    mapped.inputTokens = Math.max(
-      0,
-      prompt - (mapped.cacheReadTokens ?? 0) - (mapped.cacheWriteTokens ?? 0),
-    );
-  }
-  if (typeof completion === 'number') mapped.outputTokens = completion;
-  return Object.keys(mapped).length > 0 ? mapped : undefined;
 }

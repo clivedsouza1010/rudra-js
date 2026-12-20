@@ -363,60 +363,17 @@ describe('the reply', () => {
 });
 
 describe('when the vendor answers with an error', () => {
-  it('keeps the error type, code and param but not the message', async () => {
+  it('names the status and leaves the error body out', async () => {
     const provider = createOpenAIProvider({
       apiKey: 'k',
       model: MODEL,
       fetch: answer(
-        {
-          error: {
-            message: 'user said: SHOPPER-SEARCH-TERM',
-            type: 'invalid_request_error',
-            param: 'reasoning_effort',
-            code: 'unsupported_parameter',
-          },
-        },
+        { error: { message: 'user said: SHOPPER-SEARCH-TERM', type: 'invalid_request_error' } },
         400,
       ),
     });
 
-    await expect(provider.generate(request())).rejects.toThrow(
-      new Error(
-        'openai responded 400 (invalid_request_error, unsupported_parameter, reasoning_effort)',
-      ),
-    );
-  });
-
-  it('leaves out a null field and a numeric code', async () => {
-    const provider = createOpenAIProvider({
-      apiKey: 'k',
-      model: MODEL,
-      fetch: answer({ error: { code: 400, message: 'bad', type: null } }, 400),
-    });
-
-    await expect(provider.generate(request())).rejects.toThrow(/^openai responded 400$/);
-  });
-
-  it('still names the status when the body is not JSON at all', async () => {
-    const provider = createOpenAIProvider({
-      apiKey: 'k',
-      model: MODEL,
-      fetch: answerText('<html>502</html>', 502),
-    });
-
-    await expect(provider.generate(request())).rejects.toThrow(/^openai responded 502$/);
-  });
-
-  it('keeps the status code even when the error body fails to read', async () => {
-    const fetch = vi.fn(async () => ({
-      ok: false,
-      status: 503,
-      text: () => Promise.reject(new Error('stream reset')),
-    })) as unknown as typeof globalThis.fetch;
-
-    const provider = createOpenAIProvider({ apiKey: 'k', model: MODEL, fetch });
-
-    await expect(provider.generate(request())).rejects.toThrow(/^openai responded 503$/);
+    await expect(provider.generate(request())).rejects.toThrow(new Error('openai responded 400'));
   });
 });
 

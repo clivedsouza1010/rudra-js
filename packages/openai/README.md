@@ -148,10 +148,9 @@ This package is just a piece of code in the middle. It _isn't_ a party to
 anything.
 
 If the server answers with an error, the adapter will throw an `Error` that
-carries the status code plus the error's `type`, `code` and `param`, like
-`openai responded 400 (invalid_request_error, unsupported_value, reasoning_effort)`.
-It leaves out the error's message, the words of a refusal and any text from the
-reply. Those can quote a shopper's search terms. If the adapter kept them, a
+carries only the status code, like `openai responded 400`. It leaves out the
+error's body, the words of a refusal and any text from the reply. Those can
+quote a shopper's search terms. If the adapter kept them, a
 `console.error(error)` in your app would write those terms to a log.
 
 The adapter's error messages are log text. Their wording can be changed in any
