@@ -33,11 +33,11 @@ npm install @rudra-js/core@latest @rudra-js/attested@latest
 You can run it in a new app or in an app that's already on rudra-js. It's also
 how to upgrade.
 
-If your app also has `@rudra-js/react` or `@rudra-js/anthropic`, add them to the
+If your app also has `@rudra-js/react`, `@rudra-js/anthropic` or `@rudra-js/openai`, add them to the
 command too, with `@latest`. Each of these packages asks for a core at least as
 new as its own minor release (`^1.2.0` for 1.2.x, or higher when a patch needs a
 fix from core). So naming all of them keeps them on the same release.
-With the usual `^1` range, npm will move core up when a newer react or anthropic
+With the usual `^1` range, npm will move core up when a newer react, anthropic or openai
 needs it. If core is pinned to an exact version in your `package.json`, that
 will fail with `ERESOLVE` instead.
 
@@ -61,7 +61,7 @@ Build on the exported schemas with their own methods (`productSchema.array()`)
 instead of the methods of your zod (`z.array(productSchema)`). Read
 `error.issues` instead of checking `instanceof ZodError`.
 
-`@rudra-js/anthropic` writes the tool schema sent to the model with its
+`@rudra-js/anthropic` and `@rudra-js/openai` write the schema sent to the model with their
 own zod. That means the schema's wording will shift a little from one zod release to the
 next. Before zod 4.5, a nullable field will be written as `anyOf` instead of a
 type array. Both of these mean the same thing.
@@ -896,8 +896,8 @@ export interface ComponentProvider {
 You can pass any object of that shape to
 `createComponentGenerator({ provider })`. It might be a hosted API, a model you
 run yourself, a deployment inside your tenancy or a recorded fixture.
-`@rudra-js/core` depends on no vendor SDK. `@rudra-js/anthropic` is just one
-adapter, and you don't have to use it.
+`@rudra-js/core` depends on no vendor SDK. `@rudra-js/anthropic` and
+`@rudra-js/openai` are just two adapters, and you don't have to use either.
 
 An adapter takes its API key as an option. You can then choose where the key
 comes from. `ANTHROPIC_API_KEY` is just the name the demo uses. No
@@ -1148,8 +1148,8 @@ These are the numbers to keep:
   true. Any requests that joined a generation already in flight will carry the
   `usage` of that generation too. If you sum over all of the events, a call will
   be counted many times. Some of the calls the model answered are turned down
-  by the adapter: a `max_tokens` stop, a refusal, no tool call or a reply that
-  doesn't fit the schema. These were billed too, but they arrive as a
+  by the adapter: a stop at the token limit, a refusal, no tool call or JSON, or a
+  reply that doesn't fit the schema. These were billed too, but they arrive as a
   `'provider-error'` with no `usage`. That's why your bill will be more than
   this sum.
 
@@ -1299,9 +1299,9 @@ a real failure.
 
 The wrapper will pause on any error the provider throws, including an answer
 that the adapter turned down. A timeout only starts the pause if the provider
-stops when `request.signal` aborts, as `@rudra-js/anthropic` does. A spec that
+stops when `request.signal` aborts, as `@rudra-js/anthropic` and `@rudra-js/openai` do. A spec that
 comes back but can't be used doesn't throw, so it won't start a pause. Each process
-keeps a pause of its own. With `@rudra-js/anthropic` you can pass a `fetch` of
+keeps a pause of its own. With either adapter you can pass a `fetch` of
 your own instead, to pause only on the status codes you choose, such as 429 and
 5xx. A hung call has no status code. That means a `fetch` like that won't pause
 on timeouts.
@@ -1323,7 +1323,7 @@ per shopper, it will be about the shopper too. Per-shopper mode will also send
 the shopper's signals. You can see these lists under
 [What the model sees](#what-the-model-sees). `user.id` is never sent in either
 mode. The provider should be your processor, under a contract that says this.
-For Anthropic, see the `@rudra-js/anthropic` README.
+For Anthropic or OpenAI, see the README of `@rudra-js/anthropic` or `@rudra-js/openai`.
 
 **A shopper who objects to profiling.** Leave `signals` and `user.segment` out
 of their payload. In per-shopper mode, you also need to leave out

@@ -33,6 +33,9 @@ jobs:
         working-directory: packages/core
 
       - run: npm publish --dry-run --access public
+        working-directory: packages/openai
+
+      - run: npm publish --dry-run --access public
         working-directory: packages/react
 
       - run: npm publish --dry-run --access public

@@ -24,7 +24,7 @@ npm install @rudra-js/anthropic@latest @rudra-js/core@latest @rudra-js/attested@
 
 You will need this command in a new app and in an app that already uses
 rudra-js. You will also need this command to upgrade. If your app has
-`@rudra-js/react`, you will need to add it to the command with `@latest` too. If
+`@rudra-js/react` or `@rudra-js/openai`, you will need to add it to the command with `@latest` too. If
 your app has `@rudra-js/a2ui`, use the install line in that package's README
 instead. That line also names the A2UI packages at the exact versions to use.
 

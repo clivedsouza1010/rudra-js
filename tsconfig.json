@@ -11,6 +11,9 @@
       "path": "packages/anthropic"
     },
     {
+      "path": "packages/openai"
+    },
+    {
       "path": "packages/attested"
     },
     {

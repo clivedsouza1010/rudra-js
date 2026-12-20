@@ -28,7 +28,7 @@ release, along with a CHANGELOG entry and a new install line:
   return type of `createRudraRecommendationsComponent`
 
 Everything else in the package is under semver. If A2UI forces a break that can't be absorbed by a
-minor, all five packages will move to the next major together. You can read the full policy in
+minor, all six packages will move to the next major together. You can read the full policy in
 [VERSIONING.md](https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md).
 
 ## Install
@@ -38,8 +38,8 @@ npm install --prefer-dedupe @rudra-js/a2ui@latest @rudra-js/core@latest @rudra-j
 ```
 
 You will need this command to install and also to upgrade, whether or not your app already uses
-rudra-js or A2UI. Any app that has `@rudra-js/anthropic` will also need to add
-`@rudra-js/anthropic@latest` to this command.
+rudra-js or A2UI. Any app that has `@rudra-js/anthropic` or `@rudra-js/openai` will also need to
+add it to this command, with `@latest`.
 
 All three `@a2ui` versions are exact on purpose. `@a2ui/react` 0.17.1 needs `@a2ui/web_core` 0.18,
 which this package doesn't support yet. If you ask for `@a2ui/react@0.17`, npm will install 0.17.1
@@ -242,7 +242,8 @@ your server has no React, it only needs these:
 npm install @rudra-js/a2ui@latest @rudra-js/core@latest @rudra-js/attested@latest @a2ui/web_core@0.17
 ```
 
-If your server has `@rudra-js/anthropic`, add `@rudra-js/anthropic@latest` to that command too.
+If your server has `@rudra-js/anthropic` or `@rudra-js/openai`, add it to that command too, with
+`@latest`.
 
 ```ts
 import { buildRecommendationMessages, type RecommendationResult } from '@rudra-js/a2ui/server';

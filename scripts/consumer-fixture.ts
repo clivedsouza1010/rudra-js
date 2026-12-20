@@ -15,6 +15,7 @@ import {
   type ProductLookup,
 } from '@rudra-js/react';
 import { createAnthropicProvider } from '@rudra-js/anthropic';
+import { createOpenAIProvider } from '@rudra-js/openai';
 import { verify, type Facts } from '@rudra-js/attested';
 import type { RudraRecommendationsOptions } from '@rudra-js/a2ui';
 import {
@@ -131,6 +132,15 @@ const anthropicProvider = createAnthropicProvider({
 });
 if (typeof anthropicProvider.name !== 'string' || typeof anthropicProvider.model !== 'string') {
   throw new Error('@rudra-js/anthropic provider has no name/model strings');
+}
+
+const openaiProvider = createOpenAIProvider({
+  apiKey: 'not-a-real-key',
+  model: 'gpt-5.5',
+  fetch: async () => new Response('{}'),
+});
+if (typeof openaiProvider.name !== 'string' || typeof openaiProvider.model !== 'string') {
+  throw new Error('@rudra-js/openai provider has no name/model strings');
 }
 
 const facts: Facts = { values: [174] };
