@@ -1,34 +1,34 @@
 # @rudra-js/a2ui
 
 This package is part of [rudra-js](https://rudrajs.com), an open-source TypeScript library (MIT)
-that you can install from npm. rudra-js uses a language model to design one product-recommendation
-block for a page of your shop. The model picks the layout and writes the words. After rudra-js
-checks the model's answer against your products, React renders the block with your own titles and
-prices. rudra-js is not a hosted platform, a visual or low-code app builder, or a workspace you sign
-up for.
+that you can install from npm. rudra-js uses a language model to design a single
+product-recommendation block for a page of your shop. The model picks the layout and writes the
+words. After rudra-js checks the model's answer against your products, React renders the block with
+your own titles and prices. rudra-js is not a hosted platform. It is also not a visual or low-code
+app builder, or a workspace to sign up for.
 
 You can use this package to let an [A2UI](https://a2ui.org) agent put the block into the interfaces
-that it builds. This package adds a single component, `RudraRecommendations`, to the catalog your
+that it builds. The package adds a single component, `RudraRecommendations`, to the catalog your
 A2UI renderer draws from. Your agent places the component and passes hints about what the shopper is
-looking at. It's still up to your server to pick the products and build the block with
-`@rudra-js/core`. To render the block in the browser, this package uses `@rudra-js/react`. For
-Flutter, Angular or any other renderer, your server can send the block as A2UI messages instead (see
+looking at. Picking the products and building the block with `@rudra-js/core` is still up to your
+server. In the browser, this package renders the block with `@rudra-js/react`. For Flutter, Angular
+or any other renderer, your server can send the block as A2UI messages instead (see
 [Flutter, Angular and other renderers](#flutter-angular-and-other-renderers)).
 
 This package works with version 0.9 of the A2UI protocol and uses `@a2ui/react` and `@a2ui/web_core`
 0.17.0.
 
-These parts follow A2UI, not semver. When they change, it's in a minor release, with a CHANGELOG entry
-and a new install line:
+These parts of the package follow A2UI and not semver. Any change to them will come in a minor
+release, along with a CHANGELOG entry and a new install line:
 
 - the `@a2ui/*` peer range
 - the A2UI protocol version and the message shape `buildRecommendationMessages` emits (`version`,
   the default `catalogId` and the `A2uiMessage[]` return type)
-- the A2UI and zod 3 types reachable from `rudraRecommendationsApi.schema` and from
-  `createRudraRecommendationsComponent`'s return type
+- the A2UI and zod 3 types that can be reached from `rudraRecommendationsApi.schema` and from the
+  return type of `createRudraRecommendationsComponent`
 
-Everything else in this package is under semver. If A2UI forces a break that a minor can't absorb,
-all five packages move to the next major together. The full policy is in
+Everything else in the package is under semver. If A2UI forces a break that can't be absorbed by a
+minor, all five packages will move to the next major together. You can read the full policy in
 [VERSIONING.md](https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md).
 
 ## Install
@@ -37,51 +37,50 @@ all five packages move to the next major together. The full policy is in
 npm install --prefer-dedupe @rudra-js/a2ui@latest @rudra-js/core@latest @rudra-js/react@latest @rudra-js/attested@latest @a2ui/react@0.17.0 @a2ui/web_core@0.17.0 @a2ui/markdown-it@0.2.5 react react-dom
 ```
 
-To install and also to upgrade, you will need to use this same command. It doesn't matter if your
-app already uses rudra-js or A2UI.
-Any app that has `@rudra-js/anthropic` will also need to add `@rudra-js/anthropic@latest` to this
-command.
+You will need this command to install and also to upgrade, whether or not your app already uses
+rudra-js or A2UI. Any app that has `@rudra-js/anthropic` will also need to add
+`@rudra-js/anthropic@latest` to this command.
 
-The three `@a2ui` versions are exact on purpose. `@a2ui/react` 0.17.1 needs `@a2ui/web_core` 0.18,
-which this package doesn't support yet. With `@a2ui/react@0.17`, npm installs 0.17.1 with its own
-copy of web_core 0.18 next to your 0.17. A `Column` then renders none of its children, so a block
-inside one never shows, and a `Text` shows `[object Object]` in place of its words. Run
-`npm ls @a2ui/web_core` to check: it should list 0.17.0 only. If an earlier install left a 0.18
-copy, `--prefer-dedupe` removes it.
+All three `@a2ui` versions are exact on purpose. `@a2ui/react` 0.17.1 needs `@a2ui/web_core` 0.18,
+which this package doesn't support yet. If you ask for `@a2ui/react@0.17`, npm will install 0.17.1
+with its own copy of web_core 0.18, next to your 0.17. With that install, a block placed inside a
+`Column` will never be shown, because none of the column's children are rendered. A `Text` will show
+`[object Object]` in place of its words. Run `npm ls @a2ui/web_core` to check: it should only list
+0.17.0. Any 0.18 copy left behind by an earlier install will be removed by `--prefer-dedupe`.
 
-`@a2ui/markdown-it` is on the line because `@a2ui/react` 0.17.0 depends on it, and its latest
-release, 0.2.6, wants web_core 0.18. Without 0.2.5 on the line, npm warns about a conflicting peer
-and `npm ls @a2ui/web_core` reports the tree as invalid.
+`@a2ui/markdown-it` is on the line because `@a2ui/react` 0.17.0 depends on it and the latest
+markdown-it release, 0.2.6, wants web_core 0.18. Without 0.2.5 on the line, npm will warn about a
+conflicting peer and `npm ls @a2ui/web_core` will report the tree as invalid.
 
-Each time you run the line, npm saves all three with a `^`. Take it off afterwards. Otherwise
-`npm update` stops with `ERESOLVE`, and so does an install without your lockfile:
+Each time you run the line, npm saves all three with a `^`. If it stays, both `npm update` and an
+install without your lockfile will stop with `ERESOLVE`. You have to take it off afterwards:
 
 ```sh
 npm pkg set dependencies.@a2ui/react=0.17.0 dependencies.@a2ui/web_core=0.17.0 dependencies.@a2ui/markdown-it=0.2.5
 ```
 
 All the `@rudra-js` packages are released together. For each package, the peer range for the others
-starts at the minor of that package. For a package name with no version, npm will stay inside the
-range in your `package.json`, so a `^1` range never crosses a major. Without `@latest`, a package
-left on an old major, or a core pinned to an exact version, can give you an `ERESOLVE`. With no
-version on `react` and `react-dom`, npm and pnpm will keep a React 18 app on 18.
+starts at the minor of that package. If a package name has no version, npm will stay inside the
+range in your `package.json`. That's why a `^1` range never crosses a major. Without `@latest`, you
+can get an `ERESOLVE` from a package left on an old major or from a core pinned to an exact version.
+Without a version on `react` and `react-dom`, npm and pnpm will keep a React 18 app on 18.
 
 Because everything except zod is a peer dependency, your app holds a single copy of each. On npm and
 pnpm, `@rudra-js/core`, `@rudra-js/attested` and `@a2ui/web_core` will be installed for you, but not
 `@a2ui/react`, `@rudra-js/react` or `react`. React can be left out on a server that only builds
 [messages for other renderers](#flutter-angular-and-other-renderers), since those three are
 optional. But those three have to stay in the command for the browser component to load. List the
-rest anyway, because your code imports most of these itself.
-With pnpm your code can only import the packages your `package.json` names. You will need the whole
-list on Yarn because it doesn't install peers. It will also move a name with no version to its
-latest release. So if your app already has React, leave out `react` and `react-dom` on Yarn. On
-pnpm and Yarn, leave out `--prefer-dedupe`. It's an npm flag, and both refuse it. On pnpm, read
+rest anyway, because your code imports most of these itself. With pnpm, your code can only import
+the packages named in your `package.json`. You will need the whole list on Yarn because it doesn't
+install peers. It will also move a name with no version to its latest release. So if your app
+already has React, leave `react` and `react-dom` out of the command on Yarn. On pnpm and Yarn, you
+have to leave out `--prefer-dedupe`. It's an npm flag that both of them refuse. On pnpm, read
 [zod](#zod) first.
 
-A2UI's type declarations will fail to typecheck if you don't keep `skipLibCheck: true` in your
-`tsconfig.json`. They need `"dom"` in `lib`. Two of their imports will also be refused by `nodenext`
-because these have no file extension. With `exactOptionalPropertyTypes`, their `A2uiRpcError` class
-also doesn't match the class it extends.
+A2UI's type declarations will fail to typecheck unless you keep `skipLibCheck: true` in your
+`tsconfig.json`. They need `"dom"` in `lib`. Two of their imports are also refused by `nodenext`
+because they have no file extension. With `exactOptionalPropertyTypes` on, their `A2uiRpcError`
+class also fails to match the class it extends.
 
 ## Three pieces
 
@@ -105,17 +104,17 @@ export const agentCatalog = new Catalog(
 );
 ```
 
-You will see a "Recursive reference detected" warning per hint from the first `toJson()` call. It's
-harmless.
+You'll get a "Recursive reference detected" warning for each hint from the first `toJson()` call.
+It's harmless.
 
 ### Your endpoint
 
 `shopperFor` and `candidatesFor` stand in for the session and catalog code you already have. You
-will need to pass your own provider, because `provider: null` calls no model.
+will have to pass in a provider of your own, because `provider: null` calls no model.
 
-By default `generation` is `'cohort'`. This shares a single block design between shoppers who look
-alike. In that mode the model never sees `searchQuery`. For the agent's search to matter, you need
-`generation: 'per-shopper'`.
+By default `generation` is `'cohort'`. This mode shares a single block design between shoppers who
+look alike. It also never shows `searchQuery` to the model. For the agent's search to matter, you
+will need `generation: 'per-shopper'`.
 
 ```ts
 import { createComponentGenerator, parseTrackingInput } from '@rudra-js/core';
@@ -273,8 +272,8 @@ explains.
 - These messages will create the surface named `surfaceId` and then fill it. To show a new block
   there, first send `deleteSurface` for this surface. You will get no messages if nothing in the
   block can be shown.
-- Grids and carousels show two cards to a row, because the basic catalog can't fit cards to the
-  screen and its `List` doesn't scroll on all renderers.
+- Grids and carousels are laid out two cards to a row because the basic catalog can't fit cards to
+  the screen and its `List` doesn't scroll on all renderers.
 - Each product card is a button to open the product's page. By default `hrefForSku` builds the link
   as `/product/<sku>`. `shopUrl` will resolve this link and any relative image URL, because a native
   app has no page to resolve them against. If the image URL of a product is empty or only spaces, no
@@ -282,13 +281,14 @@ explains.
   `https` will also throw.
 - Featured cards look like any other card and banners look the same in all tones, because the basic
   catalog has no styles for them. As nothing carries the `data-rudra-*` attributes your analytics
-  can read from the React block, you will need to add a query parameter in `hrefForSku` to count clicks.
+  can read from the React block, you will need to add a query parameter in `hrefForSku` to count
+  clicks.
 - Prices are formatted on your server for `locale`. If you leave it out, they will use the default
   locale of the server and not the shopper's. You can also pass `formatPrice` and
   `formatBundlePrice` to format prices yourself.
-- All text uses a heading or caption style and never body, because the web renderers only read body
-  text as Markdown. Flutter's `genui` and the A2UI SwiftUI renderer read all styles as Markdown, as
-  the
+- All of the text uses a heading or caption style and never body, because the web renderers only
+  read body text as Markdown. Flutter's `genui` and the A2UI SwiftUI renderer read all styles as
+  Markdown, as the
   [A2UI guide](https://github.com/a2ui-project/a2ui/blob/main/specification/v0_9_1/docs/basic_catalog_implementation_guide.md)
   asks. So square brackets become parentheses, while `<` and `>` become `‹` and `›`. Line breaks
   also become spaces. No text can load an image. Only a bare web address or email address can show

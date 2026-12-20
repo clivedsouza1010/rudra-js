@@ -15,9 +15,9 @@ All the components are just plain functions with no hooks, state or effects. The
 - in a client-rendered app
 - as Server Components, where supported (like the Next.js App Router)
 
-Server-rendered recommendations will be in the first HTML response and won't need any client
-JavaScript. They don't show up late like a client-fetched recommendation rail. Crawlers that don't
-run JavaScript will also see them.
+When the recommendations are rendered on the server, they will be part of the first HTML response
+and won't need any client JavaScript. Unlike a client-fetched recommendation rail, they don't show
+up late. Crawlers that don't run JavaScript will also see them.
 
 You can read more about [`RudraComponent`](https://rudrajs.com/reference/react/RudraComponent) and
 [`extendRegistry`](https://rudrajs.com/reference/react/extendRegistry) on rudrajs.com.
@@ -31,15 +31,16 @@ npm install @rudra-js/react@latest @rudra-js/core@latest @rudra-js/attested@late
 You will need to use this same command to install or to upgrade, even if your app already uses
 rudra-js.
 
-- For an app with `@rudra-js/anthropic`, you have to add it to the command with `@latest` too.
-- For an app with `@rudra-js/a2ui`, you have to use the install line in that package's README
-  instead. It also names the A2UI packages, at the exact versions to use.
+- If your app also uses `@rudra-js/anthropic`, you have to add it to the command as well, with
+  `@latest`.
+- If your app uses `@rudra-js/a2ui`, you have to use the install line from that package's README
+  instead. That line names the A2UI packages too, at the exact versions to use.
 
-You have to keep `@latest` on all the `@rudra-js` packages. These packages are published together.
-For each package, the peer ranges on the others start at its own minor. With just a bare name, npm
-stays inside the range in your `package.json`, so a `^1` range never crosses a major. Without
-`@latest`, a package left on an old major, or a core pinned to an exact version, can give you an
-`ERESOLVE`.
+You have to keep `@latest` on all of the `@rudra-js` packages. They are published together. For each
+package, the peer ranges on the others start at its own minor. If you give npm a bare name, it will
+stay inside the range that is in your `package.json`. This means a `^1` range never crosses a major.
+Leave out `@latest` and you can get an `ERESOLVE` from a package left on an old major, or from a
+core pinned to an exact version.
 
 You need to leave `react` and `react-dom` without a version. It's how npm and pnpm keep a React 18
 app on 18. But do name both, because npm will then move each to the newest release in its range. In
@@ -81,37 +82,37 @@ those picks itself. In both modes, it's the model that chooses the product a her
 full split, see
 [What the model decides, by mode](https://github.com/clivedsouza1010/rudra-js/tree/main/packages/core#what-the-model-decides-by-mode).
 
-There is no field in the spec for a title, a price, an image or a URL. Instead, the component will
-look up each product in `products` by a SKU that core has already checked.
+The spec has no field for a title, a price, an image or a URL. The component looks each product up
+in `products` instead, by a SKU that core has already checked.
 
-**Validate `products` with `productSchema` from `@rudra-js/core`**. It's the same schema that the
-candidate products you sent to core have already passed. This prop is a second way for data to reach
-the page. Validate with the same core version that parsed the candidates, because an older
-`productSchema` rejects a field added later, such as `itemGroupId`.
+**Validate `products` with `productSchema` from `@rudra-js/core`**. The candidate products you sent
+to core have already passed this schema. But this prop is a second way for data to get to the page.
+Validate it with the same version of core that parsed the candidates, because an older
+`productSchema` will reject a field that was added later, such as `itemGroupId`.
 
-`imageUrl` will end up in an `<img src>`. `productSchema` rejects a protocol-relative URL such as
-`//evil.example/pixel.png`. It also rejects a `data:` URL. Because it reads a path the way a browser
-does, it will also reject `/\evil.example/pixel.png` and the same trick written with a tab or a
-newline in it. In a browser, all of these resolve to someone else's host. React will block a
-`javascript:` URL on its own, but none of these.
+`imageUrl` ends up in an `<img src>`. `productSchema` rejects a protocol-relative URL such as
+`//evil.example/pixel.png`. It will also reject a `data:` URL. Because the schema reads a path the
+way a browser does, it will also reject `/\evil.example/pixel.png` and the same trick written with a
+tab or a newline in it. In a browser, all of these resolve to someone else's host. React blocks a
+`javascript:` URL by itself, but it won't block any of these.
 
-If a price isn't a finite number, rendering will throw an error.
+Rendering will throw an error if a price isn't a finite number.
 
-Any row with `isInStock: false` counts as a row that isn't there. Its cards are dropped. If a hero
-names it, the hero will lose its link. If a bundle has it as a member, the bundle will disappear.
-Custom renderers see it the same way, because `context.products.get` returns `undefined` for it.
-Core will only name products that were in stock in the data you sent it. But this catalog is read
-later, so it may be the fresher of the two.
+Any row with `isInStock: false` will be treated as if it isn't there. Its cards will be dropped. A
+hero that names it will lose its link. A bundle that has it as a member will disappear. Custom
+renderers see it the same way, because `context.products.get` returns `undefined` for it. Core will
+only name products that were in stock in the data you sent it. But because this catalog is read
+later, it may be the fresher of the two.
 
 ## Styling
 
-This package doesn't ship any CSS. Without styles, the block will render as a single run-on line.
-All of the card elements are inline. This means a card's parts sit on a single line with spaces in
-between. There is nothing to separate a card from the next. You style it from there.
+There is no CSS in this package. Without styles, the block will render as a single run-on line. All
+of the card elements are inline. This means the parts of a card will sit on a single line with
+spaces in between. There is nothing to separate a card from the next. You style it from there.
 
-For a working stylesheet, see `examples/demo/public/demo-styles.css`. It uses just the classes and
-attributes in the tables below. You can copy it as a starting point. It isn't a supported API
-though. The demo applies it by default. You can use `?styles=off` to see the raw markup.
+For a working stylesheet, see `examples/demo/public/demo-styles.css`. It only uses the classes and
+attributes listed in the tables below. It can be copied as a starting point, but it isn't a
+supported API. The demo applies it by default. If you add `?styles=off`, you can see the raw markup.
 
 All of the elements the component renders have a class. Here is the full list:
 
@@ -129,30 +130,31 @@ All of the elements the component renders have a class. Here is the full list:
 A few notes on those:
 
 - `.rudra__rationale` appears only under `hasDiagnostics`.
-- `.rudra-bundle__label` holds your name for the set. It will only show up for a bundle you gave a
-  `label`.
-- Your `className` will be added alongside `rudra`, never in place of it, to keep the child classes
+- `.rudra-bundle__label` holds your name for the set. It's only there for a bundle you gave a
+  `label` to.
+- Your `className` will be added next to `rudra`, never in place of it, to keep the child classes
   working.
-- `.rudra-carousel__track` is meant to scroll horizontally, so give it `overflow-x: auto`. There is
-  no JavaScript to scroll it for you.
-- `.rudra-card--featured` is applied alongside `.rudra-card`. Write the `.rudra-card--featured { ... }`
-  rule after the base rule to layer it on top.
+- `.rudra-carousel__track` is meant to be scrolled horizontally. That is why it needs
+  `overflow-x: auto`. There is no JavaScript to scroll it for you.
+- `.rudra-card--featured` is applied alongside `.rudra-card`. To layer it on top, write the
+  `.rudra-card--featured { ... }` rule after the base rule.
 
-`.rudra-banner__cta` and `.rudra-bundle__cta` are plain text. They are not links or buttons. Don't
+`.rudra-banner__cta` and `.rudra-bundle__cta` are plain text. They aren't links or buttons. Don't
 style them as buttons unless a renderer of your own wraps them in one. For the hero, the call to
 action sits inside the product link. This means the hero's call to action is clickable.
 
 All of the cards in a carousel are links. If you tab from card to card, the track will scroll. This
 way you can use the carousel by keyboard, even with the scrollbar hidden.
 
-Class names and `data-rudra-*` names are covered by semver, and each class stays inside its block's
-root class. `data-rudra-degraded` can gain values in a minor. Tags, heading levels, nesting and whitespace can change in a minor, with a CHANGELOG
-note. See [VERSIONING.md](https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md).
+Class names and `data-rudra-*` names are covered by semver. Classes will also stay inside the root
+class of their block. `data-rudra-degraded` can gain values in a minor. Tags, heading levels,
+nesting and whitespace can also change in a minor, with a CHANGELOG note. See
+[VERSIONING.md](https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md).
 
 ### Attributes
 
-In the markup you will also find the model's decisions. You can use these attributes for styling or
-analytics.
+You will also find the model's decisions in the markup, as attributes that can be used for styling
+or for analytics.
 
 | Attribute                | On                             | Value                                                      |
 | ------------------------ | ------------------------------ | ---------------------------------------------------------- |
@@ -165,7 +167,7 @@ analytics.
 | `data-rudra-basis`       | a card                         | Why the product was picked: `most_viewed`, `popular`, …    |
 
 `data-rudra-source` is always there. This lets you read the cache hit rate and the fallback share
-directly from a rendered page. Anything more specific will only appear under `hasDiagnostics`,
+straight from a rendered page. Anything more specific is only added if you set `hasDiagnostics`,
 because it tells a visitor what you run and when it's failing:
 
 | Attribute               | On          | Value                                                                                                                                |
@@ -177,8 +179,8 @@ because it tells a visitor what you run and when it's failing:
 
 ## Replacing a renderer
 
-You can swap any block's renderer for a component from your design system. Only the drawing changes.
-Neither the spec nor the block kinds the model picks from will change.
+You can swap any block's renderer for a component from your design system. Only the drawing will
+change. The spec and the block kinds the model picks from will stay as they are.
 
 ```tsx
 import { RudraComponent, extendRegistry } from '@rudra-js/react';
@@ -191,9 +193,9 @@ const registry = extendRegistry({
 ```
 
 If a grid, carousel or bundle block has nothing left in your catalog, it will be dropped before any
-renderer runs, yours or ours. But the rest of the blocks will still render. Banner and copy blocks
-will always reach the renderer because they don't depend on the catalog. Heroes without a headline
-or body will need an in-stock SKU in your catalog to get there.
+renderer runs, yours or ours. The rest of the blocks will be rendered as usual. Banner and copy
+blocks will always reach the renderer because they don't depend on the catalog. Heroes without a
+headline or body will need an in-stock SKU in your catalog to get there.
 
 ## Props
 
@@ -213,45 +215,46 @@ or body will need an in-stock SKU in your catalog to get there.
 ### What `products` may be
 
 `products` has to be a list of products, or anything keyed by SKU that answers `get(sku)` and
-`has(sku)`. This means you can use a `Map` or your own index. The renderers will only ever call
-`get`. `has` is how the component tells a keyed catalog from a list. If your catalog is too big to
-copy into a `Map` on every request, pass a view of your store instead. A keyed catalog is typed
-`ProductLookup`: `get(sku)` returns a `Product` or `undefined`, and `has(sku)` returns a boolean.
-Any object with those two methods type-checks with no cast.
+`has(sku)`. This means you can use a `Map`, or some index of your own. The renderers will only ever
+call `get`. The component uses `has` to tell a keyed catalog from a list. If your catalog is too big
+to copy into a `Map` on every request, pass a view of your store instead. A keyed catalog is typed
+`ProductLookup`. Its `get(sku)` returns a `Product` or `undefined` and its `has(sku)` returns a
+boolean. Any object with those two methods will type-check with no cast.
 
 You can also pass a `Map` from a worker or a `node:vm` sandbox, even though it fails
 `instanceof Map`.
 
-Anything that is neither a list nor keyed will be refused right away, with an error that names the
-prop. This covers a `Set` of products, a plain object or a `Map` that has been through JSON.
+Anything that's neither a list nor keyed will be refused right away, with an error that names the
+prop. That includes a `Set` of products, a plain object and a `Map` that has been through JSON.
 
-If there's nothing left to show, the component will render nothing at all. This covers a spec with
-no blocks. It also covers a spec whose products have all left your catalog since it was generated.
+If there is nothing left to show, the component will render nothing at all. This is the case for a
+spec that has no blocks. It's also the case for a spec whose products have all left your catalog
+since it was generated.
 
 ### What `bundles` is
 
-`bundles` is a list of the sets your shop sells together, just like `products` is your catalog. As
-for the model, it will only ask for a bundle block. It never invents a set and it never sees a
-price.
+Just as `products` is your catalog, `bundles` is a list of the sets your shop sells together. As for
+the model, it will only ask for a bundle block. It never makes up a set. It never sees a price
+either.
 
 You offer the sets, but it's core that picks which set fills each bundle block. It does this as the
-page is served, after the spec was generated. It goes by what this shopper has in their basket, has
-looked at or is browsing right now. After this, the spec will carry the id of the set core picked.
-You supply the rest with this prop (the set's members, its price, the currency of that price and
-your name for it) to give the component something to draw.
+page is served, after the spec has been generated. Core goes by what this shopper has in their
+basket, has looked at or is browsing right now. After that, the spec will carry the id of the set
+core picked. You supply the rest with this prop (the set's members, its price, the currency of that
+price and your name for it) to give the component something to draw.
 
 **Validate `bundles` with `bundleSchema` from `@rudra-js/core` and pass the same list you sent to
 `parseTrackingInput`.** It's the list core checked before it picked a set:
 
 - every member is in stock
-- no member is one the shopper disliked
+- no member is a product the shopper disliked
 - no member is the product the shopper is viewing
 - no product shows up twice
 - the whole set fits in what's left of `context.maxItems`, the most products the component may show
 
-After that, core will only give the renderer the id it chose. If you pass a stale or different list
-here, you'll draw a set that none of those checks saw, under an id that was checked against another
-list.
+After this, core will give the renderer just the id that it chose. If you pass a stale or different
+list here, you'll be drawing a set that none of those checks saw, under an id that was checked
+against another list.
 
 ## Licence
 
