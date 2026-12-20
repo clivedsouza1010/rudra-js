@@ -378,18 +378,24 @@ describe('when the vendor answers with an error', () => {
 });
 
 describe('when the call never reaches the vendor', () => {
-  it('names the transport fault instead of reporting a bare fetch failure', async () => {
+  it('names the transport fault and drops the fetch error, which can quote a redirect', async () => {
     const provider = createOpenAIProvider({
       apiKey: 'k',
       model: MODEL,
       fetch: async () => {
         throw Object.assign(new TypeError('fetch failed'), {
-          cause: Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }),
+          cause: Object.assign(new TypeError('Invalid URL'), {
+            code: 'ERR_INVALID_URL',
+            input: 'http://[SHOPPER-SEARCH-TERM',
+          }),
         });
       },
     });
 
-    await expect(provider.generate(request())).rejects.toThrow(/did not answer: ECONNREFUSED/);
+    const error = await provider.generate(request()).catch((caught: unknown) => caught);
+
+    expect(String(error)).toBe('Error: openai did not answer: ERR_INVALID_URL');
+    expect(inspect(error, { depth: 10 })).not.toContain('SHOPPER');
   });
 
   it('names a timeout of its own fetch in words, not by its legacy number', async () => {

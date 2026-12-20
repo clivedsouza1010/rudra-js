@@ -76,7 +76,9 @@ export async function send(call: typeof globalThis.fetch, url: string, init: Req
     return await call(url, init);
   } catch (error) {
     if (init.signal?.aborted) throw error;
-    throw new Error(`openai did not answer: ${transportFault(error)}`, { cause: error });
+    // No cause: the fetch error can quote a redirect's Location header.
+    // oxlint-disable-next-line preserve-caught-error
+    throw new Error(`openai did not answer: ${transportFault(error)}`);
   }
 }
 
