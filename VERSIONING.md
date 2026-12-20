@@ -13,8 +13,9 @@ semver, apart from the A2UI-facing parts of a2ui below.
 - Documented defaults of core and react: generator options, input defaults, cache `ttlMs` and
   `maxEntries`, render props. Anthropic's `maxTokens` default is also covered. Anthropic's
   `thinking: { type: 'disabled' }` default will only be changed once none of the live models accept
-  it. That change will get a CHANGELOG entry. OpenAI's `maxTokens`, `store: false` and strict
-  `responseFormat: 'json_schema'` defaults are covered too, and so is the rule that it sends no `reasoning_effort` unless you set one.
+  it. That change will get a CHANGELOG entry. OpenAI's `maxTokens` and
+  `store: false` defaults are covered too, and so are its strict `json_schema` request and the rule
+  that it sends no `reasoning_effort` unless you set one.
 - Inputs. Minors will not start to refuse any payload, spec, prop or option that 1.x accepted at
   runtime, unless that exact input already made the same call throw. "At runtime" matters to
   plain-JS callers because they don't get the types. `FIELD_LIMITS` caps can be raised in a minor

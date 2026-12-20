@@ -222,10 +222,8 @@ the six checks a pull request runs (build included). After that it publishes `@r
 `npm publish --provenance`.
 
 `@rudra-js/openai` isn't in that list yet. It needs a placeholder published by hand and a trusted
-publisher first (see [What publishing is bound to](#what-publishing-is-bound-to)), then a step right after core, its
-only peer. Until then a tag skips it, but bump its version with the others. In the pull request that
-adds the step, drop the "Not on npm yet" notes from the root README's package table and the top of
-`packages/openai/README.md`.
+publisher first (see [What publishing is bound to](#what-publishing-is-bound-to)). The pull request
+that adds its step also drops the "Not on npm yet" notes.
 
 That's the order an install can satisfy. `@rudra-js/attested` has to go first, because it depends on
 nothing and core declares it as a peer. Core has to be published ahead of react and anthropic,

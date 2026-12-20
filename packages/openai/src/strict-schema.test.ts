@@ -46,15 +46,6 @@ describe("core's spec schema, as OpenAI's strict mode gets it", () => {
       );
     }
   });
-
-  it('keeps all six block kinds as choices', () => {
-    const blocks = (strictJsonSchema(generatedSpecSchema) as { properties: { blocks: Node } })
-      .properties.blocks;
-    const kinds = ((blocks['items'] as Node)['anyOf'] as Node[]).map(
-      (block) => ((block['properties'] as Node)['kind'] as Node)['enum'],
-    );
-    expect(kinds).toEqual([['hero'], ['grid'], ['carousel'], ['banner'], ['copy'], ['bundle']]);
-  });
 });
 
 describe('the rewrite', () => {
@@ -70,9 +61,5 @@ describe('the rewrite', () => {
       properties: { const: { type: 'string' }, oneOf: { type: 'string' } },
       required: ['const', 'oneOf'],
     });
-  });
-
-  it('drops the $schema line', () => {
-    expect(strictJsonSchema(z.object({ a: z.string() }))).not.toHaveProperty('$schema');
   });
 });

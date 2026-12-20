@@ -2,8 +2,8 @@ import { z } from 'zod';
 
 type Schema = { [key: string]: unknown };
 
-// OpenAI's strict mode rejects oneOf. const and $schema aren't on the lists OpenAI and Groq
-// document, so they become a one-value enum and nothing.
+// io: 'output' closes every object, which strict mode needs. Strict mode also rejects oneOf.
+// const and $schema aren't on the documented lists, so they become a one-value enum and nothing.
 export function strictJsonSchema(schema: z.ZodType): Schema {
   const { $schema: _dialect, ...rest } = z.toJSONSchema(schema, { io: 'output' }) as Schema;
   return rewrite(rest);

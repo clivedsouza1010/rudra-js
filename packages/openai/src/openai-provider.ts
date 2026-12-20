@@ -6,31 +6,25 @@ import type {
 } from '@rudra-js/core';
 import { strictJsonSchema } from './strict-schema.js';
 
-export type ReasoningEffort = 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
-
 export interface OpenAIProviderOptions {
   apiKey: string;
   model: string;
   baseUrl?: string;
   maxTokens?: number;
-  reasoningEffort?: ReasoningEffort;
-  responseFormat?: 'json_schema' | 'json_object';
-  store?: boolean | null;
+  reasoningEffort?: string;
+  store?: boolean;
   headers?: Record<string, string>;
   fetch?: typeof globalThis.fetch;
 }
 
-const SCHEMA_NAME = 'component_spec';
-
+// Typed for reading only: the body is whatever the server sent, so every field goes through ?.
 interface ChatReply {
-  choices?: unknown;
-  error?: unknown;
-  usage?: Record<string, unknown>;
-}
-
-interface Choice {
-  finish_reason?: unknown;
-  message?: { content?: unknown; refusal?: unknown };
+  choices?: { finish_reason?: unknown; message?: { content?: unknown; refusal?: unknown } }[];
+  usage?: {
+    prompt_tokens?: unknown;
+    completion_tokens?: unknown;
+    prompt_tokens_details?: { cached_tokens?: unknown; cache_write_tokens?: unknown } | null;
+  };
 }
 
 function describeShape(input: unknown): string {
@@ -38,13 +32,14 @@ function describeShape(input: unknown): string {
   if (Array.isArray(input)) return `an array of ${input.length}`;
   if (typeof input !== 'object') return typeof input;
 
-  // Counts the keys without naming them: outside strict mode they're free model text.
+  // Counts the keys without naming them: if the server doesn't enforce the schema, they're model text.
   const count = Object.keys(input).length;
   return count === 0
     ? 'an empty object'
     : `an object with ${count} ${count === 1 ? 'key' : 'keys'}`;
 }
 
+// Some models wrap the spec in one key when the server doesn't enforce the schema.
 function unwrapSingleKey(input: unknown): unknown {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) return undefined;
   const values = Object.values(input);
@@ -68,16 +63,20 @@ export function createOpenAIProvider(options: OpenAIProviderOptions): ComponentP
       `maxTokens must be a whole number of at least 1, received ${received}${hint}`,
     );
   }
-  const responseFormat = options.responseFormat ?? 'json_schema';
-  if (responseFormat !== 'json_schema' && responseFormat !== 'json_object') {
-    throw new TypeError(
-      `responseFormat must be 'json_schema' or 'json_object', received ${JSON.stringify(responseFormat)}`,
-    );
+
+  let baseUrl = options.baseUrl ?? 'https://api.openai.com/v1';
+  while (baseUrl.endsWith('/')) baseUrl = baseUrl.slice(0, -1);
+  // fetch's error quotes a URL it can't use, password included, so a bad one is refused here.
+  const url = URL.parse(baseUrl);
+  if (url?.protocol !== 'http:' && url?.protocol !== 'https:') {
+    throw new TypeError('baseUrl must be an absolute http or https URL');
   }
-  const store = options.store === undefined ? false : options.store;
+  if (url.username || url.password) {
+    throw new TypeError('baseUrl must not hold a user name or password');
+  }
+
   const headers = buildHeaders(options);
   const call = options.fetch ?? globalThis.fetch;
-  const baseUrl = checkBaseUrl(options.baseUrl ?? 'https://api.openai.com/v1');
 
   return {
     name: 'openai',
@@ -86,28 +85,24 @@ export function createOpenAIProvider(options: OpenAIProviderOptions): ComponentP
     async generate(request: ProviderRequest): Promise<ProviderResult> {
       request.signal.throwIfAborted();
 
-      const schema = strictJsonSchema(request.schema);
-      const strict = responseFormat === 'json_schema';
       const body = {
         model,
-        // One system message: some chat templates reject a second one.
         messages: [
-          {
-            role: 'system',
-            content: strict
-              ? request.system
-              : `${request.system}\n\nReturn one JSON object that matches this JSON Schema, and nothing else:\n${JSON.stringify(schema)}`,
-          },
+          { role: 'system', content: request.system },
           { role: 'user', content: request.user },
         ],
-        response_format: strict
-          ? { type: 'json_schema', json_schema: { name: SCHEMA_NAME, strict: true, schema } }
-          : { type: 'json_object' },
+        response_format: {
+          type: 'json_schema',
+          json_schema: {
+            name: 'component_spec',
+            strict: true,
+            schema: strictJsonSchema(request.schema),
+          },
+        },
         max_completion_tokens: maxTokens,
-        ...(options.reasoningEffort === undefined
-          ? {}
-          : { reasoning_effort: options.reasoningEffort }),
-        ...(store === null ? {} : { store }),
+        // JSON.stringify leaves this out when it's unset.
+        reasoning_effort: options.reasoningEffort,
+        store: options.store ?? false,
       };
 
       const response = await send(call, `${baseUrl}/chat/completions`, {
@@ -119,132 +114,75 @@ export function createOpenAIProvider(options: OpenAIProviderOptions): ComponentP
       });
 
       if (!response.ok) {
-        const suffix = await errorSuffix(response);
-        throw new Error(`openai responded ${response.status}${suffix}`);
+        throw new Error(`openai responded ${response.status}${await errorSuffix(response)}`);
       }
 
-      const text = await response.text();
-      let reply: unknown;
-      try {
-        reply = JSON.parse(text);
-      } catch {
-        throw new Error(
-          `openai returned a body that is not JSON (status ${response.status}, ${text.length} characters)`,
-        );
-      }
+      const reply = parseJson(await response.text(), 'a body') as ChatReply | null;
       return readSpec(reply, request.schema, maxTokens);
     },
   };
 }
 
-// Checked once, so a bad key fails at creation, and never with its value in the error.
+// Built once, so a bad key fails at creation. The Headers error would quote the value.
 function buildHeaders(options: OpenAIProviderOptions): Record<string, string> {
-  const headers = new Headers();
-  const entries: [string, string, string][] = [
-    ['content-type', 'application/json', 'content-type'],
-    ['authorization', `Bearer ${options.apiKey}`, 'apiKey'],
-    ...Object.entries(options.headers ?? {}).map(([name, value]): [string, string, string] => [
-      name,
-      value,
-      `headers[${JSON.stringify(name)}]`,
-    ]),
-  ];
-  for (const [name, value, label] of entries) {
-    try {
-      headers.set(name, value);
-    } catch {
-      throw new TypeError(
-        `${label} can't be sent as an HTTP header. Look for a line break, a NUL, a character outside Latin-1 or a bad header name.`,
-      );
-    }
-  }
-  return Object.fromEntries(headers);
-}
-
-// fetch quotes a URL with a user name or password in its error, so it's refused here instead.
-function checkBaseUrl(raw: string): string {
-  let url: URL;
   try {
-    url = new URL(raw);
+    const headers = new Headers({
+      'content-type': 'application/json',
+      authorization: `Bearer ${options.apiKey}`,
+    });
+    for (const [name, value] of Object.entries(options.headers ?? {})) headers.set(name, value);
+    return Object.fromEntries(headers);
   } catch {
-    throw new TypeError('baseUrl must be an absolute http or https URL');
-  }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new TypeError('baseUrl must be an absolute http or https URL');
-  }
-  if (url.username !== '' || url.password !== '') {
-    throw new TypeError('baseUrl must not hold a user name or password');
-  }
-  if (/[?#]/.test(raw)) {
     throw new TypeError(
-      'baseUrl must not have a query or fragment, because /chat/completions is added to its end',
+      "apiKey or headers can't be sent as an HTTP header. Look for a line break, a NUL, a character outside Latin-1 or a bad header name.",
     );
   }
-  let base = raw;
-  while (base.endsWith('/')) base = base.slice(0, -1);
-  return base;
 }
 
 function readSpec(
-  reply: unknown,
+  reply: ChatReply | null,
   schema: ProviderRequest['schema'],
   maxTokens: number,
 ): ProviderResult {
-  if (typeof reply !== 'object' || reply === null) {
-    throw new Error(`openai returned ${reply === null ? 'null' : typeof reply}, not an object`);
-  }
+  const choice = reply?.choices?.[0];
+  if (!choice) throw new Error('openai returned no choices');
 
-  const { choices, error, usage } = reply as ChatReply;
-  const first: unknown = Array.isArray(choices) ? choices[0] : undefined;
-  if (typeof first !== 'object' || first === null) {
-    // OpenRouter can answer 200 with only an error in the body.
-    if (typeof error === 'object' && error !== null) {
-      throw new Error(
-        `openai answered with an error instead of a completion${errorSuffixOf(error)}`,
-      );
-    }
-    throw new Error('openai returned no choices');
-  }
-
-  const { finish_reason: finishReason, message } = first as Choice;
-  if (finishReason === 'length') {
+  if (choice.finish_reason === 'length') {
     throw new Error(
       `openai stopped at the maxTokens budget (${maxTokens}) before finishing the JSON`,
     );
   }
-  if (finishReason === 'content_filter') {
+  if (choice.finish_reason === 'content_filter') {
     throw new Error('openai withheld the answer (finish_reason: content_filter)');
   }
-  if (typeof message?.refusal === 'string' && message.refusal !== '') {
-    throw new Error('openai refused to answer (message.refusal)');
-  }
+  if (choice.message?.refusal) throw new Error('openai refused to answer (message.refusal)');
 
-  const content = message?.content;
+  const content = choice.message?.content;
   if (typeof content !== 'string') {
     throw new Error(`openai returned no message content (it sent ${describeShape(content)})`);
   }
 
-  // No cause: the parser's own message quotes part of the reply.
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(content);
-  } catch {
-    throw new Error(
-      `openai returned message content that is not JSON (${content.length} characters)`,
-    );
-  }
-
+  const parsed = parseJson(content, 'message content');
   const asSent = schema.safeParse(parsed);
   const result = asSent.success ? asSent : schema.safeParse(unwrapSingleKey(parsed));
-  // No cause: a strict schema's ZodError names the unknown keys, and those are model text.
+  // Don't attach the ZodError: on a strict schema it names unknown keys, which are model text.
   if (!result.success) {
     throw new Error(
       `openai returned JSON that does not fit the schema. It sent ${describeShape(parsed)}.`,
     );
   }
 
-  const tokenUsage = toUsage(usage);
-  return tokenUsage ? { spec: result.data, usage: tokenUsage } : { spec: result.data };
+  const usage = toUsage(reply?.usage);
+  return usage ? { spec: result.data, usage } : { spec: result.data };
+}
+
+// JSON.parse's own error quotes part of the text, so it's never passed on.
+function parseJson(text: string, what: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`openai returned ${what} that is not JSON (${text.length} characters)`);
+  }
 }
 
 async function send(call: typeof globalThis.fetch, url: string, init: RequestInit) {
@@ -259,56 +197,40 @@ async function send(call: typeof globalThis.fetch, url: string, init: RequestIni
 function transportFault(error: unknown): string {
   const cause = error instanceof Error ? (error.cause ?? error) : error;
   // DOMException carries a legacy numeric code, so only a string code is used.
-  if (typeof cause === 'object' && cause !== null && 'code' in cause) {
-    if (typeof cause.code === 'string') return cause.code;
-  }
-  if (cause instanceof Error) return cause.message;
-  return String(cause);
+  const code = (cause as { code?: unknown } | null | undefined)?.code;
+  if (typeof code === 'string') return code;
+  return cause instanceof Error ? cause.message : String(cause);
 }
 
+// Keeps an error's type, code and param but never its message, which can quote the request.
 async function errorSuffix(response: Response): Promise<string> {
   try {
-    const body: unknown = JSON.parse(await response.text());
-    const error = typeof body === 'object' && body !== null ? (body as ChatReply).error : undefined;
-    return errorSuffixOf(error, response.status);
+    const { error } = JSON.parse(await response.text()) as { error?: Record<string, unknown> };
+    const parts = [error?.type, error?.code, error?.param].filter(
+      (part) => typeof part === 'string' && part !== '',
+    );
+    return parts.length > 0 ? ` (${parts.join(', ')})` : '';
   } catch {
     return '';
   }
 }
 
-// Keeps an error's type, code and param but never its message, which can quote the request.
-function errorSuffixOf(error: unknown, status?: number): string {
-  if (typeof error !== 'object' || error === null) return '';
-  const fields = error as Record<string, unknown>;
-  const parts = ['type', 'code', 'param']
-    .map((field) => fields[field])
-    .filter((value) => (typeof value === 'string' && value !== '') || typeof value === 'number')
-    .map(String)
-    .filter((value) => value !== String(status));
-  return parts.length > 0 ? ` (${parts.join(', ')})` : '';
-}
-
-// OpenAI counts cached and cache-write tokens inside prompt_tokens; core counts them apart.
-function toUsage(usage: Record<string, unknown> | undefined): TokenUsage | undefined {
-  if (typeof usage !== 'object' || usage === null) return undefined;
-
-  const details = usage['prompt_tokens_details'];
-  const detail = (field: string) => {
-    if (typeof details !== 'object' || details === null) return undefined;
-    const value = (details as Record<string, unknown>)[field];
-    return typeof value === 'number' ? value : undefined;
-  };
-  const prompt = usage['prompt_tokens'];
-  const completion = usage['completion_tokens'];
-  const cacheRead = detail('cached_tokens');
-  const cacheWrite = detail('cache_write_tokens');
+// prompt_tokens includes cache reads and writes; core counts them apart.
+function toUsage(usage: ChatReply['usage']): TokenUsage | undefined {
+  const prompt = usage?.prompt_tokens;
+  const completion = usage?.completion_tokens;
+  const read = usage?.prompt_tokens_details?.cached_tokens;
+  const write = usage?.prompt_tokens_details?.cache_write_tokens;
 
   const mapped: TokenUsage = {};
+  if (typeof read === 'number') mapped.cacheReadTokens = read;
+  if (typeof write === 'number') mapped.cacheWriteTokens = write;
   if (typeof prompt === 'number') {
-    mapped.inputTokens = Math.max(0, prompt - (cacheRead ?? 0) - (cacheWrite ?? 0));
+    mapped.inputTokens = Math.max(
+      0,
+      prompt - (mapped.cacheReadTokens ?? 0) - (mapped.cacheWriteTokens ?? 0),
+    );
   }
   if (typeof completion === 'number') mapped.outputTokens = completion;
-  if (cacheRead !== undefined) mapped.cacheReadTokens = cacheRead;
-  if (cacheWrite !== undefined) mapped.cacheWriteTokens = cacheWrite;
   return Object.keys(mapped).length > 0 ? mapped : undefined;
 }
