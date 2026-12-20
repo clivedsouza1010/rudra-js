@@ -10,6 +10,17 @@ semver covers.
 
 ## [Unreleased]
 
+### Added
+
+- `@rudra-js/openai` is a new package. It plugs OpenAI's models into core through
+  the Chat Completions API, with plain `fetch` and no SDK. It can also talk to
+  other servers that speak that format, like OpenRouter, Azure OpenAI, vLLM,
+  Ollama, LiteLLM and Groq, through `baseUrl` and `headers`. It asks for strict
+  JSON in the shape of core's schema and sends `store: false`. It sends no
+  `reasoning_effort` unless you set `reasoningEffort`, because OpenAI's models
+  don't agree on the values they take. `responseFormat: 'json_object'` is there
+  for servers that have JSON mode but no schema support. Not on npm yet.
+
 ### Fixed
 
 - In the a2ui README the browser install line asked for `@a2ui/react@0.17`.

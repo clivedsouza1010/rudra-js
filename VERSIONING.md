@@ -1,19 +1,20 @@
 # Versioning
 
-Here is what rudra-js promises from 1.0 on and what can still be changed. All five packages follow
+Here is what rudra-js promises from 1.0 on and what can still be changed. All six packages follow
 semver, apart from the A2UI-facing parts of a2ui below.
 
 ## What semver covers
 
 - Everything exported from the entry points each `package.json` lists in `exports`: core `.` and
-  `./schemas`, react `.`, attested `.`, anthropic `.`, a2ui `.` and `./server`. Anything under
+  `./schemas`, react `.`, attested `.`, anthropic `.`, openai `.`, a2ui `.` and `./server`. Anything under
   `dist/` and `src/` isn't public and can be changed in any release.
-- All five packages share a version and are released together. Raising the peer floor of a sibling
+- All six packages share a version and are released together. Raising the peer floor of a sibling
   isn't a breaking change.
 - Documented defaults of core and react: generator options, input defaults, cache `ttlMs` and
   `maxEntries`, render props. Anthropic's `maxTokens` default is also covered. Anthropic's
   `thinking: { type: 'disabled' }` default will only be changed once none of the live models accept
-  it. That change will get a CHANGELOG entry.
+  it. That change will get a CHANGELOG entry. OpenAI's `maxTokens`, `store: false` and strict
+  `responseFormat: 'json_schema'` defaults are covered too, and so is the rule that it sends no `reasoning_effort` unless you set one.
 - Inputs. Minors will not start to refuse any payload, spec, prop or option that 1.x accepted at
   runtime, unless that exact input already made the same call throw. "At runtime" matters to
   plain-JS callers because they don't get the types. `FIELD_LIMITS` caps can be raised in a minor
@@ -56,8 +57,8 @@ semver, apart from the A2UI-facing parts of a2ui below.
   and a2ui's `RUDRA_RECOMMENDATIONS_INSTRUCTIONS` and `.describe()` hints. This copy can change in a
   minor with a CHANGELOG line. In a patch it will only change to remove a claim core can't back.
   Export names, basis names and types stay covered.
-- **Diagnostic text.** `GenerationEvent.violations`, attested's `Finding.reason` and anthropic's
-  error messages are log text. Their wording can be changed in any release. Don't match on the
+- **Diagnostic text.** `GenerationEvent.violations`, attested's `Finding.reason` and the error messages of
+  anthropic and openai are log text. Their wording can be changed in any release. Don't match on the
   wording. Match on `degradedReason`, on `layer` and `token` and on `instanceof Error` instead.
 - **The claim screen.** Built-in phrases, patterns and look-alike tables can grow in any release,
   because each addition is a safety fix. Letting through something the built-in screen used to catch
@@ -76,7 +77,7 @@ semver, apart from the A2UI-facing parts of a2ui below.
     `createRudraRecommendationsComponent`'s return type
 
   They can be changed in a minor with a CHANGELOG entry plus a new install line. The rest of a2ui is
-  under semver. All five packages will move to the next major together if A2UI forces a break that a
+  under semver. All six packages will move to the next major together if A2UI forces a break that a
   minor can't absorb.
 
 ## Platforms

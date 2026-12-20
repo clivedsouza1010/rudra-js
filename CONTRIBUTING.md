@@ -177,13 +177,13 @@ is published. These are the places:
 - `version` in the root manifest, in all of the `packages/*/package.json` files and in
   `examples/demo/package.json`.
 - All the peer ranges the packages declare on their siblings. For a minor, `^1.0.0` becomes `^1.1.0`
-  in `packages/core`, `packages/react`, `packages/anthropic` and `packages/a2ui` (two there, core
-  and react). In a patch they will be left alone, unless the patch needs a fix from a sibling. If it
+  in `packages/core`, `packages/react`, `packages/anthropic`, `packages/openai` and `packages/a2ui`
+  (two there, core and react). In a patch they will be left alone, unless the patch needs a fix from a sibling. If it
   does, it raises just that peer to the sibling's new patch, like `^1.2.1`. Because the test can't
   tell when a patch needs this, you'll have to check it by hand. Should a peer be left behind at a
   minor, a stale `^1.0.0` will install next to 1.1.0 without complaint. This can leave a new package
   next to an older sibling that lacks what it calls. The manifest test will catch that.
-- All the exact sibling pins those four have in `devDependencies` (two in `packages/a2ui`) and the
+- All the exact sibling pins those five have in `devDependencies` (two in `packages/a2ui`) and the
   three in `examples/demo`.
 - `package-lock.json`, regenerated with the npm the release installs:
 
@@ -220,6 +220,12 @@ Pushing a `v*` tag starts [`.github/workflows/release.yml`](.github/workflows/re
 the six checks a pull request runs (build included). After that it publishes `@rudra-js/attested`,
 `@rudra-js/core`, `@rudra-js/react`, `@rudra-js/a2ui` and `@rudra-js/anthropic` in that order, using
 `npm publish --provenance`.
+
+`@rudra-js/openai` isn't in that list yet. It needs a placeholder published by hand and a trusted
+publisher first (see [What publishing is bound to](#what-publishing-is-bound-to)), then a step right after core, its
+only peer. Until then a tag skips it, but bump its version with the others. In the pull request that
+adds the step, drop the "Not on npm yet" notes from the root README's package table and the top of
+`packages/openai/README.md`.
 
 That's the order an install can satisfy. `@rudra-js/attested` has to go first, because it depends on
 nothing and core declares it as a peer. Core has to be published ahead of react and anthropic,
@@ -292,7 +298,10 @@ Adding a package takes three edits. You'll need a trusted publisher for its name
 `npm publish --provenance --access public` step in `release.yml` with its `working-directory`.
 `rehearsal.yml` will also need the matching `npm publish --dry-run --access public` step, at the
 same place in its list. There can't be a publisher until the package exists. You'll have to publish
-a placeholder version by hand first, then configure it. Put the new `release.yml` step as early as
+a placeholder version by hand first, then configure it. When you do, allow direct `npm publish`:
+configurations made after 3 September 2026 allow only `npm stage publish` unless you change that.
+Create it no more than two days before the tag that first publishes the package, because a
+configuration that hasn't been used for a publish by then expires. Put the new `release.yml` step as early as
 its peers allow (ahead of everything, if nothing it declares as a peer has to land first). That way
 an auth failure will cost as little as possible.
 

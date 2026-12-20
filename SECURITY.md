@@ -129,7 +129,8 @@ second half matters as much as the first.
 
 ### The short version
 
-The model gets a single tool. It's just a schema for it to fill in to hand back an answer. There
+The model gets a single tool, or with the OpenAI adapter a response schema. Either way it's just a
+schema for it to fill in to hand back an answer. There
 isn't a tool it can use to fetch, write or call anything. It also has no network or data access of
 its own. Answers have to be in a fixed JSON shape. Anything else it sends will be thrown away. It
 can't **place** a product the shop didn't supply, because all SKUs are checked against the shop's
@@ -150,7 +151,7 @@ depend on what we can persuade it to avoid.
 
 | Technique                         | How                                                                                                                                                                                                                    |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Least privilege                   | The model's only tool is the one it answers through. It fetches nothing, writes nothing and reads nothing, so there's no capability to scope                                                                           |
+| Least privilege                   | The model's only tool, if it has one, is the one it answers through. It fetches nothing, writes nothing and reads nothing, so there's no capability to scope                                                           |
 | Separating instructions from data | Two prompt halves. The instruction half is byte-identical for every request and holds no shopper value at all, and a test asserts that                                                                                 |
 | Marking untrusted data            | Shopper and product data sit between `BEGIN_UNTRUSTED_DATA` and `END_UNTRUSTED_DATA`, and the instruction half says nothing inside them is an instruction                                                              |
 | Input length limits               | Every free-text field and every array is capped in the payload contract, before a prompt is built                                                                                                                      |
