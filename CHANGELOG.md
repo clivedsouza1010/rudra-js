@@ -27,6 +27,21 @@ semver covers.
   with `--prefer-dedupe` to remove a second copy left by an earlier install. Run
   it again, then take the `^` off those three in your `package.json`. There is a
   test to keep the line on the releases the tests run on.
+- The anthropic adapter could put a shopper's search terms or your `apiKey` in a
+  thrown error, and from there in your logs. Four cases are fixed:
+  - When the model's tool input didn't fit the schema, the error listed its key
+    names. Those are free model text and can repeat a search term. It now says
+    only how many keys there were.
+  - A 200 whose body wasn't JSON threw the parser's own `SyntaxError`, which
+    quotes part of the body and doesn't name anthropic. It now throws
+    `anthropic returned a body that is not JSON`, with the status and the length.
+  - An `apiKey` with a line break or a NUL failed on the first call, with the
+    whole key in the message. Now `createAnthropicProvider` throws a `TypeError`
+    that names `apiKey` but not its value. A bad `workspaceId` is caught the
+    same way. If you pass your own `fetch`, `init.headers` is now a `Headers`
+    object, not a plain object.
+  - A timeout from your own `fetch` read as `anthropic did not answer: 23`, a
+    legacy `DOMException` number. It now gives the timeout's message.
 
 ## [1.2.0] - 2026-12-14
 

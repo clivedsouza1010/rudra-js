@@ -1,3 +1,4 @@
+import { inspect } from 'node:util';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { z } from 'zod';
 import { generatedSpecSchema, type GeneratedSpec } from '@rudra-js/core';
@@ -269,17 +270,30 @@ describe('the Anthropic adapter', () => {
     await expect(provider.generate(request())).rejects.toThrow(/does not fit the schema/i);
   });
 
-  it('names the shape the model sent, not what was in it', async () => {
+  it('names the shape the model sent, not what was in it, keys included', async () => {
     const provider = createAnthropicProvider({
       model: MODEL,
       apiKey: 'k',
-      fetch: answer(toolAnswer({ body: { headline: 'a shopper searched for this' } })),
+      fetch: answer(toolAnswer({ 'Runners for SHOPPER-SEARCH-TERM': 1, blocks: 'none' })),
     });
 
-    const failure = provider.generate(request());
+    const error = await provider.generate(request()).catch((caught: unknown) => caught);
 
-    await expect(failure).rejects.toThrow(/keys body/);
-    await expect(failure).rejects.not.toThrow(/shopper searched/);
+    expect(String(error)).toMatch(/It sent an object with 2 keys\./);
+    expect(inspect(error)).not.toContain('SHOPPER');
+  });
+
+  it('says key, not keys, when the model sent one', async () => {
+    const provider = createAnthropicProvider({
+      model: MODEL,
+      apiKey: 'k',
+      fetch: answer(toolAnswer({ 'SHOPPER-SEARCH-TERM': { tone: 'chatty' } })),
+    });
+
+    const error = await provider.generate(request()).catch((caught: unknown) => caught);
+
+    expect(String(error)).toMatch(/It sent an object with 1 key\./);
+    expect(inspect(error)).not.toContain('SHOPPER');
   });
 
   it('names the vendor when the tool use carries no input at all', async () => {
@@ -455,6 +469,21 @@ describe('what reaches the caller on a failure', () => {
 
     await expect(provider.generate(request())).rejects.toThrow(/anthropic responded 502/);
   });
+
+  it('says a 200 body was not JSON without quoting it', async () => {
+    const provider = createAnthropicProvider({
+      model: MODEL,
+      apiKey: 'k',
+      fetch: answerText('SHOPPER-SEARCH-TERM', 200),
+    });
+
+    const error = await provider.generate(request()).catch((caught: unknown) => caught);
+
+    expect(String(error)).toBe(
+      'Error: anthropic returned a body that is not JSON (status 200, 19 characters)',
+    );
+    expect(inspect(error)).not.toContain('SHOPPER');
+  });
 });
 
 describe('the base URL', () => {
@@ -475,8 +504,76 @@ describe('the base URL', () => {
 });
 
 const headersOf = (fetch: typeof globalThis.fetch) =>
-  ((fetch as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls[0]![1].headers ??
-    {}) as Record<string, string>;
+  new Headers(
+    (fetch as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls[0]![1].headers,
+  );
+
+const thrownBy = (create: () => unknown): unknown => {
+  try {
+    create();
+  } catch (error) {
+    return error;
+  }
+  return undefined;
+};
+
+describe('the headers', () => {
+  it('sends the key, the API version and a JSON content type', async () => {
+    const fetch = answer(toolAnswer(spec));
+    await createAnthropicProvider({ apiKey: 'sk-ant-test', model: MODEL, fetch }).generate(
+      request(),
+    );
+
+    expect(headersOf(fetch).get('x-api-key')).toBe('sk-ant-test');
+    expect(headersOf(fetch).get('anthropic-version')).toBe('2023-06-01');
+    expect(headersOf(fetch).get('content-type')).toBe('application/json');
+  });
+
+  it('gives each call its own copy, so a fetch that edits them cannot reach the next call', async () => {
+    const seen: (string | null)[] = [];
+    const fetch: typeof globalThis.fetch = async (_url, init) => {
+      const headers = init?.headers as Headers;
+      seen.push(headers.get('x-trace'));
+      headers.set('x-trace', 'left-by-the-last-call');
+      return new Response(JSON.stringify(toolAnswer(spec)));
+    };
+    const provider = createAnthropicProvider({ apiKey: 'k', model: MODEL, fetch });
+
+    await provider.generate(request());
+    await provider.generate(request());
+
+    expect(seen).toEqual([null, null]);
+  });
+
+  it.each([
+    ['a line break', 'sk-ant-SECRET\n-123'],
+    ['a carriage return', 'sk-ant-SECRET\r-123'],
+    ['a NUL', 'sk-ant-SECRET\0-123'],
+  ])('refuses a key with %s, without putting the key in the error', (_, apiKey) => {
+    const error = thrownBy(() => createAnthropicProvider({ apiKey, model: MODEL }));
+
+    expect(error).toBeInstanceOf(TypeError);
+    expect(String(error)).toBe(
+      "TypeError: apiKey can't be sent as a header: it has a line break, NUL or bad name",
+    );
+    expect(inspect(error)).not.toContain('SECRET');
+  });
+
+  it('names the workspace id it could not send, without its value', () => {
+    const error = thrownBy(() =>
+      createAnthropicProvider({
+        apiKey: 'k',
+        model: MODEL,
+        workspaceId: 'wrkspc_SECRET\r\nX-Evil: 1',
+      }),
+    );
+
+    expect(String(error)).toBe(
+      "TypeError: workspaceId can't be sent as a header: it has a line break, NUL or bad name",
+    );
+    expect(inspect(error)).not.toContain('SECRET');
+  });
+});
 
 describe('an identity-linked key', () => {
   it('sends the workspace the request acts in, when one is configured', async () => {
@@ -490,7 +587,7 @@ describe('an identity-linked key', () => {
 
     await provider.generate(request());
 
-    expect(headersOf(fetch)['anthropic-workspace-id']).toBe('wrkspc_1');
+    expect(headersOf(fetch).get('anthropic-workspace-id')).toBe('wrkspc_1');
   });
 
   it('sends no workspace header when none is configured', async () => {
@@ -499,7 +596,7 @@ describe('an identity-linked key', () => {
 
     await provider.generate(request());
 
-    expect(headersOf(fetch)).not.toHaveProperty('anthropic-workspace-id');
+    expect(headersOf(fetch).has('anthropic-workspace-id')).toBe(false);
   });
 });
 
@@ -516,6 +613,20 @@ describe('when the call never reaches the vendor', () => {
     });
 
     await expect(provider.generate(request())).rejects.toThrow(/did not answer: ECONNREFUSED/);
+  });
+
+  it('names a timeout of its own fetch in words, not by its legacy number', async () => {
+    const provider = createAnthropicProvider({
+      model: MODEL,
+      apiKey: 'k',
+      fetch: async () => {
+        throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+      },
+    });
+
+    await expect(provider.generate(request())).rejects.toThrow(
+      'anthropic did not answer: The operation was aborted due to timeout',
+    );
   });
 
   it("lets the caller's own abort through unchanged", async () => {
