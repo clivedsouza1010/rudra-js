@@ -218,16 +218,12 @@ git push origin v1.0.1
 
 Pushing a `v*` tag starts [`.github/workflows/release.yml`](.github/workflows/release.yml). It runs
 the six checks a pull request runs (build included). After that it publishes `@rudra-js/attested`,
-`@rudra-js/core`, `@rudra-js/react`, `@rudra-js/a2ui` and `@rudra-js/anthropic` in that order, using
-`npm publish --provenance`.
-
-`@rudra-js/openai` isn't in that list yet. It needs a placeholder published by hand and a trusted
-publisher first (see [What publishing is bound to](#what-publishing-is-bound-to)). The pull request
-that adds its step also drops the "Not on npm yet" notes.
+`@rudra-js/core`, `@rudra-js/openai`, `@rudra-js/react`, `@rudra-js/a2ui` and `@rudra-js/anthropic`
+in that order, using `npm publish --provenance`.
 
 That's the order an install can satisfy. `@rudra-js/attested` has to go first, because it depends on
-nothing and core declares it as a peer. Core has to be published ahead of react and anthropic,
-because they declare it as a peer. a2ui has to be published after react, because it declares core
+nothing and core declares it as a peer. Core has to be published ahead of openai, react and
+anthropic, because they declare it as a peer. a2ui has to be published after react, because it declares core
 and react. With npm, you can't publish over a half-finished release. A package that went out ahead
 of a failure will be public and stuck at a version the next tag can't reuse.
 

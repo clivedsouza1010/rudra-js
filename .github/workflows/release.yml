@@ -42,6 +42,9 @@ jobs:
         working-directory: packages/core
 
       - run: npm publish --provenance --access public
+        working-directory: packages/openai
+
+      - run: npm publish --provenance --access public
         working-directory: packages/react
 
       - run: npm publish --provenance --access public

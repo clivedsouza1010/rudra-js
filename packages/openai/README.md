@@ -16,8 +16,6 @@ OpenAI, vLLM, Ollama, LiteLLM and Groq.
 > OpenAI and GPT are trademarks of OpenAI. This package is developed
 > independently and is not affiliated with, endorsed by or sponsored by OpenAI.
 
-> **Not on npm yet.** The install below fails until the first release that includes it.
-
 ## Install
 
 ```sh
