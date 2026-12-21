@@ -35,8 +35,11 @@ function describeShape(input: unknown): string {
   if (Array.isArray(input)) return `an array of ${input.length}`;
   if (typeof input !== 'object') return typeof input;
 
-  const keys = Object.keys(input);
-  return keys.length === 0 ? 'an empty object' : `an object with keys ${keys.join(', ')}`;
+  // Counts the keys without naming them: they're free model text.
+  const count = Object.keys(input).length;
+  return count === 0
+    ? 'an empty object'
+    : `an object with ${count} ${count === 1 ? 'key' : 'keys'}`;
 }
 
 function unwrapSingleKey(input: unknown): unknown {
@@ -70,6 +73,7 @@ export function createAnthropicProvider(options: AnthropicProviderOptions): Comp
   }
   const thinking =
     options.thinking === undefined ? { type: 'disabled' as const } : options.thinking;
+  const headers = buildHeaders(options);
   const call = options.fetch ?? globalThis.fetch;
   let baseUrl = options.baseUrl ?? 'https://api.anthropic.com';
   while (baseUrl.endsWith('/')) baseUrl = baseUrl.slice(0, -1);
@@ -81,12 +85,6 @@ export function createAnthropicProvider(options: AnthropicProviderOptions): Comp
     async generate(request: ProviderRequest): Promise<ProviderResult> {
       request.signal.throwIfAborted();
 
-      const headers = {
-        'content-type': 'application/json',
-        'x-api-key': options.apiKey,
-        'anthropic-version': '2023-06-01',
-        ...(options.workspaceId ? { 'anthropic-workspace-id': options.workspaceId } : {}),
-      };
       const body = {
         model,
         max_tokens: maxTokens,
@@ -111,19 +109,55 @@ export function createAnthropicProvider(options: AnthropicProviderOptions): Comp
 
       const response = await send(call, `${baseUrl}/v1/messages`, {
         method: 'POST',
-        headers,
+        // A copy per call, so a fetch that edits it can't reach the next call.
+        headers: new Headers(headers),
         signal: request.signal,
         body: JSON.stringify(body),
       });
 
       if (!response.ok) {
-        const suffix = await errorTypeSuffix(response);
-        throw new Error(`anthropic responded ${response.status}${suffix}`);
+        // The body is never read, so cancel it or Node holds the connection until GC.
+        void response.body?.cancel().catch(() => {});
+        throw new Error(`anthropic responded ${response.status}`);
       }
 
-      return readSpec(await response.json(), request.schema, maxTokens);
+      const text = await response.text();
+
+      // No cause: the parser's own message quotes part of the body.
+      let reply: unknown;
+      try {
+        reply = JSON.parse(text);
+      } catch {
+        throw new Error(
+          `anthropic returned a body that is not JSON (status ${response.status}, ${text.length} characters)`,
+        );
+      }
+      return readSpec(reply, request.schema, maxTokens);
     },
   };
+}
+
+// Built once, so a key with a line break fails at creation, and never with its value in the error.
+function buildHeaders(options: AnthropicProviderOptions): Headers {
+  const headers = new Headers();
+  const entries: [string, string, string][] = [
+    ['content-type', 'application/json', 'content-type'],
+    ['x-api-key', options.apiKey, 'apiKey'],
+    ['anthropic-version', '2023-06-01', 'anthropic-version'],
+  ];
+  if (options.workspaceId) {
+    entries.push(['anthropic-workspace-id', options.workspaceId, 'workspaceId']);
+  }
+  for (const [name, value, label] of entries) {
+    try {
+      headers.set(name, value);
+    } catch {
+      throw new TypeError(
+        `${label} can't be sent as a header: it has a line break, NUL or bad name`,
+      );
+    }
+  }
+  return headers;
 }
 
 function readSpec(
@@ -153,11 +187,11 @@ function readSpec(
 
   const asSent = schema.safeParse(block.input);
   const result = asSent.success ? asSent : schema.safeParse(unwrapSingleKey(block.input));
+  // Don't attach the ZodError: on a strict schema it names unknown keys, which are model text.
   if (!result.success) {
     throw new Error(
       `anthropic returned a ${TOOL_NAME} tool use that does not fit the schema. ` +
         `It sent ${describeShape(block.input)}.`,
-      { cause: asSent.error },
     );
   }
 
@@ -170,25 +204,20 @@ async function send(call: typeof globalThis.fetch, url: string, init: RequestIni
     return await call(url, init);
   } catch (error) {
     if (init.signal?.aborted) throw error;
-    throw new Error(`anthropic did not answer: ${transportFault(error)}`, { cause: error });
+    // No cause: the fetch error can quote a redirect's Location header.
+    // oxlint-disable-next-line preserve-caught-error
+    throw new Error(`anthropic did not answer: ${transportFault(error)}`);
   }
 }
 
 function transportFault(error: unknown): string {
   const cause = error instanceof Error ? (error.cause ?? error) : error;
-  if (typeof cause === 'object' && cause !== null && 'code' in cause) return String(cause.code);
-  if (cause instanceof Error) return String(cause.message);
-  return String(cause);
-}
-
-async function errorTypeSuffix(response: Response): Promise<string> {
-  try {
-    const body: unknown = JSON.parse(await response.text());
-    const type = (body as { error?: { type?: unknown } })?.error?.type;
-    return typeof type === 'string' ? ` (${type})` : '';
-  } catch {
-    return '';
+  // DOMException carries a legacy numeric code, so only a string code is used.
+  if (typeof cause === 'object' && cause !== null && 'code' in cause) {
+    if (typeof cause.code === 'string') return cause.code;
   }
+  if (cause instanceof Error) return cause.message;
+  return String(cause);
 }
 
 const USAGE_FIELDS = [
