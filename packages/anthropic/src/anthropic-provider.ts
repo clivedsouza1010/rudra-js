@@ -187,11 +187,11 @@ function readSpec(
 
   const asSent = schema.safeParse(block.input);
   const result = asSent.success ? asSent : schema.safeParse(unwrapSingleKey(block.input));
+  // Don't attach the ZodError: on a strict schema it names unknown keys, which are model text.
   if (!result.success) {
     throw new Error(
       `anthropic returned a ${TOOL_NAME} tool use that does not fit the schema. ` +
         `It sent ${describeShape(block.input)}.`,
-      { cause: asSent.error },
     );
   }
 

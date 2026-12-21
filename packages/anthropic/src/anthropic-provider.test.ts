@@ -284,6 +284,21 @@ describe('the Anthropic adapter', () => {
     expect(inspect(error)).not.toContain('SHOPPER');
   });
 
+  it('counts the keys but never names them, even when a strict schema does', async () => {
+    const provider = createAnthropicProvider({
+      model: MODEL,
+      apiKey: 'k',
+      fetch: answer(toolAnswer({ ...spec, 'Runners for SHOPPER-SEARCH-TERM': 1 })),
+    });
+
+    const error = await provider
+      .generate({ ...request(), schema: generatedSpecSchema.strict() })
+      .catch((caught: unknown) => caught);
+
+    expect(String(error)).toMatch(/does not fit the schema\. It sent an object with \d+ keys\./);
+    expect(inspect(error, { depth: 10 })).not.toContain('SHOPPER');
+  });
+
   it('names the vendor when the tool use carries no input at all', async () => {
     const provider = createAnthropicProvider({
       model: MODEL,
