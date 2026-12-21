@@ -22,7 +22,7 @@ On our benchmark the default mode makes fewer model calls than generating per sh
 
 There are some things rudra-js won't do. It won't learn from the behaviour of other shoppers or run A/B tests. It also won't report clicks or sales per block or give you a chat UI. You'll need to bring the products it can choose from. If you already use a recommender to pick those, you can keep its order in grids and carousels: see [bringing your own ranking](packages/core/README.md#bringing-your-own-ranking). In the core README you can also see how to [join clicks to a block](packages/core/README.md#joining-clicks-to-the-block) and [compare two setups](packages/core/README.md#comparing-two-setups) in your own stack.
 
-> **Status: `1.2.0`.** The public API follows semver. [VERSIONING.md](VERSIONING.md) says what that covers and what can still change in a minor.
+> **Status: `1.3.0`.** The public API follows semver. [VERSIONING.md](VERSIONING.md) says what that covers and what can still change in a minor.
 
 ## Getting started
 
