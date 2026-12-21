@@ -90,7 +90,7 @@ Add [`@rudra-js/a2ui`](packages/a2ui) as well if your pages are built by an [A2U
 | [`@rudra-js/core`](packages/core)           | The schemas and logic that turn a tracking input into a spec you can render in your code. The spec is checked with `@rudra-js/attested`.                                        |
 | [`@rudra-js/react`](packages/react)         | Renders the spec with React, on the server or in the browser.                                                                                                                   |
 | [`@rudra-js/anthropic`](packages/anthropic) | Connector to the Anthropic API.                                                                                                                                                 |
-| [`@rudra-js/openai`](packages/openai)       | Connector to the OpenAI API and to other servers that speak its Chat Completions format. Not on npm yet.                                                                        |
+| [`@rudra-js/openai`](packages/openai)       | Connector to the OpenAI API and to other servers that speak its Chat Completions format.                                                                                        |
 | [`@rudra-js/attested`](packages/attested)   | checks the model output against the app facts.                                                                                                                                  |
 | [`@rudra-js/a2ui`](packages/a2ui)           | Puts the block in an [A2UI](https://a2ui.org) interface: an agent places it in React, or your server sends it to any other A2UI renderer. Your server still picks the products. |
 
