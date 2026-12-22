@@ -1,4 +1,11 @@
-import { hostFacts, NO_FACTS, unbackedClaim, type HostFacts } from './claim-screening.js';
+import {
+  hostFacts,
+  knownHistory,
+  NO_FACTS,
+  unbackedClaim,
+  type HistoryKind,
+  type HostFacts,
+} from './claim-screening.js';
 import {
   columnsFor,
   type Block,
@@ -70,11 +77,11 @@ interface Run {
   readonly blockedForBundles: ReadonlySet<string>;
   readonly products: ReadonlyMap<string, Product>;
   readonly digest: SignalDigest;
-  readonly told: SignalDigest;
   readonly engaged: ReadonlySet<string>;
   readonly bundles: readonly Bundle[];
   readonly ourReasons: ReadonlyMap<string, string>;
   readonly facts: HostFacts;
+  readonly history: ReadonlySet<HistoryKind>;
   placed: Set<string>;
   placedGroups: Set<string>;
   remaining: number;
@@ -93,11 +100,11 @@ function startRun(
     blockedForBundles: blockedForBundles(input),
     products: new Map(input.candidates.map((product) => [product.sku, product])),
     digest,
-    told,
     engaged: categoriesTouchedBySignals(input),
     bundles: input.bundles,
     ourReasons,
     facts: hostFacts(input),
+    history: knownHistory(told, digest),
     placed: new Set(),
     placedGroups: new Set(),
     remaining: digest.maxItems,
@@ -154,7 +161,7 @@ function screenClaim(
   const clamped = clamp(value, limit);
   if (clamped.length === 0) return null;
 
-  const kind = unbackedClaim(value, clamped, facts, run.told);
+  const kind = unbackedClaim(value, clamped, facts, run.history);
   if (kind === null) return clamped;
 
   run.violations.push(`unverifiable-claim:${kind}:${field}`);

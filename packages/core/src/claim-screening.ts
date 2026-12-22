@@ -79,54 +79,70 @@ const CLAIM_PATTERNS: { kind: string; patterns: RegExp[] }[] = [
 
 const youDid = (verbs: string) =>
   new RegExp(
-    `(?<!\\b(?:if|once|whether)\\s+)\\byou(?:['’]?ve|\\s+have)?` +
-      `(?:\\s+(?:just|recently|already|last|once|also))?\\s+(?:${verbs})\\b`,
+    `(?<!\\b(?:if|once|when|whether|as|glad)\\s+)\\byou(?:['’]?ve|\\s+have)?` +
+      `(?:\\s+(?:just|recently|already|last|once|also))?\\s+(?:${verbs})\\b(?!\\s+about\\b)`,
   );
 
-interface HistoryClaim {
-  isBackedBy: (told: SignalDigest) => boolean;
-  patterns: RegExp[];
-}
+const LATEST = '(?:last|latest|recent|previous|past)';
 
-const HISTORY_CLAIMS: HistoryClaim[] = [
-  {
-    isBackedBy: (told) => told.purchasedSkus.length > 0,
-    patterns: [
-      youDid('bought|purchased|ordered'),
-      /\byour (?:last|latest|recent|previous|past) (?:orders?|purchases?)\b/,
-      /(?<!['’]d |\bwould )\bbuy (?:it|them|these) again\b/,
-    ],
-  },
-  {
-    isBackedBy: (told) => told.likedSkus.length > 0,
-    patterns: [youDid('loved|liked|enjoyed|favou?rited')],
-  },
-  {
-    isBackedBy: (told) => told.topViewed.length > 0,
-    patterns: [
-      youDid('viewed|browsed|looked at'),
-      /\byou(?: were|['’]?ve been| have been) (?:looking at|browsing|viewing|eyeing)\b/,
-      /\byou (?:keep|kept) (?:coming back|returning) to\b/,
-      /\bwhere you left off\b/,
-      /\brecently viewed\b/,
-      /\byour (?:recent )?(?:browsing|viewing)\b/,
-    ],
-  },
-  {
-    isBackedBy: (told) => told.cartSkus.length > 0,
-    patterns: [
-      youDid('added'),
-      /\byou(?:['’]?ve| have)? left\b[^.!?]{0,30}\bbehind\b/,
-      /\b(?:already|still|waiting|left|sitting|what['’]?s|what is|items?) in your (?:cart|basket)\b/,
-      /\b(?:goes|go|pairs?|works?) (?:\w+ )?with your (?:cart|basket)\b/,
-      /\bwith the \w+ in your (?:cart|basket)\b/,
-    ],
-  },
-  {
-    isBackedBy: (told) => told.recentSearches.length > 0 || told.searchQuery !== undefined,
-    patterns: [youDid('searched'), /\byour (?:last|latest|recent|previous|past) search(?:es)?\b/],
-  },
-];
+const HISTORY_CLAIMS = {
+  bought: [
+    youDid('bought|purchased|ordered|reordered|picked up|grabbed|snapped up|stocked up'),
+    /\byou already own (?:the|our|that|those)\b/,
+    new RegExp(`\\byour ${LATEST} (?:[\\w-]+ ){0,2}(?:orders?|purchases?|buys?)\\b`),
+    /\bthank(?:s| you) for (?:buying|ordering)\b/,
+    /(?<!['’]d |\bwould )\bbuy (?:it|them|these|your(?: [\w-]+){1,3}) again\b/,
+  ],
+  liked: [
+    youDid(
+      'loved|liked|enjoyed|adored|favou?rited|hearted|starred|saved|pinned|bookmarked|fell for',
+    ),
+    /\byou gave\b[^.!?]{0,40}\b(?:heart|thumbs[\s-]up)\b/,
+    /\b(?:on|from) your wish[\s-]?list\b/,
+    /\b(?:from|like|your saved) (?:your )?favou?rites\b/,
+  ],
+  viewed: [
+    youDid('viewed|browsed|looked at|looked over|checked out|eyed|clicked|considered|compared'),
+    youDid('had (?:a look at|your eye on)'),
+    /\byou(?: were|['’]?ve been| have been)(?: just)? (?:looking at|browsing|viewing|eye?ing)\b/,
+    /\byou (?:keep|kept) (?:coming back|returning) to\b/,
+    /\bstill (?:thinking about|considering|eye?ing) (?:that|those|these)\b/,
+    /\bwe(?:['’]?ve| have)? (?:noticed|saw|spotted) you\b/,
+    /\bwhere you left off\b/,
+    /\brecently viewed\b/,
+    /\byour (?:recent )?browsing\b|\byour viewing history\b/,
+    /\byour (?:last |recent )?visit to our\b/,
+  ],
+  cart: [
+    youDid('added|popped'),
+    /\byou(?:['’]?ve| have)? left\b[^.!?]{0,30}\b(?:behind|in your (?:cart|basket|bag))\b/,
+    /(?<!\b(?:put|pop|place|toss|keep|carry|room|space)\b[^.!?]{0,40})\bin your (?:cart|basket|trolley)\b/,
+    /\b(?:goes|go|pairs?|works?) (?:\w+ )?with your (?:cart|basket)\b/,
+    /\b(?:saved your|your (?:saved|abandoned)) (?:cart|basket|bag)\b/,
+    /\bstill in (?:the|your) (?:cart|basket|bag)\b/,
+  ],
+  searched: [
+    youDid('searched|typed|looked for|hunted for'),
+    /\byou were (?:just )?(?:searching|hunting|trying to find)\b/,
+    new RegExp(`\\byour ${LATEST} search(?:es)?\\b`),
+    /\b(?:from|by|on|remembered) your search(?:es)?\b/,
+  ],
+};
+
+export type HistoryKind = keyof typeof HISTORY_CLAIMS;
+
+const HISTORY_KINDS = Object.keys(HISTORY_CLAIMS) as HistoryKind[];
+
+export function knownHistory(told: SignalDigest, shopper: SignalDigest): ReadonlySet<HistoryKind> {
+  const isKnown: Record<HistoryKind, boolean> = {
+    bought: told.purchasedSkus.length > 0,
+    liked: told.likedSkus.length > 0,
+    viewed: told.topViewed.length > 0,
+    cart: shopper.cartSkus.length > 0,
+    searched: told.recentSearches.length > 0 || shopper.searchQuery !== undefined,
+  };
+  return new Set(HISTORY_KINDS.filter((kind) => isKnown[kind]));
+}
 
 export const ALLOWED_PHRASES = [
   'does not feel cheap',
@@ -172,12 +188,12 @@ function claimIn(text: string): string | null {
   return null;
 }
 
-function claimsUntoldHistory(text: string, told: SignalDigest): boolean {
+function claimsUnknownHistory(text: string, known: ReadonlySet<HistoryKind>): boolean {
   const readings = listLookalikeReadings(text);
-  return HISTORY_CLAIMS.some(
-    ({ isBackedBy, patterns }) =>
-      !isBackedBy(told) &&
-      patterns.some((pattern) => readings.some((reading) => pattern.test(reading))),
+  return HISTORY_KINDS.some(
+    (kind) =>
+      !known.has(kind) &&
+      HISTORY_CLAIMS[kind].some((pattern) => readings.some((reading) => pattern.test(reading))),
   );
 }
 
@@ -185,7 +201,7 @@ export function unbackedClaim(
   raw: string,
   clamped: string,
   facts: readonly string[],
-  told: SignalDigest,
+  known: ReadonlySet<HistoryKind>,
 ): string | null {
   const kind = claimIn(raw) ?? claimIn(clamped);
   if (kind !== null) return kind;
@@ -193,6 +209,6 @@ export function unbackedClaim(
   const result = verify(clamped, { values: facts, allowedPhrases: ALLOWED_PHRASES });
   if (!result.quantity.supported) return 'quantity';
   if (!result.wording.supported) return 'wording';
-  if (claimsUntoldHistory(raw, told) || claimsUntoldHistory(clamped, told)) return 'history';
+  if (claimsUnknownHistory(raw, known) || claimsUnknownHistory(clamped, known)) return 'history';
   return null;
 }

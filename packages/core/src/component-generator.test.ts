@@ -1494,11 +1494,14 @@ describe('generation modes', () => {
   });
 
   describe('a line about what the shopper did', () => {
-    const claiming = { ...modelSpec(['TR-101']), subheadline: 'Because you viewed trail shoes' };
-    const shopper = payload({ signals: { mostViewed: [{ sku: 'TR-102', views: 4 }] } });
+    const saying = (subheadline: string) =>
+      respondingWith({ ...modelSpec(['TR-101']), subheadline });
+
+    const VIEWED = 'Because you viewed trail shoes';
+    const viewer = payload({ signals: { mostViewed: [{ sku: 'TR-102', views: 4 }] } });
 
     it('is dropped in cohort mode, where the model was never told', async () => {
-      const spec = await generatorWith({ provider: respondingWith(claiming) }).generate(shopper);
+      const spec = await generatorWith({ provider: saying(VIEWED) }).generate(viewer);
 
       expect(spec.source).toBe('llm');
       expect(spec.subheadline).toBeNull();
@@ -1506,12 +1509,28 @@ describe('generation modes', () => {
     });
 
     it('is kept in per-shopper mode, where the model was told', async () => {
-      const spec = await generatorWith({
-        provider: respondingWith(claiming),
-        generation: 'per-shopper',
-      }).generate(shopper);
+      const generator = generatorWith({ provider: saying(VIEWED), generation: 'per-shopper' });
 
-      expect(spec.subheadline).toBe('Because you viewed trail shoes');
+      expect((await generator.generate(viewer)).subheadline).toBe(VIEWED);
+    });
+
+    it('is checked against the cart itself in cohort mode', async () => {
+      const line = "Goes with what's in your cart";
+      const generator = generatorWith({ provider: saying(line) });
+      const context = { surface: 'cart' };
+
+      const filled = payload({ context, signals: { cart: [{ sku: 'TR-102' }] } });
+      expect((await generator.generate(filled)).subheadline).toBe(line);
+      expect((await generator.generate(payload({ context }))).subheadline).toBeNull();
+    });
+
+    it("is checked against the page's own search in cohort mode", async () => {
+      const line = 'Inspired by your search';
+      const generator = generatorWith({ provider: saying(line) });
+
+      const searching = payload({ context: { surface: 'search', searchQuery: 'tent' } });
+      expect((await generator.generate(searching)).subheadline).toBe(line);
+      expect((await generator.generate(payload())).subheadline).toBeNull();
     });
   });
 

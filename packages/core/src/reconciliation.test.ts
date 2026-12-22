@@ -2363,6 +2363,13 @@ describe('claims about what the shopper did', () => {
     'Add to your cart',
     'Based on your interest in tents',
     'Fits the gear you already own',
+    "You've got this",
+    "You've got a long ride ahead",
+    'You asked for pockets, so we added six',
+    "Boots you'll be glad you bought",
+    'Everything you loved about the original, now lighter',
+    'Pop one in your basket',
+    "The teapot you didn't know you needed",
   ])('keeps a line that claims nothing about the past: %s', (headline) => {
     const result = withHeadline(headline);
 
