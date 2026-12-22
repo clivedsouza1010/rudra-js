@@ -294,9 +294,9 @@ This pass will prove the digits came from you, but it won't prove the sentence
 is true.
 
 The fourth pass checks a line about the cart, a purchase or a search against
-this shopper's cart, their purchases and the page's `searchQuery`. That keeps
-"Goes with what's in your cart" on a cart page for a shopper who has something in
-it. A line about what they liked or viewed needs more: the model must have been
+this shopper's cart, their purchases and the page's `searchQuery` (or, in
+per-shopper mode, their recent searches). That keeps "Goes with what's in your
+cart" on a cart page for a shopper who has something in it. A line about what they liked or viewed needs more: the model must have been
 told about a like or a view. In cohort mode it never is, so core drops any such
 line it finds. If you want headings like "Because you viewed trail shoes", use
 per-shopper mode. Your own `interactions` never back a line, because core can't

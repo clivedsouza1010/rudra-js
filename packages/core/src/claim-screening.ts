@@ -77,14 +77,31 @@ const CLAIM_PATTERNS: { kind: string; patterns: RegExp[] }[] = [
   },
 ];
 
+const YOU =
+  "\\byou(?:['’]?ve|\\s+have)?\\s+(?:(?:just|recently|previously|already|last|once|also)\\s+)?";
+
+const UNSURE = '\\b(?:if|once|when|whether|unless|have|glad|wish|just as)\\s+';
+
 const youDid = (verbs: string) =>
-  new RegExp(
-    `(?<!\\b(?:if|once|when|have|glad|wish|just as)\\s+)\\byou(?:['’]?ve|\\s+have)?` +
-      `(?:\\s+(?:just|recently|previously|already|last|once|also))?\\s+(?:${verbs})\\b` +
-      `(?!\\s+(?:about|as)\\b)`,
-  );
+  new RegExp(`(?<!${UNSURE})${YOU}(?:${verbs})\\b(?!\\s+(?:about|as)\\b)`);
+
+const QUESTION = '\\s+(?:an?|our)\\b[^.!?]{0,120}\\?';
+
+const recently = (verbs: string) =>
+  new RegExp(`(?<!${UNSURE}${YOU})\\b(?:previously|recently)\\s+(?:${verbs})\\b(?!${QUESTION})`);
 
 const LATEST = '(?:last|latest|recent|previous|past)';
+
+const TO_WISHLIST =
+  '\\b[^.!?,;:()–—]{0,120}\\bto\\s+(?:(?:your|our|the|a)\\s+(?:[\\w-]+\\s+)?)?(?:wish[\\s-]?list|favou?rites)';
+
+const INVITE = `(?:(?<!${YOU})put|pop|drop|slip|place|toss|nothing|room|space)`;
+
+const ALREADY_THERE = '\\b(?:the|what|that|those)\\b';
+
+const NOT_IN_CART_YET =
+  `\\b(?:${INVITE}\\b[^.!?]{0,20}|` +
+  `(?:${INVITE}|if|no|don['’]t have)\\b(?:(?!${ALREADY_THERE})[^.!?,;:()–—]){0,120})`;
 
 const HISTORY_CLAIMS = {
   bought: [
@@ -92,29 +109,29 @@ const HISTORY_CLAIMS = {
     new RegExp(`\\byour ${LATEST} (?:[\\w-]+ ){0,2}(?:orders?|purchases?)\\b`),
     /\b(?:based on|inspired by|from) your (?:orders|purchases)\b/,
     /\byour (?:order|purchase|shopping) history\b/,
-    /\b(?:previously|recently) (?:bought|purchased|ordered)\b/,
+    recently('bought|purchased|ordered'),
     /\bthank(?:s| you) for (?:buying|ordering)\b/,
     /(?<!['’]d |\b(?:would|never) )\bbuy (?:it|them|these) again\b/,
   ],
   liked: [
     youDid('loved|liked|enjoyed|favou?rited|hearted|saved(?!\\s+(?:up|for|on)\\b)'),
-    /\byou gave\b[^.!?]{0,40}\b(?:heart|thumbs[\s-]up)\b/,
-    /\byou(?:['’]?ve| have)? added\b[^.!?]{0,30}\bwish[\s-]?list\b/,
+    youDid('gave\\b[^.!?]{0,40}\\b(?:heart|thumbs[\\s-]up)'),
+    youDid(`added${TO_WISHLIST}`),
     /\b(?:based on|inspired by|from|like) your (?:likes|favou?rites|wish[\s-]?list)\b/,
     /\byour (?:liked|saved) (?:items|products|favou?rites)\b/,
   ],
   viewed: [
     youDid('viewed|browsed|looked at|checked out|had (?:a look at|your eye on)'),
-    /\byou(?: were|['’]?ve been| have been)(?: just)? (?:looking at|browsing|viewing|eye?ing)\b/,
+    youDid('(?:were|been)(?: just)? (?:looking at|browsing|viewing|eye?ing)'),
     /\bwe (?:noticed|saw) you (?:looking|browsing|viewing|checking out|eye?ing)\b/,
-    /\b(?:previously|recently) viewed\b/,
+    recently('viewed'),
     /\byour (?:recent browsing|(?:browsing|viewing) history)\b/,
-    /\byou kept coming back to\b/,
+    youDid('kept coming back to'),
   ],
   cart: [
-    youDid('added(?![^.!?]{0,30}\\bwish)'),
-    /\byou(?:['’]?ve| have)? left\b[^.!?]{0,30}\b(?:behind|in your (?:cart|basket|bag))\b/,
-    /(?<!\b(?:(?<!\byou(?:['’]?ve)? )put|pop|drop|slip|place|toss|nothing|room|space)\b[^.!?]{0,20})\bin your (?:shopping )?(?:cart|basket|trolley)\b/,
+    youDid(`added(?!${TO_WISHLIST})`),
+    youDid('left\\b[^.!?]{0,30}\\b(?:behind|in your (?:cart|basket|bag))'),
+    new RegExp(`(?<!${NOT_IN_CART_YET})\\bin your (?:shopping )?(?:cart|basket|trolley)\\b`),
     /\b(?:goes|go|pairs?|works?) (?:\w+ )?with your (?:cart|basket)\b/,
     /\byour (?:cart|basket|bag) is (?:still )?waiting\b/,
     /\bsaved your (?:cart|basket|bag)\b/,
@@ -122,7 +139,7 @@ const HISTORY_CLAIMS = {
   unfinished: [/\bwhere you left off\b/],
   searched: [
     youDid('searched|typed|looked up'),
-    /\byou were (?:just )?searching\b/,
+    youDid('were(?: just)? searching'),
     new RegExp(`\\byour ${LATEST} search(?:es)?\\b`),
     /\b(?:based on|inspired by|from|for|to) your search(?:es)?\b/,
   ],
@@ -135,7 +152,7 @@ const HISTORY_KINDS = Object.keys(HISTORY_CLAIMS) as HistoryKind[];
 export function knownHistory(told: SignalDigest, shopper: SignalDigest): ReadonlySet<HistoryKind> {
   const hasViews = told.topViewed.length > 0 || told.currentSku !== undefined;
   const hasCart = shopper.cartSkus.length > 0;
-  const hasSearch = told.recentSearches.length > 0 || Boolean(shopper.searchQuery?.trim());
+  const hasSearch = [...told.recentSearches, shopper.searchQuery].some((query) => query?.trim());
 
   const isKnown: Record<HistoryKind, boolean> = {
     bought: shopper.purchasedSkus.length > 0,

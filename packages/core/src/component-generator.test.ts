@@ -1545,6 +1545,14 @@ describe('generation modes', () => {
       },
     );
 
+    it('does not count a blank recent search as a search', async () => {
+      const provider = saying('You searched for a tent');
+      const generator = generatorWith({ provider, generation: 'per-shopper' });
+      const shopper = payload({ signals: { recentSearches: ['  '] } });
+
+      expect((await generator.generate(shopper)).subheadline).toBeNull();
+    });
+
     it.each(['', '  '])('does not count an empty search box as a search: "%s"', async (query) => {
       const generator = generatorWith({ provider: saying('You searched for a tent') });
       const context = { surface: 'search', searchQuery: query };
