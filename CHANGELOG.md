@@ -16,10 +16,10 @@ semver covers.
   a shopper it knew nothing about. Core now drops a line that says what the
   shopper bought, liked, viewed, searched for or left in the cart unless a signal
   backs it, and records it as `unverifiable-claim:history:<field>`. In cohort
-  mode the model is never told what a shopper bought, liked or viewed, so those
-  lines are always dropped there. If the line was the page headline, the page
-  shows the deterministic component until that cache entry expires. The check is
-  a word list, so some rewordings still get through.
+  mode the model is never told what a shopper liked or viewed, so no signal can
+  back those lines there. If the line was the page headline, shoppers without the
+  signal get the deterministic component until that cache entry expires. The
+  check is a word list, so some rewordings still get through.
 
 ## [1.3.0] - 2026-12-20
 

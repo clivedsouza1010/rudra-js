@@ -293,12 +293,14 @@ That's why a tag holding a weight will back a price that has those digits in it.
 This pass will prove the digits came from you, but it won't prove the sentence
 is true.
 
-For the fourth pass, the signal has to be one the model was told about. In cohort
-mode the model is told nothing about what a shopper bought, liked or viewed, so
-core drops all of those lines. A line about the cart is checked against this
-shopper's cart instead, and a line about a search against the page's
-`searchQuery`. That keeps "Goes with what's in your cart" on a cart page. If you
-want headings about a shopper's own history, use per-shopper mode.
+The fourth pass checks a line about the cart, a purchase or a search against
+this shopper's cart, their purchases and the page's `searchQuery`. That keeps
+"Goes with what's in your cart" on a cart page for a shopper who has something in
+it. A line about what they liked or viewed needs more: the model must have been
+told about a like or a view. In cohort mode it never is, so core drops any such
+line it finds. If you want headings like "Because you viewed trail shoes", use
+per-shopper mode. Your own `interactions` never back a line, because core can't
+tell what they mean.
 
 In all passes but the second, core uses word lists. Word lists can miss a
 claim. They aren't a guarantee in the way that checking a price against your
@@ -1365,8 +1367,8 @@ a note. Whether you must label AI-written copy, and how, will depend on where yo
 sell. In the EU, Article 50 of the AI Act is the rule to ask about.
 
 **Claims.** All of the copy on your page is your advertising, whoever wrote it.
-The claim check catches prices, discounts, stock, ratings, delivery, urgency and
-generic environmental claims. But it's just a list, and rewordings get through.
+The claim check catches prices, discounts, stock, ratings, delivery, urgency,
+generic environmental claims and made-up lines about what the shopper did. But it's just a list, and rewordings get through.
 You can read why in SECURITY.md and see the known ones in the tests. Any claim
 it misses is still yours to stand behind.
 

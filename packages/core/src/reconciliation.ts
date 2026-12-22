@@ -92,7 +92,7 @@ function startRun(
   input: TrackingInput,
   digest: SignalDigest,
   ourReasons: ReadonlyMap<string, string>,
-  told: SignalDigest = digest,
+  told: SignalDigest,
 ): Run {
   return {
     allowed: inStockSkus(input),
@@ -284,7 +284,7 @@ export function heroAndSetSkus(
   input: TrackingInput,
   digest: SignalDigest,
 ): ReadonlySet<string> {
-  const heroes = startRun(input, digest, new Map());
+  const heroes = startRun(input, digest, new Map(), digest);
   let setSkus: readonly string[] | undefined;
   let listAbove = false;
 

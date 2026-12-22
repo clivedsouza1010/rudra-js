@@ -14,7 +14,7 @@ The point of all this is to stop the model from writing the HTML itself, since t
 
 `@rudra-js/react` turns the spec into HTML by pulling the real details of the products from your catalog at render time. Anything the model wrote gets escaped.
 
-rudra-js also runs four checks on the words the model produces. The first looks for patterns around prices, ratings and stock. Another checks that any digits match something from your input, like a category or a tag. The third is a list of claims that have no numbers, like "top pick". The last one looks for lines about what the shopper did, like "because you viewed trail shoes", when the model was never told that.
+rudra-js also runs four checks on the words the model produces. The first looks for patterns around prices, ratings and stock. Another checks that any digits match something from your input, like a category or a tag. The third is a list of claims that have no numbers, like "top pick". The last one looks for lines about what the shopper did, like "because you viewed trail shoes", and drops them when no signal backs them.
 
 Fields that fail will be dropped. Even so, some rewordings can get past if they avoid the lists. Numbers spelled out in words will also get past the digit check. That is why the main protection is that the model never sees a price and has nowhere to put one anyway. If you render the block on the server, it will be part of the first HTML response. This means crawlers will see it without needing JavaScript.
 

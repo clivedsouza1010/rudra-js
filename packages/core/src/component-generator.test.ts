@@ -1497,40 +1497,59 @@ describe('generation modes', () => {
     const saying = (subheadline: string) =>
       respondingWith({ ...modelSpec(['TR-101']), subheadline });
 
-    const VIEWED = 'Because you viewed trail shoes';
-    const viewer = payload({ signals: { mostViewed: [{ sku: 'TR-102', views: 4 }] } });
+    const seen = { sku: 'TR-102' };
 
-    it('is dropped in cohort mode, where the model was never told', async () => {
-      const spec = await generatorWith({ provider: saying(VIEWED) }).generate(viewer);
+    const NEVER_TOLD: [string, TrackingInputDraft['signals']][] = [
+      ['Because you viewed trail shoes', { mostViewed: [{ ...seen, views: 4 }] }],
+      ['Back because you loved the last one', { likes: [seen] }],
+      ['From your recent searches', { recentSearches: ['tent'] }],
+    ];
 
-      expect(spec.source).toBe('llm');
+    it.each(NEVER_TOLD)(
+      'is dropped in cohort mode, kept per shopper: %s',
+      async (line, signals) => {
+        const provider = saying(line);
+        const shopper = payload({ signals });
+
+        const cohort = await generatorWith({ provider }).generate(shopper);
+        expect(cohort.source).toBe('llm');
+        expect(cohort.subheadline).toBeNull();
+
+        const perShopper = generatorWith({ provider, generation: 'per-shopper' });
+        expect((await perShopper.generate(shopper)).subheadline).toBe(line);
+      },
+    );
+
+    it('is dropped in cohort mode on a product page, where the prompt leaves the product out', async () => {
+      const line = 'More like the pack you viewed';
+      const onProduct = payload({ context: { surface: 'pdp', currentSku: 'TR-102' } });
+
+      const spec = await generatorWith({ provider: saying(line) }).generate(onProduct);
       expect(spec.subheadline).toBeNull();
-      expect(reasonOn(spec)).toBe('You looked at this recently');
     });
 
-    it('is kept in per-shopper mode, where the model was told', async () => {
-      const generator = generatorWith({ provider: saying(VIEWED), generation: 'per-shopper' });
+    const ON_THE_PAGE: [string, Partial<TrackingInputDraft>][] = [
+      ["Goes with what's in your cart", { signals: { cart: [seen] } }],
+      ['Pick up where you left off', { signals: { cart: [seen] } }],
+      ['Goes with what you just ordered', { signals: { lastPurchased: [seen] } }],
+      ['Inspired by your search', { context: { surface: 'search', searchQuery: 'tent' } }],
+    ];
 
-      expect((await generator.generate(viewer)).subheadline).toBe(VIEWED);
-    });
+    it.each(ON_THE_PAGE)(
+      'is checked against this shopper in cohort mode: %s',
+      async (line, own) => {
+        const generator = generatorWith({ provider: saying(line) });
 
-    it('is checked against the cart itself in cohort mode', async () => {
-      const line = "Goes with what's in your cart";
-      const generator = generatorWith({ provider: saying(line) });
-      const context = { surface: 'cart' };
+        expect((await generator.generate(payload(own))).subheadline).toBe(line);
+        expect((await generator.generate(payload())).subheadline).toBeNull();
+      },
+    );
 
-      const filled = payload({ context, signals: { cart: [{ sku: 'TR-102' }] } });
-      expect((await generator.generate(filled)).subheadline).toBe(line);
+    it.each(['', '  '])('does not count an empty search box as a search: "%s"', async (query) => {
+      const generator = generatorWith({ provider: saying('You searched for a tent') });
+      const context = { surface: 'search', searchQuery: query };
+
       expect((await generator.generate(payload({ context }))).subheadline).toBeNull();
-    });
-
-    it("is checked against the page's own search in cohort mode", async () => {
-      const line = 'Inspired by your search';
-      const generator = generatorWith({ provider: saying(line) });
-
-      const searching = payload({ context: { surface: 'search', searchQuery: 'tent' } });
-      expect((await generator.generate(searching)).subheadline).toBe(line);
-      expect((await generator.generate(payload())).subheadline).toBeNull();
     });
   });
 

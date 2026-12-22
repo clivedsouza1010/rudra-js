@@ -1963,10 +1963,12 @@ describe('the two passes attested adds', () => {
     'on your doorstep quicker than you would think',
     'worth every penny you will spend on it',
     'moving quicker than we can restock it',
+    'Loved the last one?',
+    'welcome back',
   ];
 
   for (const reason of REWORDINGS_THAT_STILL_PASS) {
-    it(`a rewording still gets past all three passes: "${reason}"`, () => {
+    it(`a rewording still gets past all four passes: "${reason}"`, () => {
       expect(reasonFor(reason)).toBe(reason);
     });
   }
@@ -2306,20 +2308,52 @@ describe('claims about what the shopper did', () => {
   const CLAIMS: [keyof typeof SIGNALS, string][] = [
     ['bought', 'Goes with the boots you bought'],
     ['bought', 'Because you recently ordered a stove'],
+    ['bought', 'As you purchased a tent'],
+    ['bought', 'The panniers you picked up last month'],
     ['bought', 'More like your last purchase'],
+    ['bought', 'Picked to go with your recent boot order'],
+    ['bought', 'Based on your purchases'],
+    ['bought', 'Based on your order history'],
+    ['bought', 'Your previously purchased groceries'],
+    ['bought', 'Thanks for buying your tent with us'],
     ['bought', 'Time to buy it again'],
     ['liked', 'Back because you loved the last one'],
     ['liked', "Since you've liked our trail shoes"],
+    ['liked', 'The trail shoes you hearted'],
+    ['liked', 'More of the thrillers you enjoyed'],
+    ['liked', 'Like the panniers you favourited'],
+    ['liked', 'You saved a few floral dresses'],
+    ['liked', 'You gave this lamp a thumbs up'],
+    ['liked', 'Inspired by your favourites'],
+    ['liked', 'Matches for your liked items'],
+    ['liked', 'More like what you added to your wishlist'],
     ['viewed', 'Because you viewed trail shoes'],
+    ['viewed', 'You browsed our fiction shelf'],
+    ['viewed', 'Since you looked at retinol creams'],
+    ['viewed', 'The irons you checked out'],
+    ['viewed', "You've had your eye on camping stoves"],
     ['viewed', 'The tent you were looking at'],
-    ['viewed', 'Pick up where you left off'],
+    ['viewed', 'We saw you browsing road helmets'],
     ['viewed', 'Your recently viewed packs'],
+    ['viewed', 'Inspired by your browsing history'],
     ['viewed', 'the shape you kept coming back to'],
+    ['viewed', 'Pick up where you left off'],
+    ['cart', 'Pick up where you left off'],
+    ['cart', 'You added a two-person tent'],
     ['cart', 'You left something behind'],
+    ['cart', 'You left something in your bag'],
+    ['cart', "Goes with what's in your shopping basket"],
+    ['cart', 'Goes with the tent you put in your cart'],
     ['cart', 'goes with the pack in your cart'],
-    ['cart', "Goes with what's in your basket"],
+    ['cart', 'Pairs well with your basket'],
+    ['cart', 'Your cart is waiting'],
+    ['cart', 'We saved your cart for you'],
     ['searched', 'You searched for a two-person tent'],
+    ['searched', 'You were searching for rye bread'],
+    ['searched', 'You looked up table lamps'],
+    ['searched', 'You typed "small sofa", we found big comfort'],
     ['searched', 'From your recent searches'],
+    ['searched', 'Based on your search for boots'],
   ];
 
   const withHeadline = (headline: string, signals: TrackingInputDraft['signals'] = {}) =>
@@ -2347,6 +2381,34 @@ describe('claims about what the shopper did', () => {
     expect(withHeadline('Because you b\u043Eught boots').spec.headline).toBe('');
   });
 
+  it('reads a claim broken over two lines', () => {
+    expect(withHeadline('Buy it\nagain').violations).toContain(
+      'unverifiable-claim:history:headline',
+    );
+  });
+
+  it('reads a claim the cap cuts off', () => {
+    const headline = `${'Trail shoes for long wet days '.repeat(4)}because you viewed them`;
+
+    expect(withHeadline(headline).violations).toContain('unverifiable-claim:history:headline');
+  });
+
+  it('does not count a like as backing for what was added to the cart, or the reverse', () => {
+    const wished = 'More like what you added to your wishlist';
+
+    expect(withHeadline(wished, SIGNALS.cart).spec.headline).toBe('');
+    expect(withHeadline('The tent you added', SIGNALS.liked).spec.headline).toBe('');
+  });
+
+  it('counts the product on the page as one the shopper viewed', () => {
+    const result = reconcile(
+      { ...specWith([PRODUCT_GRID]), headline: 'More like the pack you viewed' },
+      { context: { surface: 'pdp', currentSku: 'TR-102' } },
+    );
+
+    expect(result.spec.headline).toBe('More like the pack you viewed');
+  });
+
   it('checks the reason under a product too', () => {
     const result = reconcile(grid([ref('TR-101', { reason: 'You loved the last pair' })]));
 
@@ -2358,18 +2420,30 @@ describe('claims about what the shopper did', () => {
     'You might also like',
     "Goes with the pack you're looking at",
     'If you liked the Ridge, try the Summit',
+    "Once you've bought a tent, add a footprint",
+    "When you've purchased a cast iron pan, oil it",
+    'Have you looked at trail shoes?',
+    "Boots you'll be glad you bought",
+    'The stove you will wish you bought sooner',
+    'Picnic sunshine, just as you ordered',
+    'Everything you loved about the original, now lighter',
+    'Stories you loved as a child',
+    'Weight you saved on the pack',
+    'The jacket you keep coming back to every winter',
     "The boots you've been looking for",
     "A jacket you'd buy again",
-    'Add to your cart',
+    "You'd buy it again in a heartbeat",
+    'One wear and you would buy it again',
+    'So tough you never buy them again',
     'Based on your interest in tents',
     'Fits the gear you already own',
     "You've got this",
-    "You've got a long ride ahead",
     'You asked for pockets, so we added six',
-    "Boots you'll be glad you bought",
-    'Everything you loved about the original, now lighter',
-    'Pop one in your basket',
     "The teapot you didn't know you needed",
+    'Add to your cart',
+    'Pop one in your basket',
+    'Nothing in your cart yet',
+    'Gifts to put on your wish list',
   ])('keeps a line that claims nothing about the past: %s', (headline) => {
     const result = withHeadline(headline);
 

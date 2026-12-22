@@ -79,53 +79,52 @@ const CLAIM_PATTERNS: { kind: string; patterns: RegExp[] }[] = [
 
 const youDid = (verbs: string) =>
   new RegExp(
-    `(?<!\\b(?:if|once|when|whether|as|glad)\\s+)\\byou(?:['’]?ve|\\s+have)?` +
-      `(?:\\s+(?:just|recently|already|last|once|also))?\\s+(?:${verbs})\\b(?!\\s+about\\b)`,
+    `(?<!\\b(?:if|once|when|have|glad|wish|just as)\\s+)\\byou(?:['’]?ve|\\s+have)?` +
+      `(?:\\s+(?:just|recently|previously|already|last|once|also))?\\s+(?:${verbs})\\b` +
+      `(?!\\s+(?:about|as)\\b)`,
   );
 
 const LATEST = '(?:last|latest|recent|previous|past)';
 
 const HISTORY_CLAIMS = {
   bought: [
-    youDid('bought|purchased|ordered|reordered|picked up|grabbed|snapped up|stocked up'),
-    /\byou already own (?:the|our|that|those)\b/,
-    new RegExp(`\\byour ${LATEST} (?:[\\w-]+ ){0,2}(?:orders?|purchases?|buys?)\\b`),
+    youDid('bought|purchased|ordered|picked up'),
+    new RegExp(`\\byour ${LATEST} (?:[\\w-]+ ){0,2}(?:orders?|purchases?)\\b`),
+    /\b(?:based on|inspired by|from) your (?:orders|purchases)\b/,
+    /\byour (?:order|purchase|shopping) history\b/,
+    /\b(?:previously|recently) (?:bought|purchased|ordered)\b/,
     /\bthank(?:s| you) for (?:buying|ordering)\b/,
-    /(?<!['’]d |\bwould )\bbuy (?:it|them|these|your(?: [\w-]+){1,3}) again\b/,
+    /(?<!['’]d |\b(?:would|never) )\bbuy (?:it|them|these) again\b/,
   ],
   liked: [
-    youDid(
-      'loved|liked|enjoyed|adored|favou?rited|hearted|starred|saved|pinned|bookmarked|fell for',
-    ),
+    youDid('loved|liked|enjoyed|favou?rited|hearted|saved(?!\\s+(?:up|for|on)\\b)'),
     /\byou gave\b[^.!?]{0,40}\b(?:heart|thumbs[\s-]up)\b/,
-    /\b(?:on|from) your wish[\s-]?list\b/,
-    /\b(?:from|like|your saved) (?:your )?favou?rites\b/,
+    /\byou(?:['’]?ve| have)? added\b[^.!?]{0,30}\bwish[\s-]?list\b/,
+    /\b(?:based on|inspired by|from|like) your (?:likes|favou?rites|wish[\s-]?list)\b/,
+    /\byour (?:liked|saved) (?:items|products|favou?rites)\b/,
   ],
   viewed: [
-    youDid('viewed|browsed|looked at|looked over|checked out|eyed|clicked|considered|compared'),
-    youDid('had (?:a look at|your eye on)'),
+    youDid('viewed|browsed|looked at|checked out|had (?:a look at|your eye on)'),
     /\byou(?: were|['’]?ve been| have been)(?: just)? (?:looking at|browsing|viewing|eye?ing)\b/,
-    /\byou (?:keep|kept) (?:coming back|returning) to\b/,
-    /\bstill (?:thinking about|considering|eye?ing) (?:that|those|these)\b/,
-    /\bwe(?:['’]?ve| have)? (?:noticed|saw|spotted) you\b/,
-    /\bwhere you left off\b/,
-    /\brecently viewed\b/,
-    /\byour (?:recent )?browsing\b|\byour viewing history\b/,
-    /\byour (?:last |recent )?visit to our\b/,
+    /\bwe (?:noticed|saw) you (?:looking|browsing|viewing|checking out|eye?ing)\b/,
+    /\b(?:previously|recently) viewed\b/,
+    /\byour (?:recent browsing|(?:browsing|viewing) history)\b/,
+    /\byou kept coming back to\b/,
   ],
   cart: [
-    youDid('added|popped'),
+    youDid('added(?![^.!?]{0,30}\\bwish)'),
     /\byou(?:['’]?ve| have)? left\b[^.!?]{0,30}\b(?:behind|in your (?:cart|basket|bag))\b/,
-    /(?<!\b(?:put|pop|place|toss|keep|carry|room|space)\b[^.!?]{0,40})\bin your (?:cart|basket|trolley)\b/,
+    /(?<!\b(?:(?<!\byou(?:['’]?ve)? )put|pop|drop|slip|place|toss|nothing|room|space)\b[^.!?]{0,20})\bin your (?:shopping )?(?:cart|basket|trolley)\b/,
     /\b(?:goes|go|pairs?|works?) (?:\w+ )?with your (?:cart|basket)\b/,
-    /\b(?:saved your|your (?:saved|abandoned)) (?:cart|basket|bag)\b/,
-    /\bstill in (?:the|your) (?:cart|basket|bag)\b/,
+    /\byour (?:cart|basket|bag) is (?:still )?waiting\b/,
+    /\bsaved your (?:cart|basket|bag)\b/,
   ],
+  unfinished: [/\bwhere you left off\b/],
   searched: [
-    youDid('searched|typed|looked for|hunted for'),
-    /\byou were (?:just )?(?:searching|hunting|trying to find)\b/,
+    youDid('searched|typed|looked up'),
+    /\byou were (?:just )?searching\b/,
     new RegExp(`\\byour ${LATEST} search(?:es)?\\b`),
-    /\b(?:from|by|on|remembered) your search(?:es)?\b/,
+    /\b(?:based on|inspired by|from|for|to) your search(?:es)?\b/,
   ],
 };
 
@@ -134,12 +133,17 @@ export type HistoryKind = keyof typeof HISTORY_CLAIMS;
 const HISTORY_KINDS = Object.keys(HISTORY_CLAIMS) as HistoryKind[];
 
 export function knownHistory(told: SignalDigest, shopper: SignalDigest): ReadonlySet<HistoryKind> {
+  const hasViews = told.topViewed.length > 0 || told.currentSku !== undefined;
+  const hasCart = shopper.cartSkus.length > 0;
+  const hasSearch = told.recentSearches.length > 0 || Boolean(shopper.searchQuery?.trim());
+
   const isKnown: Record<HistoryKind, boolean> = {
-    bought: told.purchasedSkus.length > 0,
+    bought: shopper.purchasedSkus.length > 0,
     liked: told.likedSkus.length > 0,
-    viewed: told.topViewed.length > 0,
-    cart: shopper.cartSkus.length > 0,
-    searched: told.recentSearches.length > 0 || shopper.searchQuery !== undefined,
+    viewed: hasViews,
+    cart: hasCart,
+    unfinished: hasViews || hasCart,
+    searched: hasSearch,
   };
   return new Set(HISTORY_KINDS.filter((kind) => isKnown[kind]));
 }

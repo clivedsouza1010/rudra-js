@@ -189,7 +189,7 @@ primary model is able to act. Ours can't.
   A field that fails any of the passes will be dropped.
 
   This still leaves some gaps. Three of the four passes are just word lists and not classifiers. A
-  rewording that is on neither list will not be caught. In the test file you can find a list of the
+  rewording that is on none of the lists will not be caught. In the test file you can find a list of the
   ones that aren't caught. That list is the honest size of the problem. The digit check reads digit
   characters. To this check, "four and a half stars from hikers" is not a number. But a numeral it
   can't read (a ½ or the K in "10K") counts as a drop and not as a pass.
@@ -221,15 +221,15 @@ primary model is able to act. Ours can't.
   sentence and badge stating it will be dropped as well. For block prose (a headline, a subheadline,
   a hero's headline and body, a banner, a copy block and a bundle's title and body) there is no
   basis to check. All of these are read by the four passes above. The last pass drops a line like
-  "back because you loved the last one" unless it has a signal to back it. For something the shopper
-  bought, liked or viewed, the model must have been told of one. In the default cohort mode it never
-  is, so those lines are always dropped. A line about the cart needs something in this shopper's
-  cart. A line about a search needs a `searchQuery` on the page or, in per-shopper mode, a recent
-  search.
+  "back because you loved the last one" unless it has a signal to back it. A line about the cart, a
+  purchase or a search is checked against this shopper's cart, their purchases and the page's
+  `searchQuery` (or, in per-shopper mode, their recent searches). A line about what they liked or
+  viewed needs a like or a view that the model was told about. In the default cohort mode it's told
+  about neither, so any such line this pass finds is dropped.
 
-  This has two limits. One signal backs any line of its kind: a shopper who liked a jacket can still
-  be told "you loved the last tent". And it's a word list, so "Loved the last one?" and "welcome
-  back" get through. In the default cohort mode the reason and badge of all the products are ours and
+  This has two limits. One signal backs any line of its kind: a shopper who bought a stove can still
+  be told "goes with the boots you bought". And it's a word list, so "Loved the last one?" and
+  "welcome back" get through. In the default cohort mode the reason and badge of all the products are ours and
   not the model's. In both modes the block prose is the model's.
 
 - **What two of the six bases actually prove.** `complements_cart` and `complements_purchase` just
