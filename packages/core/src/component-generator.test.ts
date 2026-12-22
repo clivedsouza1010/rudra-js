@@ -1493,6 +1493,28 @@ describe('generation modes', () => {
     expect(placedSkus(spec)).toEqual(['TR-101', 'TR-102']);
   });
 
+  describe('a line about what the shopper did', () => {
+    const claiming = { ...modelSpec(['TR-101']), subheadline: 'Because you viewed trail shoes' };
+    const shopper = payload({ signals: { mostViewed: [{ sku: 'TR-102', views: 4 }] } });
+
+    it('is dropped in cohort mode, where the model was never told', async () => {
+      const spec = await generatorWith({ provider: respondingWith(claiming) }).generate(shopper);
+
+      expect(spec.source).toBe('llm');
+      expect(spec.subheadline).toBeNull();
+      expect(reasonOn(spec)).toBe('You looked at this recently');
+    });
+
+    it('is kept in per-shopper mode, where the model was told', async () => {
+      const spec = await generatorWith({
+        provider: respondingWith(claiming),
+        generation: 'per-shopper',
+      }).generate(shopper);
+
+      expect(spec.subheadline).toBe('Because you viewed trail shoes');
+    });
+  });
+
   it('shows two shoppers in one cohort a bundle each, chosen for them', async () => {
     const bundleSpec: GeneratedSpec = {
       tone: 'neutral',

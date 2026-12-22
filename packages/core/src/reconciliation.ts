@@ -70,6 +70,7 @@ interface Run {
   readonly blockedForBundles: ReadonlySet<string>;
   readonly products: ReadonlyMap<string, Product>;
   readonly digest: SignalDigest;
+  readonly told: SignalDigest;
   readonly engaged: ReadonlySet<string>;
   readonly bundles: readonly Bundle[];
   readonly ourReasons: ReadonlyMap<string, string>;
@@ -84,6 +85,7 @@ function startRun(
   input: TrackingInput,
   digest: SignalDigest,
   ourReasons: ReadonlyMap<string, string>,
+  told: SignalDigest = digest,
 ): Run {
   return {
     allowed: inStockSkus(input),
@@ -91,6 +93,7 @@ function startRun(
     blockedForBundles: blockedForBundles(input),
     products: new Map(input.candidates.map((product) => [product.sku, product])),
     digest,
+    told,
     engaged: categoriesTouchedBySignals(input),
     bundles: input.bundles,
     ourReasons,
@@ -151,7 +154,7 @@ function screenClaim(
   const clamped = clamp(value, limit);
   if (clamped.length === 0) return null;
 
-  const kind = unbackedClaim(value, clamped, facts);
+  const kind = unbackedClaim(value, clamped, facts, run.told);
   if (kind === null) return clamped;
 
   run.violations.push(`unverifiable-claim:${kind}:${field}`);
@@ -401,8 +404,9 @@ export function reconcileSpec(
   input: TrackingInput,
   digest: SignalDigest,
   ourReasons: ReadonlyMap<string, string> = new Map(),
+  told: SignalDigest = digest,
 ): ReconcileResult {
-  const run = startRun(input, digest, ourReasons);
+  const run = startRun(input, digest, ourReasons, told);
 
   if (generated.blocks.length > MAX_BLOCKS) {
     run.violations.push(`too-many-blocks:${generated.blocks.length}`);

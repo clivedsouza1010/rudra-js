@@ -407,7 +407,7 @@ function shapeForShopper(settings: Settings, run: Run, spec: GeneratedSpec) {
     return reconcileSpec(spec, run.input, run.digest, new Map<string, string>());
   }
   const fitted = fitCohortSpec(spec, run.input, run.digest, settings.rank);
-  return reconcileSpec(fitted.spec, run.input, run.digest, fitted.ourReasons);
+  return reconcileSpec(fitted.spec, run.input, run.digest, fitted.ourReasons, run.promptDigest);
 }
 
 function fallback(

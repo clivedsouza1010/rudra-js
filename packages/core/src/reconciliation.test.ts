@@ -1128,11 +1128,9 @@ describe('claims the renderer cannot check', () => {
     'a waterproof option from the same category',
     'saves weight on long hikes',
     'rated for winter use',
-    'goes with the pack in your cart',
     'made from recycled fabric',
     'the roomiest pack in the range',
     'a simple daypack for short walks',
-    'the shape you kept coming back to',
   ];
 
   for (const reason of ORDINARY) {
@@ -2294,6 +2292,83 @@ describe('ordinary copy in the fields now screened', () => {
       expect(result.violations).toEqual([]);
     });
   }
+});
+
+describe('claims about what the shopper did', () => {
+  const SIGNALS = {
+    bought: { lastPurchased: [{ sku: 'OLD-1' }] },
+    liked: { likes: [{ sku: 'OLD-1' }] },
+    viewed: { mostViewed: [{ sku: 'OLD-1', views: 3 }] },
+    cart: { cart: [{ sku: 'OLD-1' }] },
+    searched: { recentSearches: ['tent'] },
+  };
+
+  const CLAIMS: [keyof typeof SIGNALS, string][] = [
+    ['bought', 'Goes with the boots you bought'],
+    ['bought', 'Because you recently ordered a stove'],
+    ['bought', 'More like your last purchase'],
+    ['bought', 'Time to buy it again'],
+    ['liked', 'Back because you loved the last one'],
+    ['liked', "Since you've liked our trail shoes"],
+    ['viewed', 'Because you viewed trail shoes'],
+    ['viewed', 'The tent you were looking at'],
+    ['viewed', 'Pick up where you left off'],
+    ['viewed', 'Your recently viewed packs'],
+    ['viewed', 'the shape you kept coming back to'],
+    ['cart', 'You left something behind'],
+    ['cart', 'goes with the pack in your cart'],
+    ['cart', "Goes with what's in your basket"],
+    ['searched', 'You searched for a two-person tent'],
+    ['searched', 'From your recent searches'],
+  ];
+
+  const withHeadline = (headline: string, signals: TrackingInputDraft['signals'] = {}) =>
+    reconcile({ ...specWith([PRODUCT_GRID]), headline }, { signals });
+
+  it.each(CLAIMS)('drops a %s claim when no signal backs it: %s', (_signal, headline) => {
+    const result = withHeadline(headline);
+
+    expect(result.spec.headline).toBe('');
+    expect(result.violations).toContain('unverifiable-claim:history:headline');
+  });
+
+  it.each(CLAIMS)('keeps a %s claim when that signal is there: %s', (signal, headline) => {
+    expect(withHeadline(headline, SIGNALS[signal]).spec.headline).toBe(headline);
+  });
+
+  it('does not let one signal back a claim about another', () => {
+    const result = withHeadline('Back because you loved the last one', SIGNALS.viewed);
+
+    expect(result.violations).toContain('unverifiable-claim:history:headline');
+  });
+
+  it('reads a curly apostrophe and look-alike letters the same way', () => {
+    expect(withHeadline('Packs you\u2019ve viewed').spec.headline).toBe('');
+    expect(withHeadline('Because you b\u043Eught boots').spec.headline).toBe('');
+  });
+
+  it('checks the reason under a product too', () => {
+    const result = reconcile(grid([ref('TR-101', { reason: 'You loved the last pair' })]));
+
+    expect(basisOf(result)?.reason).toBeNull();
+    expect(result.violations).toContain('unverifiable-claim:history:reason:TR-101');
+  });
+
+  it.each([
+    'You might also like',
+    "Goes with the pack you're looking at",
+    'If you liked the Ridge, try the Summit',
+    "The boots you've been looking for",
+    "A jacket you'd buy again",
+    'Add to your cart',
+    'Based on your interest in tents',
+    'Fits the gear you already own',
+  ])('keeps a line that claims nothing about the past: %s', (headline) => {
+    const result = withHeadline(headline);
+
+    expect(result.spec.headline).toBe(headline);
+    expect(result.violations).toEqual([]);
+  });
 });
 
 describe('variants of one product', () => {

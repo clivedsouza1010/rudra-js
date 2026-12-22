@@ -1,5 +1,6 @@
 import { listLookalikeReadings, verify } from '@rudra-js/attested';
 import { offeredCandidates } from './model-prompt.js';
+import type { SignalDigest } from './signal-digest.js';
 import type { TrackingInput } from './tracking-input.js';
 
 const CLAIM_PATTERNS: { kind: string; patterns: RegExp[] }[] = [
@@ -76,6 +77,57 @@ const CLAIM_PATTERNS: { kind: string; patterns: RegExp[] }[] = [
   },
 ];
 
+const youDid = (verbs: string) =>
+  new RegExp(
+    `(?<!\\b(?:if|once|whether)\\s+)\\byou(?:['’]?ve|\\s+have)?` +
+      `(?:\\s+(?:just|recently|already|last|once|also))?\\s+(?:${verbs})\\b`,
+  );
+
+interface HistoryClaim {
+  isBackedBy: (told: SignalDigest) => boolean;
+  patterns: RegExp[];
+}
+
+const HISTORY_CLAIMS: HistoryClaim[] = [
+  {
+    isBackedBy: (told) => told.purchasedSkus.length > 0,
+    patterns: [
+      youDid('bought|purchased|ordered'),
+      /\byour (?:last|latest|recent|previous|past) (?:orders?|purchases?)\b/,
+      /(?<!['’]d |\bwould )\bbuy (?:it|them|these) again\b/,
+    ],
+  },
+  {
+    isBackedBy: (told) => told.likedSkus.length > 0,
+    patterns: [youDid('loved|liked|enjoyed|favou?rited')],
+  },
+  {
+    isBackedBy: (told) => told.topViewed.length > 0,
+    patterns: [
+      youDid('viewed|browsed|looked at'),
+      /\byou(?: were|['’]?ve been| have been) (?:looking at|browsing|viewing|eyeing)\b/,
+      /\byou (?:keep|kept) (?:coming back|returning) to\b/,
+      /\bwhere you left off\b/,
+      /\brecently viewed\b/,
+      /\byour (?:recent )?(?:browsing|viewing)\b/,
+    ],
+  },
+  {
+    isBackedBy: (told) => told.cartSkus.length > 0,
+    patterns: [
+      youDid('added'),
+      /\byou(?:['’]?ve| have)? left\b[^.!?]{0,30}\bbehind\b/,
+      /\b(?:already|still|waiting|left|sitting|what['’]?s|what is|items?) in your (?:cart|basket)\b/,
+      /\b(?:goes|go|pairs?|works?) (?:\w+ )?with your (?:cart|basket)\b/,
+      /\bwith the \w+ in your (?:cart|basket)\b/,
+    ],
+  },
+  {
+    isBackedBy: (told) => told.recentSearches.length > 0 || told.searchQuery !== undefined,
+    patterns: [youDid('searched'), /\byour (?:last|latest|recent|previous|past) search(?:es)?\b/],
+  },
+];
+
 export const ALLOWED_PHRASES = [
   'does not feel cheap',
   "doesn't feel cheap",
@@ -120,10 +172,20 @@ function claimIn(text: string): string | null {
   return null;
 }
 
+function claimsUntoldHistory(text: string, told: SignalDigest): boolean {
+  const readings = listLookalikeReadings(text);
+  return HISTORY_CLAIMS.some(
+    ({ isBackedBy, patterns }) =>
+      !isBackedBy(told) &&
+      patterns.some((pattern) => readings.some((reading) => pattern.test(reading))),
+  );
+}
+
 export function unbackedClaim(
   raw: string,
   clamped: string,
   facts: readonly string[],
+  told: SignalDigest,
 ): string | null {
   const kind = claimIn(raw) ?? claimIn(clamped);
   if (kind !== null) return kind;
@@ -131,5 +193,6 @@ export function unbackedClaim(
   const result = verify(clamped, { values: facts, allowedPhrases: ALLOWED_PHRASES });
   if (!result.quantity.supported) return 'quantity';
   if (!result.wording.supported) return 'wording';
+  if (claimsUntoldHistory(raw, told) || claimsUntoldHistory(clamped, told)) return 'history';
   return null;
 }
