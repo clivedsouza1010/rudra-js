@@ -1128,11 +1128,9 @@ describe('claims the renderer cannot check', () => {
     'a waterproof option from the same category',
     'saves weight on long hikes',
     'rated for winter use',
-    'goes with the pack in your cart',
     'made from recycled fabric',
     'the roomiest pack in the range',
     'a simple daypack for short walks',
-    'the shape you kept coming back to',
   ];
 
   for (const reason of ORDINARY) {
@@ -1965,10 +1963,12 @@ describe('the two passes attested adds', () => {
     'on your doorstep quicker than you would think',
     'worth every penny you will spend on it',
     'moving quicker than we can restock it',
+    'Loved the last one?',
+    'welcome back',
   ];
 
   for (const reason of REWORDINGS_THAT_STILL_PASS) {
-    it(`a rewording still gets past all three passes: "${reason}"`, () => {
+    it(`a rewording still gets past all four passes: "${reason}"`, () => {
       expect(reasonFor(reason)).toBe(reason);
     });
   }
@@ -2294,6 +2294,213 @@ describe('ordinary copy in the fields now screened', () => {
       expect(result.violations).toEqual([]);
     });
   }
+});
+
+describe('claims about what the shopper did', () => {
+  const SIGNALS = {
+    bought: { lastPurchased: [{ sku: 'OLD-1' }] },
+    liked: { likes: [{ sku: 'OLD-1' }] },
+    viewed: { mostViewed: [{ sku: 'OLD-1', views: 3 }] },
+    cart: { cart: [{ sku: 'OLD-1' }] },
+    searched: { recentSearches: ['tent'] },
+  };
+
+  const CLAIMS: [keyof typeof SIGNALS, string][] = [
+    ['bought', 'Goes with the boots you bought'],
+    ['bought', 'Because you recently ordered a stove'],
+    ['bought', 'As you purchased a tent'],
+    ['bought', 'You recently bought a tent'],
+    ['bought', 'The tent you recently bought as a gift'],
+    ['bought', "You've just recently bought boots"],
+    ['bought', 'Recently bought a tent, and now you need pegs'],
+    ['bought', 'The panniers you picked up last month'],
+    ['bought', 'More like your last purchase'],
+    ['bought', 'Picked to go with your recent boot order'],
+    ['bought', 'Based on your purchases'],
+    ['bought', 'Based on your order history'],
+    ['bought', 'Your previously purchased groceries'],
+    ['bought', 'Thanks for buying your tent with us'],
+    ['bought', 'Time to buy it again'],
+    ['liked', 'Back because you loved the last one'],
+    ['liked', "Since you've liked our trail shoes"],
+    ['liked', 'The trail shoes you hearted'],
+    ['liked', 'More of the thrillers you enjoyed'],
+    ['liked', 'Like the panniers you favourited'],
+    ['liked', 'You saved a few floral dresses'],
+    ['liked', 'You gave this lamp a thumbs up'],
+    ['liked', 'Inspired by your favourites'],
+    ['liked', 'Matches for your liked items'],
+    ['liked', 'More like what you added to your wishlist'],
+    ['liked', 'You added the lightweight waterproof jacket to your wishlist'],
+    ['liked', 'You added the tent to your favourites'],
+    ['liked', 'The toys you added to your Christmas wishlist'],
+    ['viewed', 'Because you viewed trail shoes'],
+    ['viewed', 'You browsed our fiction shelf'],
+    ['viewed', 'Since you looked at retinol creams'],
+    ['viewed', 'The irons you checked out'],
+    ['viewed', "You've had your eye on camping stoves"],
+    ['viewed', 'The tent you were looking at'],
+    ['viewed', "You've been browsing tents"],
+    ['viewed', 'We saw you browsing road helmets'],
+    ['viewed', 'Your recently viewed packs'],
+    ['viewed', 'Inspired by your browsing history'],
+    ['viewed', 'the shape you kept coming back to'],
+    ['viewed', 'Pick up where you left off'],
+    ['cart', 'Pick up where you left off'],
+    ['cart', 'You added a two-person tent'],
+    ['cart', 'You left something behind'],
+    ['cart', 'You left something in your bag'],
+    ['cart', "Goes with what's in your shopping basket"],
+    ['cart', 'Goes with the tent you put in your cart'],
+    ['cart', 'Goes with the tent you have put in your cart'],
+    ['cart', "Goes with the tent you've just put in your cart"],
+    ['cart', 'Put the finishing touch on the outfit in your cart'],
+    ['cart', 'Drop earrings to match the necklace in your cart'],
+    ['cart', 'No rush, a tent in your cart can wait'],
+    ['cart', 'No pack fits what is in your cart'],
+    ['cart', 'No better match for that tent in your cart'],
+    ['cart', 'No better match for those boots in your cart'],
+    ['cart', 'Works with anything already in your cart'],
+    ['cart', 'Pop in today. A tent in your cart is ready'],
+    ['cart', 'You added a tent, now meet your favourites'],
+    ['cart', 'You added a tent, now add a stove to your wishlist'],
+    ['cart', 'You added a tent — save a stove to your wishlist'],
+    ['cart', 'You added a tent to your cart, not your wishlist'],
+    ['cart', 'You added a tent. Save a stove to your wishlist'],
+    ['cart', 'No better match for the tent in your cart'],
+    ['cart', 'goes with the pack in your cart'],
+    ['cart', 'Pairs well with your basket'],
+    ['cart', 'Your cart is waiting'],
+    ['cart', 'We saved your cart for you'],
+    ['searched', 'You searched for a two-person tent'],
+    ['searched', 'You were searching for rye bread'],
+    ['searched', 'You looked up table lamps'],
+    ['searched', 'You typed "small sofa", we found big comfort'],
+    ['searched', 'From your recent searches'],
+    ['searched', 'Based on your search for boots'],
+  ];
+
+  const withHeadline = (headline: string, signals: TrackingInputDraft['signals'] = {}) =>
+    reconcile({ ...specWith([PRODUCT_GRID]), headline }, { signals });
+
+  it.each(CLAIMS)('drops a %s claim when no signal backs it: %s', (_signal, headline) => {
+    const result = withHeadline(headline);
+
+    expect(result.spec.headline).toBe('');
+    expect(result.violations).toContain('unverifiable-claim:history:headline');
+  });
+
+  it.each(CLAIMS)('keeps a %s claim when that signal is there: %s', (signal, headline) => {
+    expect(withHeadline(headline, SIGNALS[signal]).spec.headline).toBe(headline);
+  });
+
+  it('does not let one signal back a claim about another', () => {
+    const result = withHeadline('Back because you loved the last one', SIGNALS.viewed);
+
+    expect(result.violations).toContain('unverifiable-claim:history:headline');
+  });
+
+  it('reads a curly apostrophe and look-alike letters the same way', () => {
+    expect(withHeadline('Packs you\u2019ve viewed').spec.headline).toBe('');
+    expect(withHeadline('Because you b\u043Eught boots').spec.headline).toBe('');
+  });
+
+  it('reads a claim broken over two lines', () => {
+    expect(withHeadline('Buy it\nagain').violations).toContain(
+      'unverifiable-claim:history:headline',
+    );
+  });
+
+  it('keeps an invitation broken over two lines', () => {
+    expect(withHeadline('If you\nrecently bought boots, add socks').violations).toEqual([]);
+  });
+
+  it('reads a claim the cap cuts off', () => {
+    const headline = `${'Trail shoes for long wet days '.repeat(4)}because you viewed them`;
+
+    expect(withHeadline(headline).violations).toContain('unverifiable-claim:history:headline');
+  });
+
+  it('does not count a like as backing for what was added to the cart, or the reverse', () => {
+    const wished = 'More like what you added to your wishlist';
+
+    expect(withHeadline(wished, SIGNALS.cart).spec.headline).toBe('');
+    expect(withHeadline('The tent you added', SIGNALS.liked).spec.headline).toBe('');
+  });
+
+  it('counts the product on the page as one the shopper viewed', () => {
+    const result = reconcile(
+      { ...specWith([PRODUCT_GRID]), headline: 'More like the pack you viewed' },
+      { context: { surface: 'pdp', currentSku: 'TR-102' } },
+    );
+
+    expect(result.spec.headline).toBe('More like the pack you viewed');
+  });
+
+  it('checks the reason under a product too', () => {
+    const result = reconcile(grid([ref('TR-101', { reason: 'You loved the last pair' })]));
+
+    expect(basisOf(result)?.reason).toBeNull();
+    expect(result.violations).toContain('unverifiable-claim:history:reason:TR-101');
+  });
+
+  it.each([
+    'You might also like',
+    "Goes with the pack you're looking at",
+    'If you liked the Ridge, try the Summit',
+    "Once you've bought a tent, add a footprint",
+    "When you've purchased a cast iron pan, oil it",
+    'Have you looked at trail shoes?',
+    'If you recently bought a tent, add a footprint',
+    "If you've recently bought boots, add socks",
+    'Recently bought a tent? Add a footprint',
+    "Whether you've bought from us before or not, start here",
+    "Unless you've already bought a case, add one",
+    'Have you recently viewed our tents?',
+    'Recently viewed our tents? Take another look',
+    'Have you been browsing our tents?',
+    'What you once viewed as a luxury',
+    'The sweets you bought as a kid',
+    'If you were searching for a tent, start here',
+    "If you've been eyeing a new tent, now is the time",
+    'If you added a tent to your wishlist, now is the time',
+    'If you left something behind, no worries',
+    'If you gave the last one a thumbs up, try this',
+    "Boots you'll be glad you bought",
+    'The stove you will wish you bought sooner',
+    'Picnic sunshine, just as you ordered',
+    'Everything you loved about the original, now lighter',
+    'Stories you loved as a child',
+    'Weight you saved on the pack',
+    'The jacket you keep coming back to every winter',
+    "The boots you've been looking for",
+    "A jacket you'd buy again",
+    "You'd buy it again in a heartbeat",
+    'One wear and you would buy it again',
+    'So tough you never buy them again',
+    'Based on your interest in tents',
+    'Fits the gear you already own',
+    "You've got this",
+    'You asked for pockets, so we added six',
+    "The teapot you didn't know you needed",
+    'Add to your cart',
+    'Pop one in your basket',
+    'Put a lightweight waterproof hiking jacket in your cart',
+    'Put the tent in your cart',
+    'Pop all the essentials in your basket',
+    'Nothing but the best in your basket',
+    'If you have a tent in your cart, add pegs',
+    'Nothing in your cart yet',
+    'No items in your cart yet',
+    'No lightweight waterproof jackets in your cart yet',
+    "You don't have anything in your cart yet",
+    'Gifts to put on your wish list',
+  ])('keeps a line that claims nothing about the past: %s', (headline) => {
+    const result = withHeadline(headline);
+
+    expect(result.spec.headline).toBe(headline);
+    expect(result.violations).toEqual([]);
+  });
 });
 
 describe('variants of one product', () => {

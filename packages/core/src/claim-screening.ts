@@ -1,5 +1,6 @@
 import { listLookalikeReadings, verify } from '@rudra-js/attested';
 import { offeredCandidates } from './model-prompt.js';
+import type { SignalDigest } from './signal-digest.js';
 import type { TrackingInput } from './tracking-input.js';
 
 const CLAIM_PATTERNS: { kind: string; patterns: RegExp[] }[] = [
@@ -76,6 +77,94 @@ const CLAIM_PATTERNS: { kind: string; patterns: RegExp[] }[] = [
   },
 ];
 
+const YOU =
+  "\\byou(?:['’]?ve|\\s+have)?\\s+(?:(?:just|recently|previously|already|last|once|also)\\s+)?";
+
+const UNSURE = '\\b(?:if|once|when|whether|unless|have|glad|wish|just as)\\s+';
+
+const youDid = (verbs: string) =>
+  new RegExp(`(?<!${UNSURE})${YOU}(?:${verbs})\\b(?!\\s+(?:about|as)\\b)`);
+
+const QUESTION = '\\s+(?:an?|our)\\b[^.!?]{0,120}\\?';
+
+const recently = (verbs: string) =>
+  new RegExp(`(?<!${UNSURE}${YOU})\\b(?:previously|recently)\\s+(?:${verbs})\\b(?!${QUESTION})`);
+
+const LATEST = '(?:last|latest|recent|previous|past)';
+
+const TO_WISHLIST =
+  '\\b[^.!?,;:()–—]{0,120}\\bto\\s+(?:(?:your|our|the|a)\\s+(?:[\\w-]+\\s+)?)?(?:wish[\\s-]?list|favou?rites)';
+
+const INVITE = `(?:(?<!${YOU})put|pop|drop|slip|place|toss|nothing|room|space)`;
+
+const ALREADY_THERE = '\\b(?:the|what|that|those)\\b';
+
+const NOT_IN_CART_YET =
+  `\\b(?:${INVITE}\\b[^.!?]{0,20}|` +
+  `(?:${INVITE}|if|no|don['’]t have)\\b(?:(?!${ALREADY_THERE})[^.!?,;:()–—]){0,120})`;
+
+const HISTORY_CLAIMS = {
+  bought: [
+    youDid('bought|purchased|ordered|picked up'),
+    new RegExp(`\\byour ${LATEST} (?:[\\w-]+ ){0,2}(?:orders?|purchases?)\\b`),
+    /\b(?:based on|inspired by|from) your (?:orders|purchases)\b/,
+    /\byour (?:order|purchase|shopping) history\b/,
+    recently('bought|purchased|ordered'),
+    /\bthank(?:s| you) for (?:buying|ordering)\b/,
+    /(?<!['’]d |\b(?:would|never) )\bbuy (?:it|them|these) again\b/,
+  ],
+  liked: [
+    youDid('loved|liked|enjoyed|favou?rited|hearted|saved(?!\\s+(?:up|for|on)\\b)'),
+    youDid('gave\\b[^.!?]{0,40}\\b(?:heart|thumbs[\\s-]up)'),
+    youDid(`added${TO_WISHLIST}`),
+    /\b(?:based on|inspired by|from|like) your (?:likes|favou?rites|wish[\s-]?list)\b/,
+    /\byour (?:liked|saved) (?:items|products|favou?rites)\b/,
+  ],
+  viewed: [
+    youDid('viewed|browsed|looked at|checked out|had (?:a look at|your eye on)'),
+    youDid('(?:were|been)(?: just)? (?:looking at|browsing|viewing|eye?ing)'),
+    /\bwe (?:noticed|saw) you (?:looking|browsing|viewing|checking out|eye?ing)\b/,
+    recently('viewed'),
+    /\byour (?:recent browsing|(?:browsing|viewing) history)\b/,
+    youDid('kept coming back to'),
+  ],
+  cart: [
+    youDid(`added(?!${TO_WISHLIST})`),
+    youDid('left\\b[^.!?]{0,30}\\b(?:behind|in your (?:cart|basket|bag))'),
+    new RegExp(`(?<!${NOT_IN_CART_YET})\\bin your (?:shopping )?(?:cart|basket|trolley)\\b`),
+    /\b(?:goes|go|pairs?|works?) (?:\w+ )?with your (?:cart|basket)\b/,
+    /\byour (?:cart|basket|bag) is (?:still )?waiting\b/,
+    /\bsaved your (?:cart|basket|bag)\b/,
+  ],
+  unfinished: [/\bwhere you left off\b/],
+  searched: [
+    youDid('searched|typed|looked up'),
+    youDid('were(?: just)? searching'),
+    new RegExp(`\\byour ${LATEST} search(?:es)?\\b`),
+    /\b(?:based on|inspired by|from|for|to) your search(?:es)?\b/,
+  ],
+};
+
+export type HistoryKind = keyof typeof HISTORY_CLAIMS;
+
+const HISTORY_KINDS = Object.keys(HISTORY_CLAIMS) as HistoryKind[];
+
+export function knownHistory(told: SignalDigest, shopper: SignalDigest): ReadonlySet<HistoryKind> {
+  const hasViews = told.topViewed.length > 0 || told.currentSku !== undefined;
+  const hasCart = shopper.cartSkus.length > 0;
+  const hasSearch = [...told.recentSearches, shopper.searchQuery].some((query) => query?.trim());
+
+  const isKnown: Record<HistoryKind, boolean> = {
+    bought: shopper.purchasedSkus.length > 0,
+    liked: told.likedSkus.length > 0,
+    viewed: hasViews,
+    cart: hasCart,
+    unfinished: hasViews || hasCart,
+    searched: hasSearch,
+  };
+  return new Set(HISTORY_KINDS.filter((kind) => isKnown[kind]));
+}
+
 export const ALLOWED_PHRASES = [
   'does not feel cheap',
   "doesn't feel cheap",
@@ -120,10 +209,20 @@ function claimIn(text: string): string | null {
   return null;
 }
 
+function claimsUnknownHistory(text: string, known: ReadonlySet<HistoryKind>): boolean {
+  const readings = listLookalikeReadings(text);
+  return HISTORY_KINDS.some(
+    (kind) =>
+      !known.has(kind) &&
+      HISTORY_CLAIMS[kind].some((pattern) => readings.some((reading) => pattern.test(reading))),
+  );
+}
+
 export function unbackedClaim(
   raw: string,
   clamped: string,
   facts: readonly string[],
+  known: ReadonlySet<HistoryKind>,
 ): string | null {
   const kind = claimIn(raw) ?? claimIn(clamped);
   if (kind !== null) return kind;
@@ -131,5 +230,6 @@ export function unbackedClaim(
   const result = verify(clamped, { values: facts, allowedPhrases: ALLOWED_PHRASES });
   if (!result.quantity.supported) return 'quantity';
   if (!result.wording.supported) return 'wording';
+  if (claimsUnknownHistory(raw, known) || claimsUnknownHistory(clamped, known)) return 'history';
   return null;
 }

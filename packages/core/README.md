@@ -252,7 +252,7 @@ Text you supplied is never read this way. A product title, a category and a
 bundle `label` are all your words.
 
 Core drops any text with a claim it can't check. This README
-calls that the claim check. It has three passes:
+calls that the claim check. It has four passes:
 
 1. First, core looks for money, a customer score, a delivery date and a count of
    what's left.
@@ -260,6 +260,8 @@ calls that the claim check. It has three passes:
    supplied.
 3. Third, it uses the phrase list of `@rudra-js/attested` to catch claims with
    no number in them to check, like "top pick" and "customer favourite".
+4. Fourth, it looks for lines about what the shopper did, like "because you
+   viewed trail shoes". It keeps one only if there's a signal of that kind.
 
 For example, the second pass will keep "a comfort rating of -5C" only if a `5`
 turns up in a `tag` or a `category` name you sent. This pass compares the number
@@ -291,7 +293,16 @@ That's why a tag holding a weight will back a price that has those digits in it.
 This pass will prove the digits came from you, but it won't prove the sentence
 is true.
 
-In the first and third passes, core uses word lists. Word lists can miss a
+The fourth pass checks a line about the cart, a purchase or a search against
+this shopper's cart, their purchases and the page's `searchQuery` (or, in
+per-shopper mode, their recent searches). That keeps "Goes with what's in your
+cart" on a cart page for a shopper who has something in it. A line about what they liked or viewed needs more: the model must have been
+told about a like or a view. In cohort mode it never is, so core drops any such
+line it finds. If you want headings like "Because you viewed trail shoes", use
+per-shopper mode. Your own `interactions` never back a line, because core can't
+tell what they mean.
+
+In all passes but the second, core uses word lists. Word lists can miss a
 claim. They aren't a guarantee in the way that checking a price against your
 catalog is. For the second pass, the proof is narrower than it sounds: all of
 the digits were yours. To this pass, a number written as a word isn't a number.
@@ -1356,8 +1367,8 @@ a note. Whether you must label AI-written copy, and how, will depend on where yo
 sell. In the EU, Article 50 of the AI Act is the rule to ask about.
 
 **Claims.** All of the copy on your page is your advertising, whoever wrote it.
-The claim check catches prices, discounts, stock, ratings, delivery, urgency and
-generic environmental claims. But it's just a list, and rewordings get through.
+The claim check catches prices, discounts, stock, ratings, delivery, urgency,
+generic environmental claims and made-up lines about what the shopper did. But it's just a list, and rewordings get through.
 You can read why in SECURITY.md and see the known ones in the tests. Any claim
 it misses is still yours to stand behind.
 

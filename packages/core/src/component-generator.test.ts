@@ -1493,6 +1493,74 @@ describe('generation modes', () => {
     expect(placedSkus(spec)).toEqual(['TR-101', 'TR-102']);
   });
 
+  describe('a line about what the shopper did', () => {
+    const saying = (subheadline: string) =>
+      respondingWith({ ...modelSpec(['TR-101']), subheadline });
+
+    const seen = { sku: 'TR-102' };
+
+    const NEVER_TOLD: [string, TrackingInputDraft['signals']][] = [
+      ['Because you viewed trail shoes', { mostViewed: [{ ...seen, views: 4 }] }],
+      ['Back because you loved the last one', { likes: [seen] }],
+      ['From your recent searches', { recentSearches: ['tent'] }],
+    ];
+
+    it.each(NEVER_TOLD)(
+      'is dropped in cohort mode, kept per shopper: %s',
+      async (line, signals) => {
+        const provider = saying(line);
+        const shopper = payload({ signals });
+
+        const cohort = await generatorWith({ provider }).generate(shopper);
+        expect(cohort.source).toBe('llm');
+        expect(cohort.subheadline).toBeNull();
+
+        const perShopper = generatorWith({ provider, generation: 'per-shopper' });
+        expect((await perShopper.generate(shopper)).subheadline).toBe(line);
+      },
+    );
+
+    it('is dropped in cohort mode on a product page, where the prompt leaves the product out', async () => {
+      const line = 'More like the pack you viewed';
+      const onProduct = payload({ context: { surface: 'pdp', currentSku: 'TR-102' } });
+
+      const spec = await generatorWith({ provider: saying(line) }).generate(onProduct);
+      expect(spec.subheadline).toBeNull();
+    });
+
+    const ON_THE_PAGE: [string, Partial<TrackingInputDraft>][] = [
+      ["Goes with what's in your cart", { signals: { cart: [seen] } }],
+      ['Pick up where you left off', { signals: { cart: [seen] } }],
+      ['Goes with what you just ordered', { signals: { lastPurchased: [seen] } }],
+      ['Inspired by your search', { context: { surface: 'search', searchQuery: 'tent' } }],
+    ];
+
+    it.each(ON_THE_PAGE)(
+      'is checked against this shopper in cohort mode: %s',
+      async (line, own) => {
+        const generator = generatorWith({ provider: saying(line) });
+
+        expect((await generator.generate(payload(own))).subheadline).toBe(line);
+        expect((await generator.generate(payload())).subheadline).toBeNull();
+      },
+    );
+
+    it('does not count a blank recent search as a search', async () => {
+      const provider = saying('You searched for a tent');
+      const generator = generatorWith({ provider, generation: 'per-shopper' });
+      const shopper = payload({ signals: { recentSearches: ['  '] } });
+
+      expect((await generator.generate(shopper)).subheadline).toBeNull();
+    });
+
+    it.each(['', '  '])('does not count an empty search box as a search: "%s"', async (query) => {
+      const generator = generatorWith({ provider: saying('You searched for a tent') });
+      const context = { surface: 'search', searchQuery: query };
+
+      expect((await generator.generate(payload({ context }))).subheadline).toBeNull();
+    });
+  });
+
   it('shows two shoppers in one cohort a bundle each, chosen for them', async () => {
     const bundleSpec: GeneratedSpec = {
       tone: 'neutral',

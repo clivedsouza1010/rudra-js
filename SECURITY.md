@@ -166,7 +166,7 @@ depend on what we can persuade it to avoid.
 "ignore instructions" or "developer mode". On a shopping site people do search for those. Blocking a
 legitimate search would trade a visible bug for a defence that can be beaten just by rephrasing. The
 structural controls above don't need to recognise an attack to work. That's why they also hold
-against attacks nobody has thought of yet. To be clear, the two word lists under _Residual risk_
+against attacks nobody has thought of yet. To be clear, the word lists under _Residual risk_
 below are denylists on the model's output and not on what a shopper types.
 
 **No guardrail classifier.** Having a second model to screen inputs and outputs makes sense if the
@@ -180,15 +180,16 @@ primary model is able to act. Ours can't.
   render. That's around 2,200 characters on the default four items and around 3,400 with `maxItems`
   at 12, because a reason and a badge are bounded per item and not per block. It is length-clamped.
   It also can't contain markup, since the schema has no field to carry markup. All model-written
-  fields have to get through three passes, in this order. First there's a set of patterns for the
+  fields have to get through four passes, in this order. First there's a set of patterns for the
   claims the prompt bans: a customer rating, a price, a discount, a delivery date, a stock level.
   Next is a check that all numerals in the sentence are ones the shop supplied for this request,
-  recorded as `quantity`. Last comes `@rudra-js/attested`'s phrase list for claims that carry no
+  recorded as `quantity`. Then comes `@rudra-js/attested`'s phrase list for claims that carry no
   number to check (like "top pick", "customer favourite" and "going quick"), recorded as `wording`.
+  Last is a set of patterns for lines about what the shopper did, recorded as `history`.
   A field that fails any of the passes will be dropped.
 
-  This still leaves some gaps. Two of the three passes are just word lists and not classifiers. A
-  rewording that is on neither list will not be caught. In the test file you can find a list of the
+  This still leaves some gaps. Three of the four passes are just word lists and not classifiers. A
+  rewording that is on none of the lists will not be caught. In the test file you can find a list of the
   ones that aren't caught. That list is the honest size of the problem. The digit check reads digit
   characters. To this check, "four and a half stars from hikers" is not a number. But a numeral it
   can't read (a ½ or the K in "10K") counts as a drop and not as a pass.
@@ -219,10 +220,17 @@ primary model is able to act. Ours can't.
   against the signals before it renders. If it doesn't hold, the basis drops to `popular`. The
   sentence and badge stating it will be dropped as well. For block prose (a headline, a subheadline,
   a hero's headline and body, a banner, a copy block and a bundle's title and body) there is no
-  basis to check. All of these are read by the three passes above. A price, a discount or a stock
-  level in those fields will be dropped. But telling a first-time visitor
-  "back because you loved the last one" won't be. In the default cohort mode the reason and badge of
-  all the products are ours and not the model's. In both modes the block prose is the model's.
+  basis to check. All of these are read by the four passes above. The last pass drops a line like
+  "back because you loved the last one" unless it has a signal to back it. A line about the cart, a
+  purchase or a search is checked against this shopper's cart, their purchases and the page's
+  `searchQuery` (or, in per-shopper mode, their recent searches). A line about what they liked or
+  viewed needs a like or a view that the model was told about. In the default cohort mode it's told
+  about neither, so any such line this pass finds is dropped.
+
+  This has two limits. One signal backs any line of its kind: a shopper who bought a stove can still
+  be told "goes with the boots you bought". And it's a word list, so "Loved the last one?" and
+  "welcome back" get through. In the default cohort mode the reason and badge of all the products are ours and
+  not the model's. In both modes the block prose is the model's.
 
 - **What two of the six bases actually prove.** `complements_cart` and `complements_purchase` just
   check that the basket isn't empty or that the purchase history holds some product other than the

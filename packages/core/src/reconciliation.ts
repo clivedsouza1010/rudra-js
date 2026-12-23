@@ -1,4 +1,11 @@
-import { hostFacts, NO_FACTS, unbackedClaim, type HostFacts } from './claim-screening.js';
+import {
+  hostFacts,
+  knownHistory,
+  NO_FACTS,
+  unbackedClaim,
+  type HistoryKind,
+  type HostFacts,
+} from './claim-screening.js';
 import {
   columnsFor,
   type Block,
@@ -74,6 +81,7 @@ interface Run {
   readonly bundles: readonly Bundle[];
   readonly ourReasons: ReadonlyMap<string, string>;
   readonly facts: HostFacts;
+  readonly history: ReadonlySet<HistoryKind>;
   placed: Set<string>;
   placedGroups: Set<string>;
   remaining: number;
@@ -84,6 +92,7 @@ function startRun(
   input: TrackingInput,
   digest: SignalDigest,
   ourReasons: ReadonlyMap<string, string>,
+  told: SignalDigest,
 ): Run {
   return {
     allowed: inStockSkus(input),
@@ -95,6 +104,7 @@ function startRun(
     bundles: input.bundles,
     ourReasons,
     facts: hostFacts(input),
+    history: knownHistory(told, digest),
     placed: new Set(),
     placedGroups: new Set(),
     remaining: digest.maxItems,
@@ -151,7 +161,7 @@ function screenClaim(
   const clamped = clamp(value, limit);
   if (clamped.length === 0) return null;
 
-  const kind = unbackedClaim(value, clamped, facts);
+  const kind = unbackedClaim(value, clamped, facts, run.history);
   if (kind === null) return clamped;
 
   run.violations.push(`unverifiable-claim:${kind}:${field}`);
@@ -274,7 +284,7 @@ export function heroAndSetSkus(
   input: TrackingInput,
   digest: SignalDigest,
 ): ReadonlySet<string> {
-  const heroes = startRun(input, digest, new Map());
+  const heroes = startRun(input, digest, new Map(), digest);
   let setSkus: readonly string[] | undefined;
   let listAbove = false;
 
@@ -401,8 +411,9 @@ export function reconcileSpec(
   input: TrackingInput,
   digest: SignalDigest,
   ourReasons: ReadonlyMap<string, string> = new Map(),
+  told: SignalDigest = digest,
 ): ReconcileResult {
-  const run = startRun(input, digest, ourReasons);
+  const run = startRun(input, digest, ourReasons, told);
 
   if (generated.blocks.length > MAX_BLOCKS) {
     run.violations.push(`too-many-blocks:${generated.blocks.length}`);
