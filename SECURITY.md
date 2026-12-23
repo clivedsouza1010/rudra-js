@@ -63,9 +63,9 @@ In any other placement (grid, carousel, hero) we drop all in-basket, disliked an
 products. Bought ones are dropped too, unless you have marked all of their purchases
 `buyAgain: true`. There's no cap on any of these refusals. We match against all of the signals in
 your payload (a set's members included) and not against the trimmed history we build from it. If
-more than one set is clean, the winner will be decided by the trimmed basket and views first, then
-by the current category. In per-shopper mode the model sees the trimmed basket and views. In the
-default cohort mode it sees neither.
+more than one set is clean, the winner will be decided by the trimmed basket first, then by all the
+views in your payload, then by the current category. In per-shopper mode the model sees the trimmed
+basket and views. In the default cohort mode it sees neither.
 
 **Host payloads are untrusted too. We validate them at the boundary.** Any of these is a
 vulnerability:

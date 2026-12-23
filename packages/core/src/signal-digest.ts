@@ -146,7 +146,7 @@ export function categoriesTouchedBySignals(input: TrackingInput): Set<string> {
   return categories;
 }
 
-function mergeViewsBySku(views: ViewSignal[]): MergedView[] {
+export function mergeViewsBySku(views: ViewSignal[]): MergedView[] {
   const totals = new Map<string, MergedView>();
 
   for (const view of views) {

@@ -1359,7 +1359,7 @@ But in per-shopper mode its `key` is derived from the shopper's history.
 of `onEvent` as personal data.
 
 **Caching pages.** In its HTML, a personalised page will say things like "Goes
-with your cart", "You looked at this recently" and "You bought this before".
+with your cart", "You looked at this before" and "You bought this before".
 Serve those pages with `Cache-Control: private` or `no-store`, to be sure a
 shared cache never hands one shopper's page to another.
 

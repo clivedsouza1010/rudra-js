@@ -25,6 +25,11 @@ function pickFor(overrides: Partial<TrackingInputDraft> = {}) {
   return selectProducts(input, buildDigest(input));
 }
 
+const tenOtherViews = Array.from({ length: 10 }, (_, index) => ({
+  sku: `OTHER-${index}`,
+  views: 20,
+}));
+
 const skus = (picks: ReturnType<typeof selectProducts>) => picks.map((pick) => pick.product.sku);
 
 describe('what the selector refuses to pick', () => {
@@ -61,6 +66,30 @@ describe('ordering', () => {
 
   it('puts a revisited product above one the shopper has never seen', () => {
     const picks = pickFor({ signals: { mostViewed: [{ sku: 'TR-102', views: 4 }] } });
+
+    expect(skus(picks)[0]).toBe('TR-102');
+  });
+
+  it('counts a view on a product outside the ten most viewed', () => {
+    const picks = pickFor({
+      signals: { mostViewed: [...tenOtherViews, { sku: 'TR-102', views: 3 }] },
+    });
+
+    expect(skus(picks)[0]).toBe('TR-102');
+    expect(picks[0]?.basis).toBe('most_viewed');
+    expect(picks[0]?.reason).toBe('You looked at this before');
+  });
+
+  it('adds up the views of a product sent more than once', () => {
+    const picks = pickFor({
+      signals: {
+        mostViewed: [
+          { sku: 'TR-102', views: 2 },
+          { sku: 'TR-101', views: 3 },
+          { sku: 'TR-102', views: 2 },
+        ],
+      },
+    });
 
     expect(skus(picks)[0]).toBe('TR-102');
   });
