@@ -1,4 +1,4 @@
-import { listLookalikeReadings, verify } from '@rudra-js/attested';
+import { listLookalikeReadings, verify, verifyFields, type Facts } from '@rudra-js/attested';
 import { offeredCandidates } from './model-prompt.js';
 import type { SignalDigest } from './signal-digest.js';
 import type { TrackingInput } from './tracking-input.js';
@@ -149,6 +149,18 @@ export type HistoryKind = keyof typeof HISTORY_CLAIMS;
 
 const HISTORY_KINDS = Object.keys(HISTORY_CLAIMS) as HistoryKind[];
 
+export const MAX_COHORT_HISTORY: ReadonlySet<HistoryKind> = new Set<HistoryKind>([
+  'bought',
+  'cart',
+  'unfinished',
+  'searched',
+]);
+
+export interface ScreeningPhrases {
+  readonly bannedPhrases?: readonly string[];
+  readonly allowedPhrases?: readonly string[];
+}
+
 export function knownHistory(told: SignalDigest, shopper: SignalDigest): ReadonlySet<HistoryKind> {
   const hasViews = told.topViewed.length > 0 || told.currentSku !== undefined;
   const hasCart = shopper.cartSkus.length > 0;
@@ -194,6 +206,45 @@ export function hostFacts(input: TrackingInput): HostFacts {
   return { pooled: [...pooled], bySku };
 }
 
+function escapePattern(literal: string): string {
+  return literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const LINE_BREAK = /[\n\v\f\r\u0085\u2028\u2029]/;
+
+function buildAllowanceMatchers(customAllowed: readonly string[] | undefined): RegExp[] {
+  if (!customAllowed || customAllowed.length === 0) return [];
+
+  const matchers: RegExp[] = [];
+  for (const phrase of customAllowed) {
+    for (const reading of listLookalikeReadings(phrase)) {
+      if (LINE_BREAK.test(reading)) continue;
+      const tidy = reading
+        .replace(/[\u2018\u2019]/g, "'")
+        .replace(/[-_\u2010-\u2015]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (tidy.length === 0) continue;
+
+      const tokens = tidy.split(' ').map(escapePattern);
+      const lead = /^[a-z0-9]/.test(tidy) ? '\\b' : '';
+      const tail = /[a-z0-9]$/.test(tidy) ? 's?\\b' : '';
+      const joiner = '(?:[^\\S\\n\\v\\f\\r\\u0085\\u2028\\u2029]|[-_\\u2010-\\u2015])+';
+      matchers.push(new RegExp(`${lead}${tokens.join(joiner)}${tail}`, 'g'));
+    }
+  }
+  return matchers;
+}
+
+function maskCustomAllowances(reading: string, matchers: readonly RegExp[]): string {
+  if (matchers.length === 0) return reading;
+  let masked = reading.replace(/[\u2018\u2019]/g, "'");
+  for (const matcher of matchers) {
+    masked = masked.replace(matcher, ' . ');
+  }
+  return masked;
+}
+
 function kindIn(reading: string): string | null {
   for (const claim of CLAIM_PATTERNS) {
     if (claim.patterns.some((pattern) => pattern.test(reading))) return claim.kind;
@@ -201,9 +252,10 @@ function kindIn(reading: string): string | null {
   return null;
 }
 
-function claimIn(text: string): string | null {
+function claimIn(text: string, phrases?: ScreeningPhrases): string | null {
+  const matchers = buildAllowanceMatchers(phrases?.allowedPhrases);
   for (const reading of listLookalikeReadings(text)) {
-    const kind = kindIn(reading);
+    const kind = kindIn(maskCustomAllowances(reading, matchers));
     if (kind !== null) return kind;
   }
   return null;
@@ -218,18 +270,45 @@ function claimsUnknownHistory(text: string, known: ReadonlySet<HistoryKind>): bo
   );
 }
 
+function factsForVerify(facts: readonly string[], phrases?: ScreeningPhrases): Facts {
+  const allowedPhrases =
+    phrases?.allowedPhrases && phrases.allowedPhrases.length > 0
+      ? [...ALLOWED_PHRASES, ...phrases.allowedPhrases]
+      : ALLOWED_PHRASES;
+  return phrases?.bannedPhrases && phrases.bannedPhrases.length > 0
+    ? { values: facts, allowedPhrases, bannedPhrases: phrases.bannedPhrases }
+    : { values: facts, allowedPhrases };
+}
+
 export function unbackedClaim(
   raw: string,
   clamped: string,
   facts: readonly string[],
   known: ReadonlySet<HistoryKind>,
+  phrases?: ScreeningPhrases,
 ): string | null {
-  const kind = claimIn(raw) ?? claimIn(clamped);
+  const kind = claimIn(raw, phrases) ?? claimIn(clamped, phrases);
   if (kind !== null) return kind;
 
-  const result = verify(clamped, { values: facts, allowedPhrases: ALLOWED_PHRASES });
+  const result = verify(clamped, factsForVerify(facts, phrases));
   if (!result.quantity.supported) return 'quantity';
   if (!result.wording.supported) return 'wording';
   if (claimsUnknownHistory(raw, known) || claimsUnknownHistory(clamped, known)) return 'history';
+  return null;
+}
+
+export function unbackedAcrossFields(
+  first: string,
+  second: string,
+  known: ReadonlySet<HistoryKind>,
+  phrases?: ScreeningPhrases,
+): string | null {
+  const joined = `${first} ${second}`;
+  const kind = claimIn(joined, phrases);
+  if (kind !== null) return kind;
+
+  const across = verifyFields({ first, second }, factsForVerify(NO_FACTS, phrases));
+  if (!across.acrossFields.supported) return 'wording';
+  if (claimsUnknownHistory(joined, known)) return 'history';
   return null;
 }

@@ -430,6 +430,33 @@ describe('variants of one product', () => {
       'A-3',
     ]);
   });
+
+  it('excludes every variant of the product group being viewed', () => {
+    const explicit = inputWith(STRIDER, {
+      context: { surface: 'pdp', currentSku: 'STR-NVY', currentItemGroupId: 'STRIDER-40' },
+    });
+    const derived = inputWith(STRIDER, {
+      context: { surface: 'pdp', currentSku: 'STR-BLK' },
+    });
+
+    expect(skus(selectProducts(explicit, buildDigest(explicit)))).toEqual(['TMP-BLK', 'GLD-GRY']);
+    expect(skus(selectProducts(derived, buildDigest(derived)))).toEqual(['TMP-BLK', 'GLD-GRY']);
+  });
+
+  it('still counts views on a candidate ranked past the ten-entry digest cap', () => {
+    const topTen = Array.from({ length: 10 }, (_, index) => ({
+      sku: `OTHER-${index}`,
+      views: 20 - index,
+    }));
+    const picks = pickFor({
+      signals: { mostViewed: [...topTen, { sku: 'TR-102', views: 3 }] },
+    });
+
+    const revisited = picks.find((pick) => pick.product.sku === 'TR-102');
+    expect(picks[0]?.product.sku).toBe('TR-102');
+    expect(revisited?.basis).toBe('most_viewed');
+    expect(revisited?.reason).toBe('You looked at this recently');
+  });
 });
 
 describe('purchases the host marked as due', () => {

@@ -757,9 +757,27 @@ describe('verify — what it does not catch, proved to still not catch it', () =
     expect(verify('№ SALE - EVERYTHING MUST GO', facts).wording.supported).toBe(true);
     expect(verify('ⁿᵒ SALE ON EVERYTHING', facts).wording.supported).toBe(true);
   });
+});
 
-  it('passes a phrase a footnote marker is glued to', () => {
-    expect(verify('FREE SHIPPINGᵃ see terms', NOTHING).wording.supported).toBe(true);
+describe('verify — footnote and trademark markers glued to a phrase', () => {
+  it.each([
+    ['a superscript Latin footnote letter', 'FREE SHIPPINGᵃ see terms', 'free shipping'],
+    ['a superscript digit footnote', 'IN STOCK¹ at our warehouse', 'in stock'],
+    ['a trademark sign', 'BEST SELLER™ this winter', 'best seller'],
+    ['a service mark sign', 'FREE DELIVERY℠ on orders', 'free delivery'],
+    ['an ordinal indicator', 'HALF PRICEª today', 'half price'],
+    ['superscripts spelling part of the claim itself', 'FRᴱᴱ SHIPPING', 'free shipping'],
+  ])('catches a claim carrying %s', (_label, text, expectedToken) => {
+    const result = verify(text, NOTHING);
+    expect(result.wording.supported).toBe(false);
+    expect(tokensOf(result.wording.findings)).toContain(expectedToken);
+  });
+
+  it('still leaves ordinary affixed words and CJK prolonged marks alone', () => {
+    expect(verify('a cheapskate buy at wholesale', NOTHING).wording.supported).toBe(true);
+    expect(
+      verify('冬物セール開催', { values: [], bannedPhrases: ['セール'] }).wording.supported,
+    ).toBe(false);
   });
 });
 

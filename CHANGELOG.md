@@ -10,6 +10,68 @@ semver covers.
 
 ## [Unreleased]
 
+### Added
+
+- `createComponentGenerator` accepts `bannedPhrases`, `allowedPhrases`,
+  `hasNumeralInstruction` and `now`:
+  - `bannedPhrases` and `allowedPhrases` extend the claim screen per generator
+    without touching global defaults.
+  - `hasNumeralInstruction: true` adds explicit digit and product-count guidance
+    to the system prompt (`SYSTEM_PROMPT` stays unchanged by default so existing
+    cache keys and transcripts do not move unless opted into).
+  - `now` injects a custom epoch-millisecond clock for `generatedAt`,
+    `latencyMs` and `GenerationEvent.elapsedMs`.
+- `context.currentItemGroupId` on `renderContextSchema` lets a product page
+  exclude sibling colour or size variants even when the viewed SKU was removed
+  from `candidates`. When `context.currentSku` is still present in `candidates`
+  with an `itemGroupId`, sibling variants in that group are excluded
+  automatically across picks, heroes and bundles.
+- `ComponentSpec` carries an optional `locale` (`spec.locale`), populated from
+  `context.locale` on every generated, cached and fallback spec.
+  `RudraComponent` in `@rudra-js/react` and `buildRecommendationMessages` in
+  `@rudra-js/a2ui/server` use `spec.locale` by default when no explicit `locale`
+  is passed.
+- `RudraComponent` (`@rudra-js/react`), `createRudraRecommendationsComponent`
+  (`@rudra-js/a2ui`) and `buildRecommendationMessages` (`@rudra-js/a2ui/server`)
+  accept an optional `hrefForBundle(bundle)` callback to turn a bundle's call to
+  action into an actionable link (`<a class="rudra-bundle__cta" data-rudra-bundle="...">`
+  in React, or a validated `http`/`https` `openUrl` `Button` in A2UI).
+- `createMemorySpecCache` accepts an optional `sweepIntervalMs` to purge expired
+  entries in the background with an unreferenced timer that stops automatically
+  when the cache empties, and sweeps expired entries on `set` before evicting
+  live LRU entries.
+- `@rudra-js/anthropic` and `@rudra-js/openai` export `AnthropicProviderError`
+  and `OpenAIProviderError`, attaching numeric `status` on HTTP and non-JSON
+  response errors (still without reading or quoting error bodies) and billed
+  `usage` on rejected HTTP-200 replies (`max_tokens`/`length`, `refusal`,
+  `content_filter`, missing tool use or content, and schema mismatches). Core
+  forwards `error.usage` onto `GenerationEvent.usage` for accurate spend
+  tracking.
+
+### Fixed
+
+- `@rudra-js/attested` now separates superscript modifier letters, superscript
+  and subscript digits, ordinals (`ª`, `º`) and trademark/service-mark symbols
+  (`™`, `℠`) before NFKC folding so footnote or trademark suffixes such as
+  `"FREE SHIPPINGᵃ"`, `"IN STOCK¹"` and `"BEST SELLER™"` no longer glue onto the
+  preceding word and bypass whole-word banned-phrase matching.
+- `@rudra-js/core` screens visually adjacent field pairs (`headline` +
+  `subheadline`, hero `headline` + `body` + `ctaLabel`, banner `text` +
+  `ctaLabel`, copy `title` + `body`, bundle `title` + `body` + `ctaLabel`, and
+  item `badge` + `reason`) across field boundaries so a banned claim, phrase or
+  unbacked shopper-history line split across two fields no longer slips through.
+- `@rudra-js/core` checks cacheability before storing a model reply in both
+  `waitForModel: true` and `waitForModel: false`, preventing unusable specs
+  (such as an unbacked claim in the page headline, prose-only blocks with no
+  products, or a hero naming an unknown SKU) from poisoning the cohort or
+  per-shopper cache for `ttlMs`.
+- `@rudra-js/core` verifies `most_viewed`, revisit scoring and bundle
+  `viewedHits` against all entries in `input.signals.mostViewed` (up to 500)
+  rather than only the 10-entry prompt digest slice.
+- `@rudra-js/a2ui` passes `getServerSnapshot` to `useSyncExternalStore` in
+  `useWrittenProperties` so server-side rendering of the hook reads
+  `ComponentModel.properties` cleanly without throwing a missing snapshot error.
+
 ## [1.3.1] - 2026-12-22
 
 ### Fixed

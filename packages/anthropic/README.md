@@ -163,8 +163,12 @@ covers you.
 
 This package is a piece of code in the middle. It _isn't_ a party to anything.
 
-If the API answers with an error, the adapter will throw an `Error` that carries
-only the status code, like `anthropic responded 400`. It leaves out Anthropic's
+If the API answers with an error, the adapter throws an `AnthropicProviderError`
+carrying the numeric `status` property and a log-safe message like
+`anthropic responded 400`. When an HTTP-200 reply is rejected (for example on
+`max_tokens`, `refusal`, a missing tool call or a schema mismatch), any billed
+token counts are attached on `error.usage` so core can forward them onto
+`GenerationEvent.usage`. The adapter leaves out Anthropic's
 error body, because its message quotes back a request that can hold a shopper's
 search terms. If the adapter kept the message, those terms would be
 written to a log by a `console.error(error)` in your app. There is a test for
@@ -172,7 +176,7 @@ this in `anthropic-provider.test.ts`. It puts a search term in the message to
 check that the term doesn't reach the thrown error.
 
 The adapter's error messages are log text, whose wording can change in any
-release. Match on `instanceof Error` instead of the wording. You can find the
+release. Match on `instanceof Error` or numeric `error.status` instead of the wording. You can find the
 rest of the policy in
 [VERSIONING.md](https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md).
 

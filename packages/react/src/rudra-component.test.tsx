@@ -655,6 +655,7 @@ describe('the styling contract', () => {
         bundles: [
           { id: 'BUN-1', skus: ['TR-101', 'TR-102'], price: 300, label: 'Trail starter set' },
         ],
+        hrefForBundle: (bundle: { id: string }) => `/bundle/${bundle.id}`,
         hasDiagnostics: true,
       },
     );
@@ -1013,5 +1014,57 @@ describe('a bundle', () => {
         />,
       ),
     ).toBe('');
+  });
+
+  it('turns the bundle call to action into a link only when hrefForBundle returns one', () => {
+    const linked = render(bundleSpec(), {
+      bundles: BUNDLES,
+      hrefForBundle: (bundle: { id: string }) => `/bundles/${bundle.id}`,
+    });
+    expect(linked).toContain(
+      '<a class="rudra-bundle__cta" href="/bundles/BUN-1" data-rudra-bundle="BUN-1">Add both</a>',
+    );
+
+    const unlinked = render(bundleSpec(), {
+      bundles: BUNDLES,
+      hrefForBundle: () => undefined,
+    });
+    expect(unlinked).toContain('<span class="rudra-bundle__cta">Add both</span>');
+    expect(unlinked).not.toContain('data-rudra-bundle');
+  });
+
+  it('defaults product and bundle price formatting to spec.locale when no locale prop is given', () => {
+    const germanSpec = spec(
+      [
+        { kind: 'grid', title: null, columns: 2, items: [reference('TR-101')] },
+        {
+          kind: 'bundle',
+          title: 'Get set up',
+          body: null,
+          ctaLabel: null,
+          bundleId: 'BUN-1',
+        },
+      ],
+      { locale: 'de-DE' },
+    );
+    const euroProducts = [
+      product('TR-101', { price: 1234.5, currency: 'EUR' }),
+      product('TR-102', { price: 200, currency: 'EUR' }),
+    ];
+    const euroBundles = [
+      { id: 'BUN-1', skus: ['TR-101', 'TR-102'], price: 1350.5, currency: 'EUR' },
+    ];
+
+    const defaulted = render(germanSpec, { products: euroProducts, bundles: euroBundles });
+    expect(defaulted).toContain('1.234,50');
+    expect(defaulted).toContain('1.350,50');
+
+    const overridden = render(germanSpec, {
+      products: euroProducts,
+      bundles: euroBundles,
+      locale: 'en-US',
+    });
+    expect(overridden).toContain('1,234.50');
+    expect(overridden).toContain('1,350.50');
   });
 });

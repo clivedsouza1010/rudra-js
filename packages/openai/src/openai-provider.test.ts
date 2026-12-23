@@ -1,7 +1,17 @@
 import { inspect } from 'node:util';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { generatedSpecSchema, type GeneratedSpec } from '@rudra-js/core';
-import { createOpenAIProvider, type OpenAIProviderOptions } from './openai-provider.js';
+import {
+  createComponentGenerator,
+  createNullSpecCache,
+  generatedSpecSchema,
+  type GeneratedSpec,
+  type GenerationEvent,
+} from '@rudra-js/core';
+import {
+  createOpenAIProvider,
+  type OpenAIProviderError,
+  type OpenAIProviderOptions,
+} from './openai-provider.js';
 import { strictJsonSchema } from './strict-schema.js';
 
 const spec: GeneratedSpec = {
@@ -302,9 +312,14 @@ describe('the reply', () => {
       fetch: answer(chatAnswer(null, { refusal: 'Not for SHOPPER-SEARCH-TERM.' })),
     });
 
-    await expect(provider.generate(request())).rejects.toThrow(
-      new Error('openai refused to answer (message.refusal)'),
+    const error = await provider.generate(request()).catch((caught: unknown) => caught);
+
+    expect(error).toEqual(
+      Object.assign(new Error('openai refused to answer (message.refusal)'), {
+        usage: { inputTokens: 11, outputTokens: 3 },
+      }),
     );
+    expect(inspect(error, { depth: 10 })).not.toContain('SHOPPER');
   });
 
   it('says the content was not JSON without quoting it, not even through the cause', async () => {
@@ -373,7 +388,10 @@ describe('when the vendor answers with an error', () => {
       ),
     });
 
-    await expect(provider.generate(request())).rejects.toThrow(new Error('openai responded 400'));
+    const error = await provider.generate(request()).catch((caught: unknown) => caught);
+
+    expect(error).toEqual(Object.assign(new Error('openai responded 400'), { status: 400 }));
+    expect(inspect(error, { depth: 10 })).not.toContain('SHOPPER');
   });
 });
 
@@ -492,5 +510,91 @@ describe('the options', () => {
     expect(() => createOpenAIProvider({ apiKey: 'k', model: MODEL, baseUrl })).toThrow(
       new TypeError('baseUrl must be an absolute http or https URL'),
     );
+  });
+});
+
+describe('structured status and billed token usage on rejected replies', () => {
+  it('attaches the numeric HTTP status to non-OK and non-JSON errors without leaking the body', async () => {
+    const rateLimited = createOpenAIProvider({
+      apiKey: 'k',
+      model: MODEL,
+      fetch: answer({ error: { message: 'SHOPPER-SEARCH-TERM' } }, 429),
+    });
+    const httpError = (await rateLimited
+      .generate(request())
+      .catch((caught: unknown) => caught)) as OpenAIProviderError;
+
+    expect(httpError.status).toBe(429);
+    expect(inspect(httpError, { depth: 10 })).not.toContain('SHOPPER');
+
+    const nonJson = createOpenAIProvider({
+      apiKey: 'k',
+      model: MODEL,
+      fetch: answerText('SHOPPER-SEARCH-TERM', 200),
+    });
+    const parseError = (await nonJson
+      .generate(request())
+      .catch((caught: unknown) => caught)) as OpenAIProviderError;
+
+    expect(parseError.status).toBe(200);
+    expect(inspect(parseError, { depth: 10 })).not.toContain('SHOPPER');
+  });
+
+  const BILLED = {
+    prompt_tokens: 1500,
+    completion_tokens: 240,
+    prompt_tokens_details: { cached_tokens: 1000, cache_write_tokens: 100 },
+  };
+  const EXPECTED_USAGE = {
+    inputTokens: 400,
+    outputTokens: 240,
+    cacheReadTokens: 1000,
+    cacheWriteTokens: 100,
+  };
+
+  it.each([
+    ['an empty choices list', { choices: [], usage: BILLED }],
+    [
+      'a length cutoff',
+      { ...chatAnswer('{"tone":"neu', { finish_reason: 'length' }), usage: BILLED },
+    ],
+    [
+      'a content filter hold',
+      { ...chatAnswer(null, { finish_reason: 'content_filter' }), usage: BILLED },
+    ],
+    [
+      'a model refusal',
+      { ...chatAnswer(null, { refusal: 'Not for SHOPPER-SEARCH-TERM.' }), usage: BILLED },
+    ],
+    ['missing message content', { ...chatAnswer(null), usage: BILLED }],
+    ['non-JSON message content', { ...chatAnswer('not json SHOPPER-SEARCH-TERM'), usage: BILLED }],
+    [
+      'JSON that misses the schema',
+      { ...chatAnswer({ 'SHOPPER-SEARCH-TERM': 1, extra: 2 }), usage: BILLED },
+    ],
+  ])('preserves billed usage on %s and forwards it to core onEvent', async (_label, body) => {
+    const provider = createOpenAIProvider({
+      apiKey: 'k',
+      model: MODEL,
+      fetch: answer(body),
+    });
+
+    const events: GenerationEvent[] = [];
+    const generator = createComponentGenerator({
+      provider,
+      cache: createNullSpecCache(),
+      onEvent: (event) => events.push(event),
+    });
+
+    const rendered = await generator.generate({
+      user: { id: 'shopper-1' },
+      context: { surface: 'pdp' },
+      candidates: [{ sku: 'RJ-00001', title: 'Shoe', category: 'Trail', price: 100 }],
+    });
+
+    expect(rendered.source).toBe('fallback');
+    expect(rendered.degradedReason).toBe('provider-error');
+    expect(events[0]?.usage).toEqual(EXPECTED_USAGE);
+    expect(inspect(events[0]?.error, { depth: 10 })).not.toContain('SHOPPER');
   });
 });

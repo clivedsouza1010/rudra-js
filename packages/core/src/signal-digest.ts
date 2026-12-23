@@ -146,6 +146,14 @@ export function categoriesTouchedBySignals(input: TrackingInput): Set<string> {
   return categories;
 }
 
+export function countViewsBySku(views: readonly ViewSignal[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const view of views) {
+    counts.set(view.sku, (counts.get(view.sku) ?? 0) + view.views);
+  }
+  return counts;
+}
+
 function mergeViewsBySku(views: ViewSignal[]): MergedView[] {
   const totals = new Map<string, MergedView>();
 

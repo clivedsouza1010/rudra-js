@@ -15,6 +15,7 @@ export interface RudraComponentProps {
   bundles?: readonly Bundle[];
   registry?: BlockRegistry;
   hrefForSku?: (sku: string) => string;
+  hrefForBundle?: (bundle: Bundle) => string | undefined;
   formatPrice?: (product: Product) => string;
   formatBundlePrice?: (bundle: Bundle) => string;
   locale?: string;
@@ -98,6 +99,7 @@ export function RudraComponent({
   bundles,
   registry = defaultRegistry,
   hrefForSku = defaultHrefForSku,
+  hrefForBundle,
   formatPrice,
   formatBundlePrice,
   locale,
@@ -105,6 +107,7 @@ export function RudraComponent({
   className,
 }: RudraComponentProps) {
   const lookup = toProductLookup(products);
+  const effectiveLocale = locale ?? spec.locale;
   const context: BlockRenderContext = {
     products: {
       get: (sku) => findSellableProduct(lookup, sku),
@@ -112,8 +115,10 @@ export function RudraComponent({
     },
     bundles: new Map((bundles ?? []).map((bundle) => [bundle.id, bundle])),
     hrefForSku,
-    formatPrice: formatPrice ?? ((product) => defaultFormatPrice(product, locale)),
-    formatBundlePrice: formatBundlePrice ?? ((bundle) => defaultFormatBundlePrice(bundle, locale)),
+    ...(hrefForBundle !== undefined ? { hrefForBundle } : {}),
+    formatPrice: formatPrice ?? ((product) => defaultFormatPrice(product, effectiveLocale)),
+    formatBundlePrice:
+      formatBundlePrice ?? ((bundle) => defaultFormatBundlePrice(bundle, effectiveLocale)),
   };
 
   const visible = spec.blocks.filter((block) => hasContent(block, context));

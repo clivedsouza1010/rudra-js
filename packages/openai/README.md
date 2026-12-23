@@ -145,14 +145,18 @@ train on data can be used unless your account's privacy settings rule them out.
 This package is just a piece of code in the middle. It _isn't_ a party to
 anything.
 
-If the server answers with an error, the adapter will throw an `Error` that
-carries only the status code, like `openai responded 400`. It leaves out the
+If the server answers with an error, the adapter throws an `OpenAIProviderError`
+carrying the numeric `status` property and a log-safe message like
+`openai responded 400`. When an HTTP-200 reply is rejected (for example on
+`length`, `content_filter`, `refusal`, missing or non-JSON content or a schema
+mismatch), any billed token counts are attached on `error.usage` so core can
+forward them onto `GenerationEvent.usage`. It leaves out the
 error's body, the words of a refusal and any text from the reply. Those can
 quote a shopper's search terms. If the adapter kept them, a
 `console.error(error)` in your app would write those terms to a log.
 
 The adapter's error messages are log text. Their wording can be changed in any
-release. Match on `instanceof Error` and not on the wording. You can find the
+release. Match on `instanceof Error` or numeric `error.status` and not on the wording. You can find the
 rest of the policy in
 [VERSIONING.md](https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md).
 

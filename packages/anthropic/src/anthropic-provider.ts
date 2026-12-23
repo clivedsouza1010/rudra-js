@@ -16,6 +16,21 @@ export interface AnthropicProviderOptions {
   fetch?: typeof globalThis.fetch;
 }
 
+export interface AnthropicProviderError extends Error {
+  status?: number;
+  usage?: TokenUsage;
+}
+
+function providerError(
+  message: string,
+  details: { status?: number; usage?: TokenUsage } = {},
+): AnthropicProviderError {
+  const error: AnthropicProviderError = new Error(message);
+  if (details.status !== undefined) error.status = details.status;
+  if (details.usage !== undefined) error.usage = details.usage;
+  return error;
+}
+
 const TOOL_NAME = 'emit_component_spec';
 
 interface ToolUseBlock {
@@ -118,7 +133,7 @@ export function createAnthropicProvider(options: AnthropicProviderOptions): Comp
       if (!response.ok) {
         // The body is never read, so cancel it or Node holds the connection until GC.
         void response.body?.cancel().catch(() => {});
-        throw new Error(`anthropic responded ${response.status}`);
+        throw providerError(`anthropic responded ${response.status}`, { status: response.status });
       }
 
       const text = await response.text();
@@ -128,8 +143,9 @@ export function createAnthropicProvider(options: AnthropicProviderOptions): Comp
       try {
         reply = JSON.parse(text);
       } catch {
-        throw new Error(
+        throw providerError(
           `anthropic returned a body that is not JSON (status ${response.status}, ${text.length} characters)`,
+          { status: response.status },
         );
       }
       return readSpec(reply, request.schema, maxTokens);
@@ -170,32 +186,36 @@ function readSpec(
   }
 
   const { stop_reason: stopReason, content, usage } = reply as MessagesReply;
+  const tokenUsage = toUsage(usage);
+  const billed = tokenUsage ? { usage: tokenUsage } : {};
+
   if (stopReason === 'max_tokens') {
-    throw new Error(
+    throw providerError(
       `anthropic stopped at the max_tokens budget (${maxTokens}) before returning a tool use`,
+      billed,
     );
   }
   if (stopReason === 'refusal') {
-    throw new Error('anthropic refused to answer (stop_reason: refusal)');
+    throw providerError('anthropic refused to answer (stop_reason: refusal)', billed);
   }
 
   const blocks = Array.isArray(content) ? content : [];
   const block = blocks.find(isSpecToolUse);
   if (!block) {
-    throw new Error(`anthropic returned no ${TOOL_NAME} tool use`);
+    throw providerError(`anthropic returned no ${TOOL_NAME} tool use`, billed);
   }
 
   const asSent = schema.safeParse(block.input);
   const result = asSent.success ? asSent : schema.safeParse(unwrapSingleKey(block.input));
   // Don't attach the ZodError: on a strict schema it names unknown keys, which are model text.
   if (!result.success) {
-    throw new Error(
+    throw providerError(
       `anthropic returned a ${TOOL_NAME} tool use that does not fit the schema. ` +
         `It sent ${describeShape(block.input)}.`,
+      billed,
     );
   }
 
-  const tokenUsage = toUsage(usage);
   return tokenUsage ? { spec: result.data, usage: tokenUsage } : { spec: result.data };
 }
 

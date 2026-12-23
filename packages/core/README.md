@@ -123,17 +123,21 @@ Otherwise you'll get the fallback.
 All the options of `createComponentGenerator` and what you get if you leave them
 out.
 
-| Option           | What it does                                                                                                                              | Default                   |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| `provider`       | The model adapter. `null` runs without a model and bills nothing.                                                                         | `null`                    |
-| `cache`          | Where generated specs live between requests. Pass `createNullSpecCache()` to keep none.                                                   | `createMemorySpecCache()` |
-| `generation`     | `'cohort'` shares one spec between shoppers who look alike. `'per-shopper'` generates for each shopper.                                   | `'cohort'`                |
-| `rank`           | `'signals'` orders products by the shopper's signals. `'given'` keeps the order you sent. In both, a due variant takes its group's place. | `'signals'`               |
-| `modelTimeoutMs` | How long the model gets before core aborts the call. With `waitForModel: false` it's `30000`.                                             | `1500`                    |
-| `cacheTimeoutMs` | How long a cache read gets. Then a waiting page asks the model. With `waitForModel: false`, none does.                                    | `50`                      |
-| `waitForModel`   | `false` keeps the model out of the page request. See [below](#keeping-the-model-off-the-page).                                            | `true`                    |
-| `waitUntil`      | Gets the cache write left running when the page is sent, and with `waitForModel: false` the model call.                                   | none                      |
-| `onEvent`        | Called once per `generate`, and once per call behind a page. If your function throws, core ignores it.                                    | none                      |
+| Option                  | What it does                                                                                                                              | Default                   |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `provider`              | The model adapter. `null` runs without a model and bills nothing.                                                                         | `null`                    |
+| `cache`                 | Where generated specs live between requests. Pass `createNullSpecCache()` to keep none.                                                   | `createMemorySpecCache()` |
+| `generation`            | `'cohort'` shares one spec between shoppers who look alike. `'per-shopper'` generates for each shopper.                                   | `'cohort'`                |
+| `rank`                  | `'signals'` orders products by the shopper's signals. `'given'` keeps the order you sent. In both, a due variant takes its group's place. | `'signals'`               |
+| `modelTimeoutMs`        | How long the model gets before core aborts the call. With `waitForModel: false` it's `30000`.                                             | `1500`                    |
+| `cacheTimeoutMs`        | How long a cache read gets. Then a waiting page asks the model. With `waitForModel: false`, none does.                                    | `50`                      |
+| `waitForModel`          | `false` keeps the model out of the page request. See [below](#keeping-the-model-off-the-page).                                            | `true`                    |
+| `waitUntil`             | Gets the cache write left running when the page is sent, and with `waitForModel: false` the model call.                                   | none                      |
+| `onEvent`               | Called once per `generate`, and once per call behind a page. If your function throws, core ignores it.                                    | none                      |
+| `bannedPhrases`         | Extra phrases the claim screen drops alongside `@rudra-js/attested`'s built-in list.                                                      | none                      |
+| `allowedPhrases`        | Single-line phrases your shop stands behind, exempt from `@rudra-js/attested` and core's claim patterns where they appear in full.        | none                      |
+| `hasNumeralInstruction` | Adds explicit guidance against unbacked digits and product-count headlines to the system prompt (moving cache keys when turned on).       | `false`                   |
+| `now`                   | Custom epoch-millisecond clock for `generatedAt`, `latencyMs` and `GenerationEvent.elapsedMs`.                                            | `Date.now`                |
 
 When you create the generator, it checks the timeouts, `generation` and
 `rank`. It throws a `RangeError` naming the option if a timeout isn't a
@@ -323,9 +327,10 @@ product either. An empty page headline makes the whole generation unusable.
 That's the costly case. For example, the model might write
 "Our 3 favourites for wet weather" when no candidate carries a 3. This headline
 will be emptied. That makes the generation unusable and the fallback will
-render. You will have paid for a model call just to throw it away. In cohort
-mode the spec is cached before it's checked. This means all cache hits will
-repeat the check and get the same fallback until the entry expires.
+render. You will have paid for a model call just to throw it away, though core
+refuses to cache an unusable spec so the next miss can try again. Passing
+`hasNumeralInstruction: true` tells the model up front never to write unbacked
+digits or product counts in headlines.
 
 ### Defaults
 
@@ -793,11 +798,11 @@ the same product.
 
 Two cases are yours to handle:
 
-- **Variants of the product being looked at.** `context.currentSku` names only
-  that SKU, so you'll have to leave its other colours out of `candidates` yourself.
-  Since that list is the same for all shoppers on the page, it won't split a
-  cohort between shoppers. A product page can then get a key of its own, as
-  [Lists that share a spec](#lists-that-share-a-spec) explains.
+- **Variants of the product being looked at.** When `context.currentSku` is in
+  `candidates` and carries an `itemGroupId`, core excludes all sibling variants
+  of that group automatically. If you filtered the viewed SKU out of
+  `candidates` beforehand, pass `context.currentItemGroupId` so core still hides
+  its sibling colours and sizes without forcing a per-page candidate list.
 - **An "also viewed" row.** A co-view list is already an order. Under the
   default `rank: 'signals'`, core will re-sort it by its own score, and since the category
   being browsed also counts toward category interest, products from that
@@ -932,8 +937,10 @@ wrote the entry from that shopper's signals, and its text can repeat some of the
 search term, for instance). That entry is personal data until it's
 gone.
 
-Expiry is checked when an entry is read. An expired entry will stay in memory
-until it's read again or pushed out by a newer entry.
+Expiry is checked when an entry is read, and expired entries are also swept on
+every write before live entries are evicted. Pass `sweepIntervalMs` to
+`createMemorySpecCache` to sweep expired entries in the background on an
+unreferenced timer that stops automatically once the cache is empty.
 
 The cache interface is two methods and an optional third:
 
@@ -1158,11 +1165,12 @@ These are the numbers to keep:
 - **Spend.** This is the sum of `usage` over the events where `calledModel` is
   true. Any requests that joined a generation already in flight will carry the
   `usage` of that generation too. If you sum over all of the events, a call will
-  be counted many times. Some of the calls the model answered are turned down
-  by the adapter: a stop at the token limit, a refusal, no tool call or JSON, or a
-  reply that doesn't fit the schema. These were billed too, but they arrive as a
-  `'provider-error'` with no `usage`. That's why your bill will be more than
-  this sum.
+  be counted many times. When the model answers an HTTP-200 call with a `usage`
+  block before the Anthropic or OpenAI adapter turns the reply down (a stop at
+  the token limit, a refusal, a content filter hold, no tool call or a schema
+  mismatch), the adapter attaches `usage` to the thrown error and core copies it
+  onto `GenerationEvent.usage`. Calls that fail before a JSON body with `usage`
+  arrives still carry no `usage`.
 
 `GenerationEvent.violations` is log text. Its wording can change in any
 release. Match on `degradedReason`, `source` and `cache` instead of on the

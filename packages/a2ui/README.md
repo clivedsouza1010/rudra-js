@@ -284,9 +284,11 @@ explains.
   catalog has no styles for them. As nothing carries the `data-rudra-*` attributes your analytics
   can read from the React block, you will need to add a query parameter in `hrefForSku` to count
   clicks.
-- Prices are formatted on your server for `locale`. If you leave it out, they will use the default
-  locale of the server and not the shopper's. You can also pass `formatPrice` and
-  `formatBundlePrice` to format prices yourself.
+- Prices are formatted on your server for `locale`, defaulting to `result.spec.locale` when you
+  leave `locale` out (and only falling back to the runtime's default locale when neither is set).
+  You can also pass `formatPrice` and `formatBundlePrice` to format prices yourself, and
+  `hrefForBundle` to turn a bundle's call to action into a validated `http` or `https` `openUrl`
+  button.
 - All of the text uses a heading or caption style and never body, because the web renderers only
   read body text as Markdown. Flutter's `genui` and the A2UI SwiftUI renderer read all styles as
   Markdown, as the

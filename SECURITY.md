@@ -116,7 +116,7 @@ Any of these is a vulnerability:
 - Any text from the spec or the catalog reaching the messages with a square bracket, an angle
   bracket or a line break still in it.
 - Any link or image URL reaching the messages that is empty or that is not `http` or `https`.
-- Any link reaching the messages from anywhere but `hrefForSku`.
+- Any link reaching the messages from anywhere but `hrefForSku` or `hrefForBundle`.
 - Any generation detail reaching the messages, like the rationale, the provider or the model.
 
 ## How prompt injection is handled
@@ -200,9 +200,11 @@ primary model is able to act. Ours can't.
   headline. There is nothing in this pass that knows which quantity a tag was about. For this reason
   a tag with a 40 in it will back any 40.
 
-  All of the fields are read separately. This means "Our best" in a heading and
-  "seller three years running" beneath it will be two innocent fields but one claim to a shopper.
-  `verifyFields` in that package closes exactly this gap but we don't call it.
+  Visually adjacent fields (`headline` with `subheadline`, a hero's `headline`, `body` and
+  `ctaLabel`, a banner's `text` and `ctaLabel`, a copy block's `title` and `body`, a bundle's
+  `title`, `body` and `ctaLabel`, and a card's `badge` with its `reason`) are also screened across
+  field boundaries with `verifyFields`, core's claim patterns and the history check, so a claim
+  split across two adjacent fields drops the second half.
 
   It also drops honest copy. This can happen in two ways. Even a banner reading "free returns" will
   be dropped from a shop that offers free returns. And on a catalogue that doesn't have a digit in
@@ -269,9 +271,10 @@ primary model is able to act. Ours can't.
 - **Monitoring.** There's no per-request logging or rate limiting here. You will just get a
   `GenerationEvent` per call via `onEvent`. It tells you the component's source, how long it took,
   if a model was called, the token usage and what reconciliation removed. You work out the cost from
-  your provider's prices. If the model answered a call but the adapter turned it down, you'll still
-  be billed for the call. But its event has no usage. This means those tokens will be missing.
-  Wiring this to a log or a rate limiter is up to you.
+  your provider's prices. If the model answered an HTTP-200 call with a `usage` block before the
+  adapter turned the reply down, the Anthropic and OpenAI adapters attach `usage` to the thrown
+  error and core forwards it onto `GenerationEvent.usage`. Calls that fail before a JSON body with
+  `usage` arrives still carry no usage. Wiring this to a log or a rate limiter is up to you.
 
 - **Invisible characters.** All of the character categories that can carry hidden text are escaped.
   This also goes for `Default_Ignorable_Code_Point`. This is needed to catch the characters that are

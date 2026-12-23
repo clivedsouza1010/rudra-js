@@ -6,7 +6,13 @@ import {
   TONES,
   blockSchema,
 } from './component-spec.js';
-import { SYSTEM_PROMPT, UNTRUSTED_BEGIN, UNTRUSTED_END, buildPrompt } from './model-prompt.js';
+import {
+  NUMERAL_INSTRUCTION,
+  SYSTEM_PROMPT,
+  UNTRUSTED_BEGIN,
+  UNTRUSTED_END,
+  buildPrompt,
+} from './model-prompt.js';
 import { buildDigest, toCohortDigest } from './signal-digest.js';
 import {
   FIELD_LIMITS,
@@ -556,14 +562,34 @@ describe('the item group', () => {
     ];
     const input = parseTrackingInput({
       user: { id: 'shopper-1' },
-      context: { surface: 'pdp' },
+      context: { surface: 'pdp', currentItemGroupId: 'CURRENT-GROUP-MARKER' },
       candidates,
     });
     const digest = buildDigest(input);
 
     for (const prompt of [buildPrompt(input, digest), buildPrompt(input, toCohortDigest(digest))]) {
       expect(JSON.stringify(prompt)).not.toContain('GROUP-MARKER-1');
+      expect(JSON.stringify(prompt)).not.toContain('CURRENT-GROUP-MARKER');
     }
+  });
+});
+
+describe('the optional numeral instruction', () => {
+  it('leaves the default system prompt untouched unless opted into', () => {
+    const input = parseTrackingInput({
+      user: { id: 'shopper-1' },
+      context: { surface: 'pdp' },
+      candidates: [product('TR-101')],
+    });
+    const digest = buildDigest(input);
+
+    expect(buildPrompt(input, digest).system).toBe(SYSTEM_PROMPT);
+    expect(buildPrompt(input, digest, { hasNumeralInstruction: false }).system).toBe(SYSTEM_PROMPT);
+    expect(SYSTEM_PROMPT).not.toContain(NUMERAL_INSTRUCTION);
+
+    const optedIn = buildPrompt(input, digest, { hasNumeralInstruction: true });
+    expect(optedIn.system).toContain(NUMERAL_INSTRUCTION);
+    expect(optedIn.user).toBe(buildPrompt(input, digest).user);
   });
 });
 

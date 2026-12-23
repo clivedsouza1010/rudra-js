@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { FIELD_LIMITS, LOCALE_TAG_PATTERN } from './tracking-input.js';
 
 export const TONES = ['neutral', 'enthusiastic', 'editorial'] as const;
 
@@ -120,6 +121,11 @@ export const SPEC_VERSION = '1' as const;
 const componentSpecSchema = generatedSpecSchema.extend({
   specVersion: z.literal(SPEC_VERSION),
   slot: z.string(),
+  locale: z
+    .string()
+    .max(FIELD_LIMITS.localeTag)
+    .regex(LOCALE_TAG_PATTERN, 'expected one language tag, such as en-US')
+    .exactOptional(),
   source: z.enum(SPEC_SOURCES),
   generatedAt: z.number(),
   latencyMs: z.number(),

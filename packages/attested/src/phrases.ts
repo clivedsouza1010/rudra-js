@@ -186,6 +186,9 @@ const BEFORE_NFKC: Record<string, string> = {
   Ϲ: 'c',
 };
 
+const FOOTNOTE_MARKERS =
+  /[\u00AA\u00B2\u00B3\u00B9\u00BA\u02B0-\u02B8\u02E0-\u02E4\u1D2C-\u1D6A\u1D78\u1D9B-\u1DBF\u2070-\u209F\u2120\u2122\u2C7C\u2C7D\uA770\uA7F2-\uA7F4\uA7F8\uA7F9\uAB5C-\uAB5F\u{10780}-\u{107BA}]+/gu;
+
 const LINE_BREAK = /[\n\v\f\r\u0085\u2028\u2029]/;
 
 const GREEK_MARKS = /(\p{Script=Greek})[\p{Mn}\p{Me}]+/gu;
@@ -197,7 +200,8 @@ function foldChars(text: string, table: Record<string, string>): string {
 }
 
 export function foldLookalikes(text: string, byLook = false): string {
-  const compatible = foldChars(stripInvisible(text), BEFORE_NFKC).normalize('NFKC');
+  const separated = stripInvisible(text).replace(FOOTNOTE_MARKERS, ' $& ');
+  const compatible = foldChars(separated, BEFORE_NFKC).normalize('NFKC');
   const cased = byLook ? foldChars(compatible, CAPITALS) : compatible;
   const lowered = stripMarks(
     cased.toLowerCase().normalize('NFD').replace(GREEK_MARKS, '$1').normalize('NFC'),

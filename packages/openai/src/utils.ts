@@ -1,5 +1,20 @@
 import type { TokenUsage } from '@rudra-js/core';
 
+export interface OpenAIProviderError extends Error {
+  status?: number;
+  usage?: TokenUsage;
+}
+
+export function providerError(
+  message: string,
+  details: { status?: number; usage?: TokenUsage } = {},
+): OpenAIProviderError {
+  const error: OpenAIProviderError = new Error(message);
+  if (details.status !== undefined) error.status = details.status;
+  if (details.usage !== undefined) error.usage = details.usage;
+  return error;
+}
+
 // Typed for reading only: the body is whatever the server sent, so every field goes through ?.
 export interface ChatReply {
   choices?: { finish_reason?: unknown; message?: { content?: unknown; refusal?: unknown } }[];
@@ -63,11 +78,18 @@ export function unwrapSingleKey(input: unknown): unknown {
 }
 
 // JSON.parse's own error quotes part of the text, so it's never passed on.
-export function parseJson(text: string, what: string): unknown {
+export function parseJson(
+  text: string,
+  what: string,
+  details: { status?: number; usage?: TokenUsage } = {},
+): unknown {
   try {
     return JSON.parse(text);
   } catch {
-    throw new Error(`openai returned ${what} that is not JSON (${text.length} characters)`);
+    throw providerError(
+      `openai returned ${what} that is not JSON (${text.length} characters)`,
+      details,
+    );
   }
 }
 

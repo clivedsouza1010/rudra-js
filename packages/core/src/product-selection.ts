@@ -1,5 +1,5 @@
 import type { RecommendationBasis } from './component-spec.js';
-import type { SignalDigest } from './signal-digest.js';
+import { countViewsBySku, type SignalDigest } from './signal-digest.js';
 import { blockedForPicks } from './reconciliation.js';
 import type { Product, TrackingInput } from './tracking-input.js';
 
@@ -74,7 +74,7 @@ export function selectProducts(
   const tags = engagedTags(input, digest);
   const excluded = blockedForPicks(input);
   const rebuys = new Set(input.signals.lastPurchased.map((signal) => signal.sku));
-  const viewsBySku = new Map(digest.topViewed.map((viewed) => [viewed.sku, viewed.views]));
+  const viewsBySku = countViewsBySku(input.signals.mostViewed);
 
   const picks: ProductPick[] = [];
   for (const product of input.candidates) {

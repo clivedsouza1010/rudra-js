@@ -124,6 +124,11 @@ const capCases: Array<[string, keyof typeof FIELD_LIMITS, (size: number) => Trac
     (size) => minimalPayload({ candidates: [{ ...aProduct, itemGroupId: repeat(size) }] }),
   ],
   [
+    'the item group being viewed',
+    'identifier',
+    (size) => minimalPayload({ context: { surface: 'pdp', currentItemGroupId: repeat(size) } }),
+  ],
+  [
     'an interaction type',
     'identifier',
     (size) => minimalPayload({ signals: { interactions: [{ type: repeat(size) }] } }),
@@ -523,6 +528,21 @@ describe('the item group on a product', () => {
     expect(
       safeParseTrackingInput(minimalPayload({ candidates: [{ ...aProduct, itemGroupId: '' }] }))
         .success,
+    ).toBe(false);
+  });
+
+  it('accepts an optional item group on the render context and rejects an empty one', () => {
+    const plain = parseTrackingInput(minimalPayload());
+    const grouped = parseTrackingInput(
+      minimalPayload({ context: { surface: 'pdp', currentItemGroupId: 'STRIDER-40' } }),
+    );
+
+    expect(plain.context).not.toHaveProperty('currentItemGroupId');
+    expect(grouped.context.currentItemGroupId).toBe('STRIDER-40');
+    expect(
+      safeParseTrackingInput(
+        minimalPayload({ context: { surface: 'pdp', currentItemGroupId: '' } }),
+      ).success,
     ).toBe(false);
   });
 });
