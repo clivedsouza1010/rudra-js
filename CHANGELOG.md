@@ -10,6 +10,8 @@ semver covers.
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-22
+
 ### Fixed
 
 - The model could write a heading like "Back because you loved the last one" for
@@ -1292,7 +1294,8 @@ and `@rudra-js/anthropic`.
   - If you have a `BlockRenderContext` built by hand, add `bundles` (the shop's
     sets keyed by id) and `formatBundlePrice`.
 
-[unreleased]: https://github.com/clivedsouza1010/rudra-js/compare/v1.3.0...HEAD
+[unreleased]: https://github.com/clivedsouza1010/rudra-js/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/clivedsouza1010/rudra-js/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/clivedsouza1010/rudra-js/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/clivedsouza1010/rudra-js/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/clivedsouza1010/rudra-js/compare/v1.0.1...v1.1.0
