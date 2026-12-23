@@ -301,20 +301,22 @@ describe('parseComponentSpec', () => {
     });
   });
 
-  it('keeps an optional BCP 47 locale when present and still accepts stored specs without one', () => {
+  it('keeps a valid BCP 47 locale and strips non-BCP-47 or empty locale fields without throwing', () => {
     expect(parseComponentSpec({ ...componentSpec, locale: 'de-DE' })).toStrictEqual({
       ...componentSpec,
       locale: 'de-DE',
     });
     expect(parseComponentSpec(componentSpec)).not.toHaveProperty('locale');
+    for (const ignored of ['en_US', '', undefined, null, 42, 'en-u']) {
+      const parsed = parseComponentSpec({ ...componentSpec, locale: ignored });
+      expect(parsed).toStrictEqual(componentSpec);
+      expect(parsed).not.toHaveProperty('locale');
+    }
   });
 
   it.each([
     ['comes from another spec version', { specVersion: '2' }],
     ['has no slot', { slot: undefined }],
-    ['has an undefined locale', { locale: undefined }],
-    ['has a malformed locale', { locale: 'en_US' }],
-    ['has an empty locale', { locale: '' }],
     ['names a source core never sets', { source: 'agent' }],
     ['gives a degraded reason core never gives', { degradedReason: 'because' }],
     ['sets its degraded reason to undefined', { degradedReason: undefined }],

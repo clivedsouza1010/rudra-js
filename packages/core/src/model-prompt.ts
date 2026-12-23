@@ -212,6 +212,21 @@ export const NUMERAL_INSTRUCTION =
 
 export interface BuildPromptOptions {
   readonly hasNumeralInstruction?: boolean;
+  readonly bannedPhrases?: readonly string[];
+}
+
+function formatBannedPhrasesInstruction(phrases: readonly string[] | undefined): string | null {
+  if (!phrases || phrases.length === 0) return null;
+  const seen = new Set<string>();
+  const quoted: string[] = [];
+  for (const phrase of phrases) {
+    const trimmed = phrase.trim();
+    if (trimmed.length === 0 || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    quoted.push(quote(trimmed));
+  }
+  if (quoted.length === 0) return null;
+  return `Never use any of these words or phrases in any text field: ${quoted.join(', ')}.`;
 }
 
 export const MAX_CANDIDATES = 60;
@@ -228,9 +243,17 @@ export function buildPrompt(
   const offered = offeredCandidates(input);
   const budget =
     digest.maxItems === 1 ? 'at most 1 product' : `at most ${digest.maxItems} products`;
-  const system = options.hasNumeralInstruction
-    ? SYSTEM_PROMPT.replace(WRITING_CLAIMS_BAN, `${WRITING_CLAIMS_BAN}\n\n${NUMERAL_INSTRUCTION}`)
-    : SYSTEM_PROMPT;
+  const additions: string[] = [];
+  if (options.hasNumeralInstruction) additions.push(NUMERAL_INSTRUCTION);
+  const bannedInstruction = formatBannedPhrasesInstruction(options.bannedPhrases);
+  if (bannedInstruction !== null) additions.push(bannedInstruction);
+  const system =
+    additions.length > 0
+      ? SYSTEM_PROMPT.replace(
+          WRITING_CLAIMS_BAN,
+          `${WRITING_CLAIMS_BAN}\n\n${additions.join('\n\n')}`,
+        )
+      : SYSTEM_PROMPT;
 
   const user = `${UNTRUSTED_BEGIN}
 

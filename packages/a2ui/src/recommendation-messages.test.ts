@@ -636,9 +636,9 @@ describe('buildRecommendationMessages', () => {
     });
   });
 
-  it('defaults price formatting to spec.locale when options.locale is omitted', () => {
+  it('defaults price formatting to spec.locale when set, and preserves the runtime locale when omitted or invalid', () => {
     const germanSpec: ComponentSpec = { ...specWith([BUNDLE, CAROUSEL]), locale: 'de-DE' };
-    const euroProducts = CATALOG.map((product) => ({ ...product, price: 1234.5, currency: 'EUR' }));
+    const euroProducts = CATALOG.map((product) => ({ ...product, price: 174, currency: 'EUR' }));
     const euroBundles = BUNDLES.map((bundle) => ({ ...bundle, currency: 'EUR' }));
 
     const defaulted = buildRecommendationMessages(
@@ -646,17 +646,45 @@ describe('buildRecommendationMessages', () => {
       { surfaceId: SURFACE_ID, shopUrl: SHOP_URL },
     );
     expect(outline(defaulted)).toContain('      h5 110,00\u00a0€');
-    expect(outline(defaulted)).toContain('            h5 1.234,50\u00a0€');
+    expect(outline(defaulted)).toContain('            h5 174,00\u00a0€');
 
     const overridden = buildRecommendationMessages(
       { spec: germanSpec, products: euroProducts, bundles: euroBundles },
       { surfaceId: SURFACE_ID, shopUrl: SHOP_URL, locale: 'en-US' },
     );
     expect(outline(overridden)).toContain('      h5 €110.00');
-    expect(outline(overridden)).toContain('            h5 €1,234.50');
+    expect(outline(overridden)).toContain('            h5 €174.00');
+
+    const OriginalNumberFormat = Intl.NumberFormat;
+    const simulatedGermanRuntime = function (
+      locales?: string | string[],
+      options?: Intl.NumberFormatOptions,
+    ) {
+      return new OriginalNumberFormat(locales ?? 'de-DE', options);
+    } as unknown as typeof Intl.NumberFormat;
+    Object.assign(simulatedGermanRuntime, OriginalNumberFormat);
+    Intl.NumberFormat = simulatedGermanRuntime;
+    try {
+      const noLocale = buildRecommendationMessages(
+        { spec: specWith([CAROUSEL]), products: euroProducts },
+        { surfaceId: SURFACE_ID, shopUrl: SHOP_URL },
+      );
+      expect(outline(noLocale)).toContain('            h5 174,00\u00a0€');
+
+      const underscoreLocale = buildRecommendationMessages(
+        {
+          spec: { ...specWith([CAROUSEL]), locale: 'en_US' },
+          products: euroProducts,
+        },
+        { surfaceId: SURFACE_ID, shopUrl: SHOP_URL },
+      );
+      expect(outline(underscoreLocale)).toContain('            h5 174,00\u00a0€');
+    } finally {
+      Intl.NumberFormat = OriginalNumberFormat;
+    }
   });
 
-  it('turns a bundle call to action into an openUrl button when hrefForBundle returns a link and rejects unsafe schemes', () => {
+  it('turns a bundle call to action into an openUrl button when hrefForBundle returns a link, renders plain text on empty string, and rejects unsafe schemes', () => {
     const linked = buildRecommendationMessages(
       { spec: specWith([BUNDLE]), products: CATALOG, bundles: BUNDLES },
       {
@@ -671,6 +699,22 @@ describe('buildRecommendationMessages', () => {
       '      borderless link to https://shop.example/bundles/B-1',
     );
     expect(blockOutline(linked)).toContain('        h5 Add set');
+
+    for (const emptyReturn of ['', '   ', undefined]) {
+      const plainCta = buildRecommendationMessages(
+        { spec: specWith([BUNDLE]), products: CATALOG, bundles: BUNDLES },
+        {
+          surfaceId: SURFACE_ID,
+          shopUrl: SHOP_URL,
+          locale: 'en-US',
+          hrefForBundle: () => emptyReturn,
+        },
+      );
+      expect(blockOutline(plainCta)).toContain('      h5 Add set');
+      expect(blockOutline(plainCta)).not.toContain(
+        'borderless link to https://shop.example/bundles',
+      );
+    }
 
     expect(() =>
       buildRecommendationMessages(

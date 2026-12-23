@@ -59,13 +59,8 @@ function clamp(value: string, limit: number): string {
 function blockedForBundles(input: TrackingInput): Set<string> {
   const blocked = new Set<string>();
   for (const signal of input.signals.dislikes) blocked.add(signal.sku);
-  const currentSku = input.context.currentSku;
-  if (currentSku) blocked.add(currentSku);
-  const currentGroup =
-    input.context.currentItemGroupId ??
-    (currentSku === undefined
-      ? undefined
-      : input.candidates.find((product) => product.sku === currentSku)?.itemGroupId);
+  if (input.context.currentSku) blocked.add(input.context.currentSku);
+  const currentGroup = input.context.currentItemGroupId;
   if (currentGroup !== undefined) {
     for (const product of input.candidates) {
       if (product.itemGroupId === currentGroup) blocked.add(product.sku);
@@ -515,7 +510,6 @@ function showsAnyProduct(blocks: Block[]): boolean {
 }
 
 function canShowAnyProductInCohort(blocks: Block[], inStock: ReadonlySet<string>): boolean {
-  if (inStock.size === 0) return false;
   const isFullCatalogInPrompt = inStock.size < MAX_CANDIDATES;
   return blocks.some(
     (block) =>
@@ -533,8 +527,10 @@ export function checkCohortCacheability(
   input: TrackingInput,
   phrases?: ScreeningPhrases,
 ): CacheabilityResult {
-  const violations: string[] = [];
   const inStock = inStockSkus(input);
+  if (inStock.size === 0) return { isCacheable: true, violations: [] };
+
+  const violations: string[] = [];
   const cappedBlocks = generated.blocks.slice(0, MAX_BLOCKS);
   if (inStock.size < MAX_CANDIDATES) {
     for (const block of cappedBlocks) {

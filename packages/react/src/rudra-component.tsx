@@ -1,4 +1,5 @@
 import type { Block, Bundle, ComponentSpec, Product } from '@rudra-js/core';
+import { FIELD_LIMITS } from '@rudra-js/core/schemas';
 import {
   defaultFormatBundlePrice,
   defaultFormatPrice,
@@ -8,6 +9,23 @@ import {
   type ProductLookup,
 } from './render-context.js';
 import { defaultRegistry, type BlockRegistry } from './registry.js';
+
+const SPEC_LOCALE_PATTERN = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/;
+
+function usableSpecLocale(value: unknown): string | undefined {
+  if (
+    typeof value !== 'string' ||
+    value.length > FIELD_LIMITS.localeTag ||
+    !SPEC_LOCALE_PATTERN.test(value)
+  ) {
+    return undefined;
+  }
+  try {
+    return new Intl.NumberFormat(value).resolvedOptions().locale ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 export interface RudraComponentProps {
   spec: ComponentSpec;
@@ -107,7 +125,7 @@ export function RudraComponent({
   className,
 }: RudraComponentProps) {
   const lookup = toProductLookup(products);
-  const effectiveLocale = locale ?? spec.locale;
+  const effectiveLocale = locale ?? usableSpecLocale(spec.locale);
   const context: BlockRenderContext = {
     products: {
       get: (sku) => findSellableProduct(lookup, sku),

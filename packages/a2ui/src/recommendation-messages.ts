@@ -10,12 +10,30 @@ import type {
   ProductReference,
 } from '@rudra-js/core';
 import {
+  FIELD_LIMITS,
   defaultFormatBundlePrice,
   defaultFormatPrice,
   defaultHrefForSku,
   findSellableProduct,
 } from '@rudra-js/core/schemas';
 import type { RecommendationResult } from './recommendation-result.js';
+
+const SPEC_LOCALE_PATTERN = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/;
+
+function usableSpecLocale(value: unknown): string | undefined {
+  if (
+    typeof value !== 'string' ||
+    value.length > FIELD_LIMITS.localeTag ||
+    !SPEC_LOCALE_PATTERN.test(value)
+  ) {
+    return undefined;
+  }
+  try {
+    return new Intl.NumberFormat(value).resolvedOptions().locale ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 export interface RecommendationMessagesOptions {
   surfaceId: string;
@@ -319,7 +337,7 @@ export function buildRecommendationMessages(
 ): A2uiMessage[] {
   const shopUrl = toWebUrl(options.shopUrl, undefined, 'the shop URL');
   const hrefForSku = options.hrefForSku ?? defaultHrefForSku;
-  const effectiveLocale = options.locale ?? result.spec.locale;
+  const effectiveLocale = options.locale ?? usableSpecLocale(result.spec.locale);
   const components: BasicComponent[] = [];
   const context: BuildContext = {
     products: new Map(result.products.map((product) => [product.sku, product])),
@@ -327,10 +345,8 @@ export function buildRecommendationMessages(
     shopUrl,
     linkFor: (sku) => toWebUrl(hrefForSku(sku), shopUrl, `the link for SKU ${sku}`),
     bundleLinkFor: (bundle) => {
-      const raw = options.hrefForBundle?.(bundle);
-      return raw === undefined
-        ? undefined
-        : toWebUrl(raw, shopUrl, `the link for bundle ${bundle.id}`);
+      const raw = options.hrefForBundle?.(bundle)?.trim();
+      return !raw ? undefined : toWebUrl(raw, shopUrl, `the link for bundle ${bundle.id}`);
     },
     formatPrice: options.formatPrice ?? ((product) => defaultFormatPrice(product, effectiveLocale)),
     formatBundlePrice:

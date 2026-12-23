@@ -22,32 +22,38 @@ semver covers.
   before, so the spend you sum from events can go up.
 - `createComponentGenerator` accepts `bannedPhrases`, `allowedPhrases`,
   `hasNumeralInstruction` and `now`:
-  - `bannedPhrases` and `allowedPhrases` extend the claim screen per generator
+  - `bannedPhrases` adds quoted writing-ban terms to the system prompt (moving
+    cache keys when non-empty) and drops matching copy in the claim screen
     without touching global defaults.
+  - `allowedPhrases` forgives exact single-line spans across
+    `@rudra-js/attested`, core's claim patterns and the numeral check without
+    forgiving broader claims around them (such as `"Free delivery tomorrow"`
+    under `['free delivery']`).
   - `hasNumeralInstruction: true` adds explicit digit and product-count guidance
     to the system prompt (`SYSTEM_PROMPT` stays unchanged by default so existing
     cache keys and transcripts do not move unless opted into).
   - `now` injects a custom epoch-millisecond clock for `generatedAt`,
     `latencyMs` and `GenerationEvent.elapsedMs`.
-- `context.currentItemGroupId` on `renderContextSchema` lets a product page
-  exclude sibling colour or size variants even when the viewed SKU was removed
-  from `candidates`. When `context.currentSku` is still present in `candidates`
-  with an `itemGroupId`, sibling variants in that group are excluded
-  automatically across picks, heroes and bundles.
-- `ComponentSpec` carries an optional `locale` (`spec.locale`), populated from
-  `context.locale` on every generated, cached and fallback spec.
-  `RudraComponent` in `@rudra-js/react` and `buildRecommendationMessages` in
-  `@rudra-js/a2ui/server` use `spec.locale` by default when no explicit `locale`
-  is passed.
+- `context.currentItemGroupId` on `renderContextSchema` lets a product page opt
+  in to hiding all sibling colour or size variants of that group across picks,
+  heroes and bundles (whether or not the viewed SKU is in `candidates`), while
+  leaving `context.currentSku` alone hiding only that SKU by default.
+- `ComponentSpec` carries an optional `locale` (`spec.locale`), populated only
+  when `context.locale` was explicitly supplied on the request so omitting both
+  `context.locale` and `locale` keeps the runtime's default `Intl.NumberFormat`
+  locale. `parseComponentSpec`, `RudraComponent` and
+  `buildRecommendationMessages` ignore non-BCP-47 or empty `locale` values on
+  saved specs without throwing.
 - `RudraComponent` (`@rudra-js/react`), `createRudraRecommendationsComponent`
   (`@rudra-js/a2ui`) and `buildRecommendationMessages` (`@rudra-js/a2ui/server`)
   accept an optional `hrefForBundle(bundle)` callback to turn a bundle's call to
   action into an actionable link (`<a class="rudra-bundle__cta" data-rudra-bundle="...">`
-  in React, or a validated `http`/`https` `openUrl` `Button` in A2UI).
+  in React, or a validated `http`/`https` `openUrl` `Button` in A2UI; returning
+  `undefined` or an empty string keeps the call to action as plain text in both).
 - `createMemorySpecCache` accepts an optional `sweepIntervalMs` to purge expired
   entries in the background with an unreferenced timer that stops automatically
-  when the cache empties, and sweeps expired entries on `set` before evicting
-  live LRU entries.
+  when the cache empties, and sweeps expired entries when a write finds the
+  cache full before evicting live LRU entries.
 
 ### Changed
 
@@ -60,21 +66,22 @@ semver covers.
   product, checks a `most_viewed` basis and picks a bundle. It used to look at
   only the ten products with the most views. Shoppers who have viewed more than
   ten can see products in a different order.
-- `@rudra-js/attested` now separates superscript modifier letters, superscript
-  and subscript digits, ordinals (`ª`, `º`) and trademark/service-mark symbols
-  (`™`, `℠`) before NFKC folding so footnote or trademark suffixes such as
-  `"FREE SHIPPINGᵃ"`, `"IN STOCK¹"` and `"BEST SELLER™"` no longer glue onto the
-  preceding word and bypass whole-word banned-phrase matching.
+- `@rudra-js/attested` keeps pure NFKC lookalike folding so mid-word and
+  word-completing modifier letters (`"You bᵒught..."`, `"in stocᵏ"`) stay caught,
+  while `listLookalikeReadings` adds footnote-separated readings for trailing
+  modifier letters and ordinals (`ª`, `º`), superscript and subscript digits
+  (`"IN STOCK¹"`, `"SALE₂"`) and trademark/service-mark symbols (`™`, `℠`).
 - `@rudra-js/core` screens visually adjacent field pairs (`headline` +
   `subheadline`, hero `headline` + `body` + `ctaLabel`, banner `text` +
   `ctaLabel`, copy `title` + `body`, bundle `title` + `body` + `ctaLabel`, and
-  item `badge` + `reason`) across field boundaries so a banned claim, phrase or
-  unbacked shopper-history line split across two fields no longer slips through.
-- `@rudra-js/core` checks cacheability before storing a model reply in both
-  `waitForModel: true` and `waitForModel: false`, preventing unusable specs
-  (such as an unbacked claim in the page headline, prose-only blocks with no
-  products, or a hero naming an unknown SKU) from poisoning the cohort or
-  per-shopper cache for `ttlMs`.
+  item `badge` + `reason`) across field boundaries without false-flagging
+  prepositional `"for you"` or passive `"loved by"` across fields.
+- `@rudra-js/core` checks cacheability before storing a model reply when
+  in-stock candidates exist in both `waitForModel: true` and
+  `waitForModel: false`, applying a 10-second per-key retry cooldown so
+  back-to-back page views serve the fallback immediately without retry storms
+  (while caching all-out-of-stock replies normally since restocking moves the
+  cache key).
 - `@rudra-js/a2ui` passes `getServerSnapshot` to `useSyncExternalStore` in
   `useWrittenProperties` so server-side rendering of the hook reads
   `ComponentModel.properties` cleanly without throwing a missing snapshot error.

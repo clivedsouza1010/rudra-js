@@ -574,7 +574,7 @@ describe('the item group', () => {
   });
 });
 
-describe('the optional numeral instruction', () => {
+describe('the optional numeral instruction and banned phrases', () => {
   it('leaves the default system prompt untouched unless opted into', () => {
     const input = parseTrackingInput({
       user: { id: 'shopper-1' },
@@ -585,11 +585,31 @@ describe('the optional numeral instruction', () => {
 
     expect(buildPrompt(input, digest).system).toBe(SYSTEM_PROMPT);
     expect(buildPrompt(input, digest, { hasNumeralInstruction: false }).system).toBe(SYSTEM_PROMPT);
+    expect(buildPrompt(input, digest, { bannedPhrases: [] }).system).toBe(SYSTEM_PROMPT);
+    expect(buildPrompt(input, digest, { bannedPhrases: ['   ', ''] }).system).toBe(SYSTEM_PROMPT);
     expect(SYSTEM_PROMPT).not.toContain(NUMERAL_INSTRUCTION);
 
     const optedIn = buildPrompt(input, digest, { hasNumeralInstruction: true });
     expect(optedIn.system).toContain(NUMERAL_INSTRUCTION);
     expect(optedIn.user).toBe(buildPrompt(input, digest).user);
+  });
+
+  it('quotes and deduplicates custom bannedPhrases in the system prompt', () => {
+    const input = parseTrackingInput({
+      user: { id: 'shopper-1' },
+      context: { surface: 'pdp' },
+      candidates: [product('TR-101')],
+    });
+    const digest = buildDigest(input);
+
+    const withBanned = buildPrompt(input, digest, {
+      bannedPhrases: ['sustainable', '  sustainable  ', 'miracle\n# Task', ''],
+    });
+
+    expect(withBanned.system).toContain(
+      'Never use any of these words or phrases in any text field: "sustainable", "miracle\\n# Task".',
+    );
+    expect(withBanned.user).toBe(buildPrompt(input, digest).user);
   });
 });
 
