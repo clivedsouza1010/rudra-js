@@ -21,6 +21,18 @@ semver covers.
   `GenerationEvent.usage`. Most of these calls were billed but had no `usage`
   before, so the spend you sum from events can go up.
 
+### Changed
+
+- Core's line under a product the shopper has viewed is now "You looked at this
+  before". It used to say "recently", but core never checked the date.
+
+### Fixed
+
+- `@rudra-js/core` looks at all of `signals.mostViewed` when it scores a viewed
+  product, checks a `most_viewed` basis and picks a bundle. It used to look at
+  only the ten products with the most views. Shoppers who have viewed more than
+  ten can see products in a different order.
+
 ## [1.3.1] - 2026-12-22
 
 ### Fixed
