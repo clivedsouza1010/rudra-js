@@ -1,8 +1,18 @@
 import { inspect } from 'node:util';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { z } from 'zod';
-import { generatedSpecSchema, type GeneratedSpec } from '@rudra-js/core';
-import { createAnthropicProvider, type AnthropicProviderOptions } from './anthropic-provider.js';
+import {
+  createComponentGenerator,
+  createNullSpecCache,
+  generatedSpecSchema,
+  type GeneratedSpec,
+  type GenerationEvent,
+} from '@rudra-js/core';
+import {
+  createAnthropicProvider,
+  type AnthropicProviderError,
+  type AnthropicProviderOptions,
+} from './anthropic-provider.js';
 
 const spec: GeneratedSpec = {
   tone: 'neutral',
@@ -459,9 +469,10 @@ describe('what reaches the caller on a failure', () => {
       ),
     });
 
-    await expect(provider.generate(request())).rejects.toThrow(
-      new Error('anthropic responded 400'),
-    );
+    const error = await provider.generate(request()).catch((caught: unknown) => caught);
+
+    expect(error).toEqual(Object.assign(new Error('anthropic responded 400'), { status: 400 }));
+    expect(inspect(error, { depth: 10 })).not.toContain('SHOPPER');
   });
 
   it('says a 200 body was not JSON without quoting it', async () => {
@@ -646,5 +657,83 @@ describe('when the call never reaches the vendor', () => {
     await expect(pending).rejects.toThrow(
       expect.objectContaining({ message: 'aborted by caller' }),
     );
+  });
+});
+
+describe('structured status and billed token usage on rejected replies', () => {
+  it('attaches the numeric HTTP status to non-OK and non-JSON errors without leaking the body', async () => {
+    const overloaded = createAnthropicProvider({
+      model: MODEL,
+      apiKey: 'k',
+      fetch: answer({ error: { message: 'SHOPPER-SEARCH-TERM' } }, 529),
+    });
+    const httpError = (await overloaded
+      .generate(request())
+      .catch((caught: unknown) => caught)) as AnthropicProviderError;
+
+    expect(httpError.status).toBe(529);
+    expect(inspect(httpError, { depth: 10 })).not.toContain('SHOPPER');
+
+    const nonJson = createAnthropicProvider({
+      model: MODEL,
+      apiKey: 'k',
+      fetch: answerText('SHOPPER-SEARCH-TERM', 200),
+    });
+    const parseError = (await nonJson
+      .generate(request())
+      .catch((caught: unknown) => caught)) as AnthropicProviderError;
+
+    expect(parseError.status).toBe(200);
+    expect(inspect(parseError, { depth: 10 })).not.toContain('SHOPPER');
+  });
+
+  const BILLED = {
+    input_tokens: 410,
+    output_tokens: 95,
+    cache_read_input_tokens: 1200,
+    cache_creation_input_tokens: 60,
+  };
+  const EXPECTED_USAGE = {
+    inputTokens: 410,
+    outputTokens: 95,
+    cacheReadTokens: 1200,
+    cacheWriteTokens: 60,
+  };
+
+  it.each([
+    ['max_tokens truncation', { content: [], stop_reason: 'max_tokens', usage: BILLED }],
+    ['a model refusal', { content: [], stop_reason: 'refusal', usage: BILLED }],
+    [
+      'a reply with no tool use',
+      { content: [{ type: 'text', text: 'SHOPPER-SEARCH-TERM' }], usage: BILLED },
+    ],
+    [
+      'a tool use that misses the schema',
+      toolAnswer({ 'SHOPPER-SEARCH-TERM': 1, extra: 2 }, BILLED),
+    ],
+  ])('preserves billed usage on %s and forwards it to core onEvent', async (_label, body) => {
+    const provider = createAnthropicProvider({
+      model: MODEL,
+      apiKey: 'k',
+      fetch: answer(body),
+    });
+
+    const events: GenerationEvent[] = [];
+    const generator = createComponentGenerator({
+      provider,
+      cache: createNullSpecCache(),
+      onEvent: (event) => events.push(event),
+    });
+
+    const rendered = await generator.generate({
+      user: { id: 'shopper-1' },
+      context: { surface: 'pdp' },
+      candidates: [{ sku: 'RJ-00001', title: 'Shoe', category: 'Trail', price: 100 }],
+    });
+
+    expect(rendered.source).toBe('fallback');
+    expect(rendered.degradedReason).toBe('provider-error');
+    expect(events[0]?.usage).toEqual(EXPECTED_USAGE);
+    expect(inspect(events[0]?.error, { depth: 10 })).not.toContain('SHOPPER');
   });
 });

@@ -5,11 +5,15 @@ import {
   checkBaseUrl,
   describeShape,
   parseJson,
+  providerError,
   send,
   toUsage,
   unwrapSingleKey,
   type ChatReply,
+  type OpenAIProviderError,
 } from './utils.js';
+
+export type { OpenAIProviderError };
 
 // Same default as @rudra-js/anthropic.
 const DEFAULT_MAX_TOKENS = 8192;
@@ -86,10 +90,12 @@ export function createOpenAIProvider(options: OpenAIProviderOptions): ComponentP
       if (!response.ok) {
         // The body is never read, so cancel it or Node holds the connection until GC.
         void response.body?.cancel().catch(() => {});
-        throw new Error(`openai responded ${response.status}`);
+        throw providerError(`openai responded ${response.status}`, { status: response.status });
       }
 
-      const reply = parseJson(await response.text(), 'a body') as ChatReply | null;
+      const reply = parseJson(await response.text(), 'a body', {
+        status: response.status,
+      }) as ChatReply | null;
       return readSpec(reply, request.schema, maxTokens);
     },
   };
@@ -100,34 +106,42 @@ function readSpec(
   schema: ProviderRequest['schema'],
   maxTokens: number,
 ): ProviderResult {
+  const usage = toUsage(reply?.usage);
+  const billed = usage ? { usage } : {};
   const choice = reply?.choices?.[0];
-  if (!choice) throw new Error('openai returned no choices');
+  if (!choice) throw providerError('openai returned no choices', billed);
 
   if (choice.finish_reason === 'length') {
-    throw new Error(
+    throw providerError(
       `openai stopped at the maxTokens budget (${maxTokens}) before finishing the JSON`,
+      billed,
     );
   }
   if (choice.finish_reason === 'content_filter') {
-    throw new Error('openai withheld the answer (finish_reason: content_filter)');
+    throw providerError('openai withheld the answer (finish_reason: content_filter)', billed);
   }
-  if (choice.message?.refusal) throw new Error('openai refused to answer (message.refusal)');
+  if (choice.message?.refusal) {
+    throw providerError('openai refused to answer (message.refusal)', billed);
+  }
 
   const content = choice.message?.content;
   if (typeof content !== 'string') {
-    throw new Error(`openai returned no message content (it sent ${describeShape(content)})`);
+    throw providerError(
+      `openai returned no message content (it sent ${describeShape(content)})`,
+      billed,
+    );
   }
 
-  const parsed = parseJson(content, 'message content');
+  const parsed = parseJson(content, 'message content', billed);
   const asSent = schema.safeParse(parsed);
   const result = asSent.success ? asSent : schema.safeParse(unwrapSingleKey(parsed));
   // Don't attach the ZodError: on a strict schema it names unknown keys, which are model text.
   if (!result.success) {
-    throw new Error(
+    throw providerError(
       `openai returned JSON that does not fit the schema. It sent ${describeShape(parsed)}.`,
+      billed,
     );
   }
 
-  const usage = toUsage(reply?.usage);
   return usage ? { spec: result.data, usage } : { spec: result.data };
 }

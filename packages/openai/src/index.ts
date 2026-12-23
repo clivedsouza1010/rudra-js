@@ -1,1 +1,5 @@
-export { createOpenAIProvider, type OpenAIProviderOptions } from './openai-provider.js';
+export {
+  createOpenAIProvider,
+  type OpenAIProviderError,
+  type OpenAIProviderOptions,
+} from './openai-provider.js';

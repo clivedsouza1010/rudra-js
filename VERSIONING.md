@@ -60,7 +60,8 @@ semver, apart from the A2UI-facing parts of a2ui below.
   Export names, basis names and types stay covered.
 - **Diagnostic text.** `GenerationEvent.violations`, attested's `Finding.reason` and the error messages of
   anthropic and openai are log text. Their wording can be changed in any release. Don't match on the
-  wording. Match on `degradedReason`, on `layer` and `token` and on `instanceof Error` instead.
+  wording. Match on `degradedReason`, on `layer` and `token`, on `instanceof Error` and on the
+  `status` of an adapter's error instead.
 - **The claim screen.** Built-in phrases, patterns and look-alike tables can grow in any release,
   because each addition is a safety fix. Letting through something the built-in screen used to catch
   is a minor with its own CHANGELOG entry. Anything that makes your `bannedPhrases` catch less or

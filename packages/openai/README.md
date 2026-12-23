@@ -145,15 +145,24 @@ train on data can be used unless your account's privacy settings rule them out.
 This package is just a piece of code in the middle. It _isn't_ a party to
 anything.
 
-If the server answers with an error, the adapter will throw an `Error` that
-carries only the status code, like `openai responded 400`. It leaves out the
-error's body, the words of a refusal and any text from the reply. Those can
-quote a shopper's search terms. If the adapter kept them, a
+If the server answers with an error, the adapter will throw an `Error` with the
+status code on `error.status` and in the message, like `openai responded 400`.
+It leaves out the error's body, the words of a refusal and any text from the
+reply. Those can quote a shopper's search terms. If the adapter kept them, a
 `console.error(error)` in your app would write those terms to a log.
 
+Some replies come back as a 200 and are still turned down: a stop at the token
+limit, a content filter, a refusal, no content, or content that isn't JSON or
+doesn't fit the schema. If the server sent token counts, the error has them on
+`error.usage` and core copies them to `GenerationEvent.usage`. A 200 whose body
+isn't JSON has `status: 200` and no `usage`.
+
+`OpenAIProviderError` is a type with both fields, each optional. There's no
+class behind it, so `instanceof` only works with `Error`.
+
 The adapter's error messages are log text. Their wording can be changed in any
-release. Match on `instanceof Error` and not on the wording. You can find the
-rest of the policy in
+release. Match on `instanceof Error` or `error.status` and not on the wording.
+You can find the rest of the policy in
 [VERSIONING.md](https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md).
 
 ## Licence

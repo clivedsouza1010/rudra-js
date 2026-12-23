@@ -2351,3 +2351,107 @@ describe('a purchase the host marked as due', () => {
     expect(placedSkus(rendered)).not.toContain('BEANS-1');
   });
 });
+
+describe('usage on a thrown provider error', () => {
+  const billedError = Object.assign(new Error('stopped at the token budget'), {
+    usage: { inputTokens: 84, outputTokens: 2048, cacheReadTokens: 16 },
+  });
+
+  it('reaches the event when a page waited for the model', async () => {
+    const events: GenerationEvent[] = [];
+    await generatorWith({
+      provider: throwingProvider(billedError),
+      onEvent: (event) => events.push(event),
+    }).generate(payload());
+
+    expect(events[0]).toMatchObject({
+      degradedReason: 'provider-error',
+      calledModel: true,
+      error: billedError,
+      usage: { inputTokens: 84, outputTokens: 2048, cacheReadTokens: 16 },
+    });
+  });
+
+  it('reaches the background event under waitForModel: false', async () => {
+    const events: GenerationEvent[] = [];
+    const running: Promise<unknown>[] = [];
+    await createComponentGenerator({
+      provider: throwingProvider(billedError),
+      cache: createMemorySpecCache(),
+      waitForModel: false,
+      waitUntil: (work) => running.push(work),
+      onEvent: (event) => events.push(event),
+    }).generate(payload());
+    await Promise.all(running);
+
+    expect(events[1]).toMatchObject({
+      degradedReason: 'provider-error',
+      background: true,
+      error: billedError,
+      usage: { inputTokens: 84, outputTokens: 2048, cacheReadTokens: 16 },
+    });
+  });
+
+  it.each([
+    [
+      'the usage getter',
+      Object.defineProperty(new Error('turned down'), 'usage', {
+        get: () => {
+          throw new Error('unreadable');
+        },
+      }),
+    ],
+    [
+      'a token count getter',
+      Object.assign(new Error('turned down'), {
+        usage: Object.defineProperty({}, 'inputTokens', {
+          get: () => {
+            throw new Error('unreadable');
+          },
+        }),
+      }),
+    ],
+  ])('still falls back and reports when %s throws', async (_label, error) => {
+    const events: GenerationEvent[] = [];
+    const running: Promise<unknown>[] = [];
+    const onEvent = (event: GenerationEvent) => events.push(event);
+
+    const spec = await generatorWith({ provider: throwingProvider(error), onEvent }).generate(
+      payload(),
+    );
+    await createComponentGenerator({
+      provider: throwingProvider(error),
+      cache: createMemorySpecCache(),
+      waitForModel: false,
+      waitUntil: (work) => running.push(work),
+      onEvent,
+    }).generate(payload());
+    await Promise.all(running);
+
+    expect(spec.degradedReason).toBe('provider-error');
+    expect(events.map((event) => [event.degradedReason, event.usage])).toEqual([
+      ['provider-error', undefined],
+      ['not-cached', undefined],
+      ['provider-error', undefined],
+    ]);
+  });
+
+  it.each([
+    [
+      'keeps only finite token counts',
+      { inputTokens: 84, outputTokens: NaN, cacheReadTokens: '16', input_tokens: 9 },
+      { inputTokens: 84 },
+    ],
+    ['is left out when it holds no token counts', { total: 'SHOPPER-SEARCH-TERM' }, undefined],
+    ['is left out when it is null', null, undefined],
+  ])('%s', async (_label, usage, expected) => {
+    const events: GenerationEvent[] = [];
+    await generatorWith({
+      provider: throwingProvider(Object.assign(new Error('turned down'), { usage })),
+      onEvent: (event) => events.push(event),
+    }).generate(payload());
+
+    expect(events[0]?.degradedReason).toBe('provider-error');
+    expect(events[0]?.usage).toEqual(expected);
+  });
+});

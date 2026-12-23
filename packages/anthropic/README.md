@@ -163,17 +163,29 @@ covers you.
 
 This package is a piece of code in the middle. It _isn't_ a party to anything.
 
-If the API answers with an error, the adapter will throw an `Error` that carries
-only the status code, like `anthropic responded 400`. It leaves out Anthropic's
-error body, because its message quotes back a request that can hold a shopper's
-search terms. If the adapter kept the message, those terms would be
-written to a log by a `console.error(error)` in your app. There is a test for
-this in `anthropic-provider.test.ts`. It puts a search term in the message to
-check that the term doesn't reach the thrown error.
+If the API answers with an error, the adapter will throw an `Error` with the
+status code on `error.status` and in the message, like
+`anthropic responded 400`. It leaves out Anthropic's error body, because its
+message quotes back a request that can hold a shopper's search terms. If the
+adapter kept the message, those terms would be written to a log by a
+`console.error(error)` in your app.
+There is a test for this in `anthropic-provider.test.ts`. It puts a search term
+in the message to check that the term doesn't reach the thrown error.
+
+Some replies come back as a 200 and are still turned down: a stop at
+`max_tokens`, a refusal, no tool call, or a tool call that doesn't fit the
+schema. The error has the token counts on `error.usage`, and core copies them to
+`GenerationEvent.usage`. Most of these are billed. Anthropic doesn't charge for
+[some refusals](https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/pricing)
+that come before any output, but it still reports their tokens. A 200 whose body
+isn't JSON has `status: 200` and no `usage`.
+
+`AnthropicProviderError` is a type with both fields, each optional. There's no
+class behind it, so `instanceof` only works with `Error`.
 
 The adapter's error messages are log text, whose wording can change in any
-release. Match on `instanceof Error` instead of the wording. You can find the
-rest of the policy in
+release. Match on `instanceof Error` or `error.status` instead of the wording.
+You can find the rest of the policy in
 [VERSIONING.md](https://github.com/clivedsouza1010/rudra-js/blob/main/VERSIONING.md).
 
 ## Licence
