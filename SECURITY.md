@@ -269,9 +269,10 @@ primary model is able to act. Ours can't.
 - **Monitoring.** There's no per-request logging or rate limiting here. You will just get a
   `GenerationEvent` per call via `onEvent`. It tells you the component's source, how long it took,
   if a model was called, the token usage and what reconciliation removed. You work out the cost from
-  your provider's prices. If the model answered a call but the adapter turned it down, you'll still
-  be billed for the call. But its event has no usage. This means those tokens will be missing.
-  Wiring this to a log or a rate limiter is up to you.
+  your provider's prices. If the model answered a call but the adapter turned it down, you'll
+  usually still be billed for the call. The Anthropic and OpenAI adapters put the token usage on the
+  error they throw, and core copies it to the event. A call that timed out has no usage, so its
+  tokens will be missing. Wiring this to a log or a rate limiter is up to you.
 
 - **Invisible characters.** All of the character categories that can carry hidden text are escaped.
   This also goes for `Default_Ignorable_Code_Point`. This is needed to catch the characters that are

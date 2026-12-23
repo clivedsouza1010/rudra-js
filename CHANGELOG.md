@@ -10,6 +10,17 @@ semver covers.
 
 ## [Unreleased]
 
+### Added
+
+- `@rudra-js/anthropic` and `@rudra-js/openai` put the HTTP `status` on the
+  error they throw when the API answers with an error or a body that isn't JSON.
+  A 200 reply they turn down, like a stop at the token limit or a refusal, now
+  has its token `usage` on the error. The types are `AnthropicProviderError` and
+  `OpenAIProviderError`.
+- `@rudra-js/core` copies `usage` from a provider's error to
+  `GenerationEvent.usage`. Most of these calls were billed but had no `usage`
+  before, so the spend you sum from events can go up.
+
 ## [1.3.1] - 2026-12-22
 
 ### Fixed

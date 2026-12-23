@@ -200,6 +200,21 @@ function assertPagesCanBeServed(
   }
 }
 
+const USAGE_KEYS = ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens'] as const;
+
+function extractUsageFromError(error: unknown): TokenUsage | undefined {
+  if (typeof error !== 'object' || error === null || !('usage' in error)) return undefined;
+  const candidate = error.usage;
+  if (typeof candidate !== 'object' || candidate === null) return undefined;
+
+  const usage: TokenUsage = {};
+  for (const key of USAGE_KEYS) {
+    const value = (candidate as Record<string, unknown>)[key];
+    if (typeof value === 'number' && Number.isFinite(value)) usage[key] = value;
+  }
+  return Object.keys(usage).length > 0 ? usage : undefined;
+}
+
 async function generate(settings: Settings, draft: TrackingInputDraft): Promise<ComponentSpec> {
   const run = startRun(settings, draft);
   const provider = settings.provider;
@@ -275,7 +290,11 @@ async function findSpec(
     );
   } catch (error) {
     const failed = error instanceof TimeoutError ? 'timeout' : 'provider-error';
-    return { failed, details: { calledModel, cache: read.outcome, error } };
+    const usage = extractUsageFromError(error);
+    return {
+      failed,
+      details: { calledModel, cache: read.outcome, error, ...(usage ? { usage } : {}) },
+    };
   }
 
   const details: EventDetails = { calledModel, cache: read.outcome };
@@ -385,7 +404,8 @@ function fillInBackground(
     },
     (error: unknown) => {
       const degradedReason = error instanceof TimeoutError ? 'timeout' : 'provider-error';
-      finished('fallback', { error, degradedReason });
+      const usage = extractUsageFromError(error);
+      finished('fallback', { error, ...(usage ? { usage } : {}), degradedReason });
     },
   );
 

@@ -1160,9 +1160,12 @@ These are the numbers to keep:
   `usage` of that generation too. If you sum over all of the events, a call will
   be counted many times. Some of the calls the model answered are turned down
   by the adapter: a stop at the token limit, a refusal, no tool call or JSON, or a
-  reply that doesn't fit the schema. These were billed too, but they arrive as a
-  `'provider-error'` with no `usage`. That's why your bill will be more than
-  this sum.
+  reply that doesn't fit the schema. Most of these are billed too. They arrive as
+  a `'provider-error'`, with the `usage` that `@rudra-js/anthropic` or
+  `@rudra-js/openai` put on the error. If you write your own provider, put a
+  `usage` on the error you throw and core will copy it. Your bill can still differ
+  from this sum. A timeout has no `usage`, and a refusal can report tokens you
+  weren't charged for.
 
 `GenerationEvent.violations` is log text. Its wording can change in any
 release. Match on `degradedReason`, `source` and `cache` instead of on the
