@@ -203,16 +203,20 @@ function assertPagesCanBeServed(
 const USAGE_KEYS = ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens'] as const;
 
 function extractUsageFromError(error: unknown): TokenUsage | undefined {
-  if (typeof error !== 'object' || error === null || !('usage' in error)) return undefined;
-  const candidate = error.usage;
-  if (typeof candidate !== 'object' || candidate === null) return undefined;
+  try {
+    if (typeof error !== 'object' || error === null || !('usage' in error)) return undefined;
+    const candidate = error.usage;
+    if (typeof candidate !== 'object' || candidate === null) return undefined;
 
-  const usage: TokenUsage = {};
-  for (const key of USAGE_KEYS) {
-    const value = (candidate as Record<string, unknown>)[key];
-    if (typeof value === 'number' && Number.isFinite(value)) usage[key] = value;
+    const usage: TokenUsage = {};
+    for (const key of USAGE_KEYS) {
+      const value = (candidate as Record<string, unknown>)[key];
+      if (typeof value === 'number' && Number.isFinite(value)) usage[key] = value;
+    }
+    return Object.keys(usage).length > 0 ? usage : undefined;
+  } catch {
+    return undefined;
   }
-  return Object.keys(usage).length > 0 ? usage : undefined;
 }
 
 async function generate(settings: Settings, draft: TrackingInputDraft): Promise<ComponentSpec> {

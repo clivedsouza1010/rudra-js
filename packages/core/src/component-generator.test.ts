@@ -2394,6 +2394,50 @@ describe('usage on a thrown provider error', () => {
 
   it.each([
     [
+      'the usage getter',
+      Object.defineProperty(new Error('turned down'), 'usage', {
+        get: () => {
+          throw new Error('unreadable');
+        },
+      }),
+    ],
+    [
+      'a token count getter',
+      Object.assign(new Error('turned down'), {
+        usage: Object.defineProperty({}, 'inputTokens', {
+          get: () => {
+            throw new Error('unreadable');
+          },
+        }),
+      }),
+    ],
+  ])('still falls back and reports when %s throws', async (_label, error) => {
+    const events: GenerationEvent[] = [];
+    const running: Promise<unknown>[] = [];
+    const onEvent = (event: GenerationEvent) => events.push(event);
+
+    const spec = await generatorWith({ provider: throwingProvider(error), onEvent }).generate(
+      payload(),
+    );
+    await createComponentGenerator({
+      provider: throwingProvider(error),
+      cache: createMemorySpecCache(),
+      waitForModel: false,
+      waitUntil: (work) => running.push(work),
+      onEvent,
+    }).generate(payload());
+    await Promise.all(running);
+
+    expect(spec.degradedReason).toBe('provider-error');
+    expect(events.map((event) => [event.degradedReason, event.usage])).toEqual([
+      ['provider-error', undefined],
+      ['not-cached', undefined],
+      ['provider-error', undefined],
+    ]);
+  });
+
+  it.each([
+    [
       'keeps only finite token counts',
       { inputTokens: 84, outputTokens: NaN, cacheReadTokens: '16', input_tokens: 9 },
       { inputTokens: 84 },
