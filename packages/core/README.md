@@ -1165,12 +1165,14 @@ These are the numbers to keep:
 - **Spend.** This is the sum of `usage` over the events where `calledModel` is
   true. Any requests that joined a generation already in flight will carry the
   `usage` of that generation too. If you sum over all of the events, a call will
-  be counted many times. When the model answers an HTTP-200 call with a `usage`
-  block before the Anthropic or OpenAI adapter turns the reply down (a stop at
-  the token limit, a refusal, a content filter hold, no tool call or a schema
-  mismatch), the adapter attaches `usage` to the thrown error and core copies it
-  onto `GenerationEvent.usage`. Calls that fail before a JSON body with `usage`
-  arrives still carry no `usage`.
+  be counted many times. Some of the calls the model answered are turned down
+  by the adapter: a stop at the token limit, a refusal, no tool call or JSON, or a
+  reply that doesn't fit the schema. Most of these are billed too. They arrive as
+  a `'provider-error'`, with the `usage` that `@rudra-js/anthropic` or
+  `@rudra-js/openai` put on the error. If you write your own provider, put a
+  `usage` on the error you throw and core will copy it. Your bill can still differ
+  from this sum. A timeout has no `usage`, and a refusal can report tokens you
+  weren't charged for.
 
 `GenerationEvent.violations` is log text. Its wording can change in any
 release. Match on `degradedReason`, `source` and `cache` instead of on the
@@ -1364,7 +1366,7 @@ But in per-shopper mode its `key` is derived from the shopper's history.
 of `onEvent` as personal data.
 
 **Caching pages.** In its HTML, a personalised page will say things like "Goes
-with your cart", "You looked at this recently" and "You bought this before".
+with your cart", "You looked at this before" and "You bought this before".
 Serve those pages with `Cache-Control: private` or `no-store`, to be sure a
 shared cache never hands one shopper's page to another.
 

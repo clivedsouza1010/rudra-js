@@ -17,7 +17,7 @@ import {
   type RecommendationBasis,
 } from './component-spec.js';
 import { MAX_CANDIDATES } from './model-prompt.js';
-import { categoriesTouchedBySignals, countViewsBySku, type SignalDigest } from './signal-digest.js';
+import { categoriesTouchedBySignals, type SignalDigest } from './signal-digest.js';
 import { FIELD_LIMITS, type Bundle, type Product, type TrackingInput } from './tracking-input.js';
 
 const CLAMP = {
@@ -97,7 +97,7 @@ interface Run {
   readonly blockedForBundles: ReadonlySet<string>;
   readonly products: ReadonlyMap<string, Product>;
   readonly digest: SignalDigest;
-  readonly viewedSkus: ReadonlyMap<string, number>;
+  readonly viewedSkus: ReadonlySet<string>;
   readonly engaged: ReadonlySet<string>;
   readonly bundles: readonly Bundle[];
   readonly ourReasons: ReadonlyMap<string, string>;
@@ -123,7 +123,7 @@ function startRun(
     blockedForBundles: blockedForBundles(input),
     products: new Map(input.candidates.map((product) => [product.sku, product])),
     digest,
-    viewedSkus: countViewsBySku(input.signals.mostViewed),
+    viewedSkus: new Set(input.signals.mostViewed.map((signal) => signal.sku)),
     engaged: categoriesTouchedBySignals(input),
     bundles: input.bundles,
     ourReasons,
@@ -141,7 +141,7 @@ function verifyBasis(basis: RecommendationBasis, product: Product, run: Run): bo
   const { digest } = run;
   switch (basis) {
     case 'most_viewed':
-      return (run.viewedSkus.get(product.sku) ?? 0) > 0;
+      return run.viewedSkus.has(product.sku);
     case 'complements_cart':
       return digest.cartSkus.length > 0;
     case 'complements_purchase':
@@ -301,13 +301,13 @@ interface BundleFit {
 function fitOf(
   bundle: Bundle,
   digest: SignalDigest,
-  viewedSkus: ReadonlyMap<string, number>,
+  viewedSkus: ReadonlySet<string>,
   products: ReadonlyMap<string, Product>,
 ): BundleFit {
   const fit: BundleFit = { cartHits: 0, viewedHits: 0, categoryHits: 0 };
   for (const sku of bundle.skus) {
     if (digest.cartSkus.includes(sku)) fit.cartHits += 1;
-    else if ((viewedSkus.get(sku) ?? 0) > 0) fit.viewedHits += 1;
+    else if (viewedSkus.has(sku)) fit.viewedHits += 1;
     else if (products.get(sku)?.category === digest.currentCategory) fit.categoryHits += 1;
   }
   return fit;

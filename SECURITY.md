@@ -63,9 +63,9 @@ In any other placement (grid, carousel, hero) we drop all in-basket, disliked an
 products. Bought ones are dropped too, unless you have marked all of their purchases
 `buyAgain: true`. There's no cap on any of these refusals. We match against all of the signals in
 your payload (a set's members included) and not against the trimmed history we build from it. If
-more than one set is clean, the winner will be decided by the trimmed basket and views first, then
-by the current category. In per-shopper mode the model sees the trimmed basket and views. In the
-default cohort mode it sees neither.
+more than one set is clean, the winner will be decided by the trimmed basket first, then by all the
+views in your payload, then by the current category. In per-shopper mode the model sees the trimmed
+basket and views. In the default cohort mode it sees neither.
 
 **Host payloads are untrusted too. We validate them at the boundary.** Any of these is a
 vulnerability:
@@ -271,10 +271,10 @@ primary model is able to act. Ours can't.
 - **Monitoring.** There's no per-request logging or rate limiting here. You will just get a
   `GenerationEvent` per call via `onEvent`. It tells you the component's source, how long it took,
   if a model was called, the token usage and what reconciliation removed. You work out the cost from
-  your provider's prices. If the model answered an HTTP-200 call with a `usage` block before the
-  adapter turned the reply down, the Anthropic and OpenAI adapters attach `usage` to the thrown
-  error and core forwards it onto `GenerationEvent.usage`. Calls that fail before a JSON body with
-  `usage` arrives still carry no usage. Wiring this to a log or a rate limiter is up to you.
+  your provider's prices. If the model answered a call but the adapter turned it down, you'll
+  usually still be billed for the call. The Anthropic and OpenAI adapters put the token usage on the
+  error they throw, and core copies it to the event. A call that timed out has no usage, so its
+  tokens will be missing. Wiring this to a log or a rate limiter is up to you.
 
 - **Invisible characters.** All of the character categories that can carry hidden text are escaped.
   This also goes for `Default_Ignorable_Code_Point`. This is needed to catch the characters that are

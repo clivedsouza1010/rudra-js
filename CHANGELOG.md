@@ -12,6 +12,14 @@ semver covers.
 
 ### Added
 
+- `@rudra-js/anthropic` and `@rudra-js/openai` put the HTTP `status` on the
+  error they throw when the API answers with an error or a body that isn't JSON.
+  A 200 reply they turn down, like a stop at the token limit or a refusal, now
+  has its token `usage` on the error. The types are `AnthropicProviderError` and
+  `OpenAIProviderError`.
+- `@rudra-js/core` copies `usage` from a provider's error to
+  `GenerationEvent.usage`. Most of these calls were billed but had no `usage`
+  before, so the spend you sum from events can go up.
 - `createComponentGenerator` accepts `bannedPhrases`, `allowedPhrases`,
   `hasNumeralInstruction` and `now`:
   - `bannedPhrases` and `allowedPhrases` extend the claim screen per generator
@@ -40,16 +48,18 @@ semver covers.
   entries in the background with an unreferenced timer that stops automatically
   when the cache empties, and sweeps expired entries on `set` before evicting
   live LRU entries.
-- `@rudra-js/anthropic` and `@rudra-js/openai` export `AnthropicProviderError`
-  and `OpenAIProviderError`, attaching numeric `status` on HTTP and non-JSON
-  response errors (still without reading or quoting error bodies) and billed
-  `usage` on rejected HTTP-200 replies (`max_tokens`/`length`, `refusal`,
-  `content_filter`, missing tool use or content, and schema mismatches). Core
-  forwards `error.usage` onto `GenerationEvent.usage` for accurate spend
-  tracking.
+
+### Changed
+
+- Core's line under a product the shopper has viewed is now "You looked at this
+  before". It used to say "recently", but core never checked the date.
 
 ### Fixed
 
+- `@rudra-js/core` looks at all of `signals.mostViewed` when it scores a viewed
+  product, checks a `most_viewed` basis and picks a bundle. It used to look at
+  only the ten products with the most views. Shoppers who have viewed more than
+  ten can see products in a different order.
 - `@rudra-js/attested` now separates superscript modifier letters, superscript
   and subscript digits, ordinals (`ª`, `º`) and trademark/service-mark symbols
   (`™`, `℠`) before NFKC folding so footnote or trademark suffixes such as
@@ -65,9 +75,6 @@ semver covers.
   (such as an unbacked claim in the page headline, prose-only blocks with no
   products, or a hero naming an unknown SKU) from poisoning the cohort or
   per-shopper cache for `ttlMs`.
-- `@rudra-js/core` verifies `most_viewed`, revisit scoring and bundle
-  `viewedHits` against all entries in `input.signals.mostViewed` (up to 500)
-  rather than only the 10-entry prompt digest slice.
 - `@rudra-js/a2ui` passes `getServerSnapshot` to `useSyncExternalStore` in
   `useWrittenProperties` so server-side rendering of the hook reads
   `ComponentModel.properties` cleanly without throwing a missing snapshot error.

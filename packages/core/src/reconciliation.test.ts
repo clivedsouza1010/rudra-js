@@ -231,6 +231,11 @@ describe('the selector writes reasons its own screen accepts', () => {
   });
 });
 
+const tenOtherViews = Array.from({ length: 10 }, (_, index) => ({
+  sku: `OTHER-${index}`,
+  views: 20,
+}));
+
 const basisOf = (result: ReconcileResult): ProductReference | undefined => {
   const [block] = result.spec.blocks;
   if (block?.kind !== 'grid') throw new Error('expected a grid');
@@ -468,6 +473,14 @@ describe('verifying the stated reason for a pick', () => {
 
     expect(basisOf(result)?.basis).toBe('most_viewed');
     expect(basisOf(result)?.reason).toBe('A dependable pick');
+  });
+
+  it('keeps most_viewed for a product outside the ten most viewed', () => {
+    const result = reconcile(grid([ref('TR-101', { basis: 'most_viewed' })]), {
+      signals: { mostViewed: [...tenOtherViews, { sku: 'TR-101', views: 1 }] },
+    });
+
+    expect(basisOf(result)?.basis).toBe('most_viewed');
   });
 
   it('downgrades most_viewed when they never viewed it', () => {
@@ -959,6 +972,19 @@ describe('choosing a bundle', () => {
     });
 
     expect(result.spec.blocks[0]).toMatchObject({ bundleId: 'CART' });
+  });
+
+  it('counts a view on a set product outside the ten most viewed', () => {
+    const result = reconcile(specWith([block]), {
+      candidates: [product('A'), product('B'), product('C')],
+      bundles: [
+        { id: 'PLAIN', skus: ['A', 'B'], price: 30 },
+        { id: 'VIEWED', skus: ['B', 'C'], price: 30 },
+      ],
+      signals: { mostViewed: [...tenOtherViews, { sku: 'C', views: 1 }] },
+    });
+
+    expect(result.spec.blocks[0]).toMatchObject({ bundleId: 'VIEWED' });
   });
 
   it('prefers one viewed product over three in the category being browsed', () => {
@@ -2754,29 +2780,5 @@ describe('variants of one product', () => {
     });
     expect(placedSkus(derived.spec.blocks)).toEqual(['TMP-BLK']);
     expect(derived.violations).toContain('blocked-sku:STR-WHT');
-  });
-
-  it('verifies most_viewed and bundle viewed fit past the ten-entry digest cap', () => {
-    const topTen = Array.from({ length: 10 }, (_, index) => ({
-      sku: `OTHER-${index}`,
-      views: 20 - index,
-    }));
-    const result = reconcile(
-      specWith([
-        { kind: 'grid', title: null, columns: 2, items: [ref('TR-101', { basis: 'most_viewed' })] },
-        setBlock,
-      ]),
-      {
-        candidates: [product('TR-101'), product('A'), product('B'), product('C')],
-        bundles: [
-          { id: 'PLAIN', skus: ['A', 'B'], price: 30 },
-          { id: 'VIEWED', skus: ['B', 'C'], price: 30 },
-        ],
-        signals: { mostViewed: [...topTen, { sku: 'TR-101', views: 2 }, { sku: 'C', views: 1 }] },
-      },
-    );
-
-    expect(basisOf(result)?.basis).toBe('most_viewed');
-    expect(result.spec.blocks[1]).toMatchObject({ kind: 'bundle', bundleId: 'VIEWED' });
   });
 });
