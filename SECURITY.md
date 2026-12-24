@@ -203,11 +203,16 @@ primary model is able to act. Ours can't.
   Visually adjacent fields (`headline` with `subheadline`, a hero's `headline`, `body` and
   `ctaLabel`, a banner's `text` and `ctaLabel`, a copy block's `title` and `body`, a bundle's
   `title`, `body` and `ctaLabel`, and a card's `badge` with its `reason`) are also screened across
-  field boundaries with `verifyFields`, core's claim patterns and the history check, so a claim
-  split across two adjacent fields drops the second half.
+  field boundaries with `verifyFields`, core's claim patterns and the history check. A claim split
+  across two of them loses the later field, or the title of a copy block and the badge of a card.
+  A field that starts with a capital counts as a new sentence when the word before or after that
+  first word is lowercase, and core doesn't join it. So "Our best" followed by "Sellers for winter"
+  gets through.
 
-  It also drops honest copy. This can happen in two ways. Even a banner reading "free returns" will
-  be dropped from a shop that offers free returns. And on a catalogue that doesn't have a digit in
+  It also drops honest copy. This can happen in three ways. Even a banner reading "free returns" will
+  be dropped from a shop that offers free returns. When both fields are in title case, in capitals or
+  all lowercase, two honest lines can meet on a banned phrase, so "New In" followed by "Stock Up"
+  loses the second. And on a catalogue that doesn't have a digit in
   any tag or category name (like the demo in this repo), the rule stops being
   "every digit must be one you supplied" and becomes "no digit may appear". This means
   "Built for 3 season use" will be dropped along with the invented prices. Any required field (such

@@ -367,10 +367,6 @@ export function heroAndSetSkus(
   return listAbove && withSet.size >= digest.maxItems ? heroes.placed : withSet;
 }
 
-function joinParts(parts: readonly (string | null)[]): string {
-  return parts.filter((part): part is string => part !== null && part.length > 0).join(' ');
-}
-
 function reconcileBlock(block: Block, run: Run): Block | null {
   switch (block.kind) {
     case 'hero': {
@@ -387,7 +383,7 @@ function reconcileBlock(block: Block, run: Run): Block | null {
         return null;
       }
       const ctaLabel = screenFollower(
-        joinParts([headline, body]),
+        body ?? headline,
         screenClaim(block.ctaLabel, CLAMP.ctaLabel, 'hero-cta', run),
         'hero-cta',
         run,
@@ -483,7 +479,7 @@ function reconcileBlock(block: Block, run: Run): Block | null {
         run,
       );
       const ctaLabel = screenFollower(
-        joinParts([title, body]),
+        body ?? title ?? '',
         screenClaim(block.ctaLabel, CLAMP.ctaLabel, 'bundle-cta', run),
         'bundle-cta',
         run,

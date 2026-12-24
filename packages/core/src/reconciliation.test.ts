@@ -2188,6 +2188,96 @@ describe('the two passes attested adds', () => {
     expect(retailerReasonKept.violations).toEqual([]);
   });
 
+  const MADE_UP_LIKES = [
+    'More of the boots you loved by Hoka',
+    'Back again: the jacket you liked by Patagonia',
+    'The boots you saved by Salomon are here',
+    'You saved by choosing the set',
+  ];
+
+  for (const line of MADE_UP_LIKES) {
+    it(`drops "${line}" for a shopper who liked nothing`, () => {
+      expect(kindFor(line)).toBe('history');
+    });
+  }
+
+  const SEPARATE_LINES = [
+    ['Shoes for running', 'Low drop and a springy midsole'],
+    ['Built to last', 'Few boots feel this good'],
+    ['Keep going', 'Fast laces and light soles'],
+    ['Winter is setting in', 'Time for a warmer lining'],
+    ['New in', 'Stock up on leather boots'],
+    ['Pack light for the next', 'Day pack and boots that match'],
+    ['The best', 'Selling point is grip'],
+    ['Boots that fit you', 'Added width at the toe'],
+    ['Made for walkers like you', 'Loved by hikers'],
+    ['Everything for the trail is in', 'Stock Up Now'],
+    ['Running', 'Low drop and a springy midsole'],
+    ['New In', 'Stock up on leather boots'],
+    ['NEW IN', 'Stock up on leather boots'],
+  ] as const;
+
+  for (const [headline, subheadline] of SEPARATE_LINES) {
+    it(`keeps "${headline}" and "${subheadline}" as two lines`, () => {
+      const { spec, violations } = reconcile({
+        ...specWith([PRODUCT_GRID]),
+        headline,
+        subheadline,
+      });
+      expect(spec.subheadline).toBe(subheadline);
+      expect(violations).toEqual([]);
+    });
+  }
+
+  const SPLIT_CLAIMS = [
+    ['Our best', 'seller from Hoka for winter'],
+    ['Our Best', 'Sellers For Winter'],
+    ['Meet the Best', 'Sellers For Winter'],
+    ['OUR BEST', 'SELLER'],
+    ['Because you', 'bought trail boots'],
+  ] as const;
+
+  for (const [headline, subheadline] of SPLIT_CLAIMS) {
+    it(`drops the second half of "${headline}" and "${subheadline}"`, () => {
+      const { spec } = reconcile({ ...specWith([PRODUCT_GRID]), headline, subheadline });
+      expect(spec.subheadline).toBeNull();
+    });
+  }
+
+  it('keeps the button under a "for you" headline', () => {
+    const hero = {
+      kind: 'hero',
+      headline: 'Picked For You',
+      body: 'Added Grip For Wet Rock',
+      sku: 'TR-101',
+      ctaLabel: 'Shop Now',
+    } as const;
+    const { spec, violations } = reconcile(specWith([hero]));
+    expect(spec.blocks[0]).toEqual(hero);
+    expect(violations).toEqual([]);
+
+    const set = reconcile(
+      specWith([
+        {
+          kind: 'bundle',
+          title: 'A Set For You',
+          body: 'Added Warmth From Head To Toe',
+          ctaLabel: 'See The Set',
+          bundleId: null,
+        },
+      ]),
+      {
+        candidates: [product('A'), product('B')],
+        bundles: [{ id: 'BUN-1', skus: ['A', 'B'], price: 25 }],
+      },
+    );
+    expect(set.spec.blocks[0]).toMatchObject({
+      body: 'Added Warmth From Head To Toe',
+      ctaLabel: 'See The Set',
+    });
+    expect(set.violations).toEqual([]);
+  });
+
   it('catches mid-word modifier letters and subscript footnotes without false-flagging plain words', () => {
     expect(reasonFor('You bᵒught boots like these')).toBeNull();
     expect(reasonFor('Back in stᵒck for winter')).toBeNull();

@@ -127,9 +127,7 @@ const HISTORY_CLAIMS = {
     /(?<!['’]d |\b(?:would|never) )\bbuy (?:it|them|these) again\b/,
   ],
   liked: [
-    youDid(
-      '(?:loved|liked|enjoyed|favou?rited|hearted)(?!\\s+by\\b)|saved(?!\\s+(?:up|for|on|by)\\b)',
-    ),
+    youDid('loved|liked|enjoyed|favou?rited|hearted|saved(?!\\s+(?:up|for|on)\\b)'),
     youDid('gave\\b[^.!?]{0,40}\\b(?:heart|thumbs[\\s-]up)'),
     youDid(`added${TO_WISHLIST}`),
     /\b(?:based on|inspired by|from|like) your (?:likes|favou?rites|wish[\s-]?list)\b/,
@@ -389,12 +387,23 @@ function endsWithObjectYou(text: string): boolean {
   return listLookalikeReadings(text).some((reading) => TRAILING_OBJECT_YOU.test(reading));
 }
 
+const ENDS_IN_LOWERCASE_WORD = /(?:^|\s)\p{Ll}\S*$/u;
+const STARTS_WITH_CAPITAL = /^\p{Lu}/u;
+const STARTS_IN_SENTENCE_CASE = /^\p{Lu}\S*\s+\p{Ll}/u;
+
+function startsNewSentence(first: string, second: string): boolean {
+  if (STARTS_IN_SENTENCE_CASE.test(second)) return true;
+  return STARTS_WITH_CAPITAL.test(second) && ENDS_IN_LOWERCASE_WORD.test(first);
+}
+
 export function unbackedAcrossFields(
   first: string,
   second: string,
   known: ReadonlySet<HistoryKind>,
   phrases?: ScreeningPhrases,
 ): string | null {
+  if (startsNewSentence(first, second)) return null;
+
   const matchers = buildAllowanceMatchers(phrases?.allowedPhrases);
   const joined = `${first} ${second}`;
   const kind = claimIn(joined, matchers);

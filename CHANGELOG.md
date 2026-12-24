@@ -71,11 +71,13 @@ semver covers.
   while `listLookalikeReadings` adds footnote-separated readings for trailing
   modifier letters and ordinals (`ª`, `º`), superscript and subscript digits
   (`"IN STOCK¹"`, `"SALE₂"`) and trademark/service-mark symbols (`™`, `℠`).
-- `@rudra-js/core` screens visually adjacent field pairs (`headline` +
+- `@rudra-js/core` reads neighbouring fields together (`headline` +
   `subheadline`, hero `headline` + `body` + `ctaLabel`, banner `text` +
   `ctaLabel`, copy `title` + `body`, bundle `title` + `body` + `ctaLabel`, and
-  item `badge` + `reason`) across field boundaries without false-flagging
-  prepositional `"for you"` or passive `"loved by"` across fields.
+  item `badge` + `reason`), so a claim split across two of them, like
+  `"Our best"` + `"seller for winter"`, is dropped. A field that starts with a
+  capital counts as a new sentence when the word before or after that first word
+  is lowercase, and then both stay, like `"Shoes for running"` + `"Low drop"`.
 - `@rudra-js/core` checks cacheability before storing a model reply when
   in-stock candidates exist in both `waitForModel: true` and
   `waitForModel: false`, applying a 10-second per-key retry cooldown so
