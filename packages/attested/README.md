@@ -368,11 +368,6 @@ the joined text. It also counts toward `supported`.
   because U+2116 folds to `no`. This is also the case for a superscript `ⁿᵒ`. To
   the shopper the numero sign is decoration, but to the package it's a word.
   Write allowances the way a shop really would.
-- **A letter glued to the end of a phrase.** `"FREE SHIPPINGᵃ see terms"` isn't
-  reported. Its superscript folds to an `a` that glues onto `shipping`. Then the
-  word-gap rule that stops `cheap` matching `cheapskate` will treat the whole
-  thing as a longer word. That holds for all of the entries on the list. A
-  footnote marker is exactly how a real shop writes a claim like this.
 
 ### Preconditions the package cannot check for you
 

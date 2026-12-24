@@ -301,6 +301,19 @@ describe('parseComponentSpec', () => {
     });
   });
 
+  it('keeps a valid BCP 47 locale and strips non-BCP-47 or empty locale fields without throwing', () => {
+    expect(parseComponentSpec({ ...componentSpec, locale: 'de-DE' })).toStrictEqual({
+      ...componentSpec,
+      locale: 'de-DE',
+    });
+    expect(parseComponentSpec(componentSpec)).not.toHaveProperty('locale');
+    for (const ignored of ['en_US', '', undefined, null, 42, 'en-u']) {
+      const parsed = parseComponentSpec({ ...componentSpec, locale: ignored });
+      expect(parsed).toStrictEqual(componentSpec);
+      expect(parsed).not.toHaveProperty('locale');
+    }
+  });
+
   it.each([
     ['comes from another spec version', { specVersion: '2' }],
     ['has no slot', { slot: undefined }],

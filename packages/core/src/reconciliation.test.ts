@@ -1962,22 +1962,377 @@ describe('the two passes attested adds', () => {
     expect(kindFor('It does not feel cheap, and the cheap one is on sale')).toBe('discount');
   });
 
-  it('reads one field at a time, so a claim split over two gets through', () => {
+  it('drops the trailing half of a claim split across adjacent fields', () => {
     const split = reconcile({
       ...specWith([PRODUCT_GRID]),
       headline: 'Our best',
-      subheadline: 'seller three years running',
+      subheadline: 'seller for winter hikes',
     });
 
     expect(split.spec.headline).toBe('Our best');
-    expect(split.spec.subheadline).toBe('seller three years running');
-    expect(split.violations).toEqual([]);
+    expect(split.spec.subheadline).toBeNull();
+    expect(split.violations).toContain('unverifiable-claim:rating:subheadline');
 
-    const whole = reconcile({
+    const wordingSplit = reconcile({
       ...specWith([PRODUCT_GRID]),
-      headline: 'Our best seller three years running',
+      headline: 'A customer',
+      subheadline: 'favourite on wet rock',
     });
-    expect(whole.violations).toContain('unverifiable-claim:rating:headline');
+    expect(wordingSplit.spec.headline).toBe('A customer');
+    expect(wordingSplit.spec.subheadline).toBeNull();
+    expect(wordingSplit.violations).toContain('unverifiable-claim:wording:subheadline');
+
+    const historySplit = reconcile({
+      ...specWith([PRODUCT_GRID]),
+      headline: 'Because you',
+      subheadline: 'bought trail boots',
+    });
+    expect(historySplit.spec.headline).toBe('Because you');
+    expect(historySplit.spec.subheadline).toBeNull();
+    expect(historySplit.violations).toContain('unverifiable-claim:history:subheadline');
+
+    const innocentPair = reconcile({
+      ...specWith([PRODUCT_GRID]),
+      headline: 'Picked for you',
+      subheadline: 'Loved by hikers and walkers',
+    });
+    expect(innocentPair.spec.headline).toBe('Picked for you');
+    expect(innocentPair.spec.subheadline).toBe('Loved by hikers and walkers');
+    expect(innocentPair.violations).toEqual([]);
+
+    const innocentPassive = reconcile({
+      ...specWith([PRODUCT_GRID]),
+      headline: 'Built for you',
+      subheadline: 'Ordered by weight for alpine days',
+    });
+    expect(innocentPassive.spec.subheadline).toBe('Ordered by weight for alpine days');
+    expect(innocentPassive.violations).toEqual([]);
+  });
+
+  it('screens split claims across hero, banner, copy, bundle, and item badge pairs', () => {
+    const heroHeadlineToCta = reconcile(
+      specWith([
+        {
+          kind: 'hero',
+          headline: 'Our best',
+          body: null,
+          sku: 'TR-101',
+          ctaLabel: 'seller',
+        },
+      ]),
+    );
+    expect(heroHeadlineToCta.spec.blocks[0]).toMatchObject({
+      kind: 'hero',
+      headline: 'Our best',
+      body: null,
+      ctaLabel: null,
+    });
+    expect(heroHeadlineToCta.violations).toEqual(['unverifiable-claim:rating:hero-cta']);
+
+    const heroBodyToCta = reconcile(
+      specWith([
+        {
+          kind: 'hero',
+          headline: 'Trail gear',
+          body: 'In',
+          sku: 'TR-101',
+          ctaLabel: 'stock',
+        },
+      ]),
+    );
+    expect(heroBodyToCta.spec.blocks[0]).toMatchObject({
+      kind: 'hero',
+      headline: 'Trail gear',
+      body: 'In',
+      ctaLabel: null,
+    });
+    expect(heroBodyToCta.violations).toEqual(['unverifiable-claim:stock:hero-cta']);
+
+    const heroBodySplit = reconcile(
+      specWith([
+        {
+          kind: 'hero',
+          headline: 'Our best',
+          body: 'seller on wet rock',
+          sku: 'TR-101',
+          ctaLabel: 'Explore',
+        },
+      ]),
+    );
+    expect(heroBodySplit.spec.blocks[0]).toMatchObject({
+      kind: 'hero',
+      headline: 'Our best',
+      body: null,
+      ctaLabel: 'Explore',
+    });
+    expect(heroBodySplit.violations).toContain('unverifiable-claim:rating:hero-body');
+
+    const bannerSplit = reconcile(
+      specWith([
+        { kind: 'banner', tone: 'info', text: 'In', ctaLabel: 'stock today' },
+        PRODUCT_GRID,
+      ]),
+    );
+    expect(bannerSplit.spec.blocks[0]).toMatchObject({
+      kind: 'banner',
+      text: 'In',
+      ctaLabel: null,
+    });
+    expect(bannerSplit.violations).toContain('unverifiable-claim:stock:banner-cta');
+
+    const copySplit = reconcile(
+      specWith([
+        { kind: 'copy', title: 'Our best', body: 'seller on long ridge walks.' },
+        PRODUCT_GRID,
+      ]),
+    );
+    expect(copySplit.spec.blocks[0]).toMatchObject({
+      kind: 'copy',
+      title: null,
+      body: 'seller on long ridge walks.',
+    });
+    expect(copySplit.violations).toContain('unverifiable-claim:rating:copy-title');
+
+    const bundleOptions = {
+      candidates: [product('A'), product('B')],
+      bundles: [{ id: 'BUN-1', skus: ['A', 'B'], price: 25 }],
+    };
+    const bundleSplit = reconcile(
+      specWith([
+        {
+          kind: 'bundle',
+          title: 'Limited',
+          body: 'stock on this pair',
+          ctaLabel: 'Explore',
+          bundleId: null,
+        },
+      ]),
+      bundleOptions,
+    );
+    expect(bundleSplit.spec.blocks[0]).toMatchObject({
+      kind: 'bundle',
+      title: 'Limited',
+      body: null,
+      ctaLabel: 'Explore',
+      bundleId: 'BUN-1',
+    });
+    expect(bundleSplit.violations).toContain('unverifiable-claim:stock:bundle-body');
+
+    const bundleTitleToCta = reconcile(
+      specWith([
+        {
+          kind: 'bundle',
+          title: 'Our best',
+          body: null,
+          ctaLabel: 'seller',
+          bundleId: null,
+        },
+      ]),
+      bundleOptions,
+    );
+    expect(bundleTitleToCta.spec.blocks[0]).toMatchObject({
+      kind: 'bundle',
+      title: 'Our best',
+      body: null,
+      ctaLabel: null,
+      bundleId: 'BUN-1',
+    });
+    expect(bundleTitleToCta.violations).toEqual(['unverifiable-claim:rating:bundle-cta']);
+
+    const bundleBodyToCta = reconcile(
+      specWith([
+        {
+          kind: 'bundle',
+          title: 'Trail kit',
+          body: 'In',
+          ctaLabel: 'stock',
+          bundleId: null,
+        },
+      ]),
+      bundleOptions,
+    );
+    expect(bundleBodyToCta.spec.blocks[0]).toMatchObject({
+      kind: 'bundle',
+      title: 'Trail kit',
+      body: 'In',
+      ctaLabel: null,
+      bundleId: 'BUN-1',
+    });
+    expect(bundleBodyToCta.violations).toEqual(['unverifiable-claim:stock:bundle-cta']);
+
+    const badgeThenReason = reconcile(
+      grid([ref('TR-101', { badge: 'Our best', reason: 'seller for wet rock' })]),
+    );
+    expect(basisOf(badgeThenReason)?.badge).toBeNull();
+    expect(basisOf(badgeThenReason)?.reason).toBe('seller for wet rock');
+    expect(badgeThenReason.violations).toEqual(['unverifiable-claim:rating:badge:TR-101']);
+
+    const reasonThenBadge = reconcile(
+      grid([ref('TR-101', { reason: 'Built for wet rock — our best', badge: 'seller' })]),
+    );
+    expect(basisOf(reasonThenBadge)?.badge).toBeNull();
+    expect(basisOf(reasonThenBadge)?.reason).toBe('Built for wet rock — our best');
+    expect(reasonThenBadge.violations).toEqual(['unverifiable-claim:rating:badge:TR-101']);
+
+    const input = inputFor();
+    const digest = buildDigest(input);
+    const retailerReasonKept = reconcileSpec(
+      grid([ref('TR-101', { reason: 'Only 2 left in stock', badge: 'Trail pick' })]),
+      input,
+      digest,
+      new Map([['TR-101', 'Only 2 left in stock']]),
+      digest,
+    );
+    expect(basisOf(retailerReasonKept)?.reason).toBe('Only 2 left in stock');
+    expect(basisOf(retailerReasonKept)?.badge).toBe('Trail pick');
+    expect(retailerReasonKept.violations).toEqual([]);
+  });
+
+  const MADE_UP_LIKES = [
+    'More of the boots you loved by Hoka',
+    'Back again: the jacket you liked by Patagonia',
+    'The boots you saved by Salomon are here',
+    'You saved by choosing the set',
+  ];
+
+  for (const line of MADE_UP_LIKES) {
+    it(`drops "${line}" for a shopper who liked nothing`, () => {
+      expect(kindFor(line)).toBe('history');
+    });
+  }
+
+  const SEPARATE_LINES = [
+    ['Shoes for running', 'Low drop and a springy midsole'],
+    ['Built to last', 'Few boots feel this good'],
+    ['Keep going', 'Fast laces and light soles'],
+    ['Winter is setting in', 'Time for a warmer lining'],
+    ['New in', 'Stock up on leather boots'],
+    ['Pack light for the next', 'Day pack and boots that match'],
+    ['The best', 'Selling point is grip'],
+    ['Boots that fit you', 'Added width at the toe'],
+    ['Made for walkers like you', 'Loved by hikers'],
+    ['Everything for the trail is in', 'Stock Up Now'],
+    ['Running', 'Low drop and a springy midsole'],
+    ['New In', 'Stock up on leather boots'],
+    ['NEW IN', 'Stock up on leather boots'],
+  ] as const;
+
+  for (const [headline, subheadline] of SEPARATE_LINES) {
+    it(`keeps "${headline}" and "${subheadline}" as two lines`, () => {
+      const { spec, violations } = reconcile({
+        ...specWith([PRODUCT_GRID]),
+        headline,
+        subheadline,
+      });
+      expect(spec.subheadline).toBe(subheadline);
+      expect(violations).toEqual([]);
+    });
+  }
+
+  const SPLIT_CLAIMS = [
+    ['Our best', 'seller from Hoka for winter'],
+    ['Our Best', 'Sellers For Winter'],
+    ['Meet the Best', 'Sellers For Winter'],
+    ['OUR BEST', 'SELLER'],
+    ['Because you', 'bought trail boots'],
+    ['After you', 'bought trail boots'],
+    ['Before you', 'bought trail boots'],
+  ] as const;
+
+  for (const [headline, subheadline] of SPLIT_CLAIMS) {
+    it(`drops the second half of "${headline}" and "${subheadline}"`, () => {
+      const { spec } = reconcile({ ...specWith([PRODUCT_GRID]), headline, subheadline });
+      expect(spec.subheadline).toBeNull();
+    });
+  }
+
+  it('keeps the button under a "for you" headline', () => {
+    const hero = {
+      kind: 'hero',
+      headline: 'Picked For You',
+      body: 'Added Grip For Wet Rock',
+      sku: 'TR-101',
+      ctaLabel: 'Shop Now',
+    } as const;
+    const { spec, violations } = reconcile(specWith([hero]));
+    expect(spec.blocks[0]).toEqual(hero);
+    expect(violations).toEqual([]);
+
+    const set = reconcile(
+      specWith([
+        {
+          kind: 'bundle',
+          title: 'A Set For You',
+          body: 'Added Warmth From Head To Toe',
+          ctaLabel: 'See The Set',
+          bundleId: null,
+        },
+      ]),
+      {
+        candidates: [product('A'), product('B')],
+        bundles: [{ id: 'BUN-1', skus: ['A', 'B'], price: 25 }],
+      },
+    );
+    expect(set.spec.blocks[0]).toMatchObject({
+      body: 'Added Warmth From Head To Toe',
+      ctaLabel: 'See The Set',
+    });
+    expect(set.violations).toEqual([]);
+  });
+
+  it('catches mid-word modifier letters and subscript footnotes without false-flagging plain words', () => {
+    expect(reasonFor('You bᵒught boots like these')).toBeNull();
+    expect(reasonFor('Back in stᵒck for winter')).toBeNull();
+    expect(reasonFor('Back in stocᵏ for winter')).toBeNull();
+    expect(reasonFor('FREE SHIPPINGᵃ on every order')).toBeNull();
+    expect(reasonFor('BEST SELLER™ on wet rock')).toBeNull();
+    expect(reasonFor('SALE₂ starts right here')).toBeNull();
+    expect(reasonFor('Durable, saleable trail kit')).toBe('Durable, saleable trail kit');
+    expect(reasonFor('See our freeshippingpolicy page')).toBe('See our freeshippingpolicy page');
+  });
+
+  it('honours custom banned and allowed phrases without forgiving broader claims', () => {
+    const input = inputFor();
+    const digest = buildDigest(input);
+    const checkReason = (reason: string, phrases: Parameters<typeof reconcileSpec>[5]) =>
+      reconcileSpec(grid([ref('TR-101', { reason })]), input, digest, new Map(), digest, phrases);
+
+    const banned = checkReason('Exclusive alpine drop for wet rock', {
+      bannedPhrases: ['alpine drop'],
+    });
+    expect(basisOf(banned)?.reason).toBeNull();
+    expect(banned.violations).toContain('unverifiable-claim:wording:reason:TR-101');
+
+    const allowed = checkReason('Extra clearance for thick winter socks', {
+      allowedPhrases: ['extra clearance for thick winter socks'],
+    });
+    expect(basisOf(allowed)?.reason).toBe('Extra clearance for thick winter socks');
+    expect(allowed.violations).toEqual([]);
+
+    const freeDelivery = { allowedPhrases: ['free delivery'] };
+    expect(basisOf(checkReason('Free delivery on every pack', freeDelivery))?.reason).toBe(
+      'Free delivery on every pack',
+    );
+    const deliveryTomorrow = checkReason('Free delivery tomorrow', freeDelivery);
+    expect(basisOf(deliveryTomorrow)?.reason).toBeNull();
+    expect(deliveryTomorrow.violations).toEqual(['unverifiable-claim:delivery:reason:TR-101']);
+
+    const deliveryInDays = checkReason('Free delivery in 2 days', freeDelivery);
+    expect(basisOf(deliveryInDays)?.reason).toBeNull();
+    expect(deliveryInDays.violations).toEqual(['unverifiable-claim:delivery:reason:TR-101']);
+
+    const warranty = { allowedPhrases: ['2-year warranty'] };
+    const allowedWarranty = checkReason('Backed by a 2-year warranty', warranty);
+    expect(basisOf(allowedWarranty)?.reason).toBe('Backed by a 2-year warranty');
+    expect(allowedWarranty.violations).toEqual([]);
+
+    const extraNumber = checkReason('Our 2 favourites with a 2-year warranty', warranty);
+    expect(basisOf(extraNumber)?.reason).toBeNull();
+    expect(extraNumber.violations).toEqual(['unverifiable-claim:quantity:reason:TR-101']);
+
+    const longerNumber = checkReason('Backed by a 12-year warranty', warranty);
+    expect(basisOf(longerNumber)?.reason).toBeNull();
+    expect(longerNumber.violations).toEqual(['unverifiable-claim:quantity:reason:TR-101']);
   });
 
   const REWORDINGS_THAT_STILL_PASS = [
@@ -2624,5 +2979,33 @@ describe('variants of one product', () => {
     });
 
     expect(result.spec.blocks[0]).toMatchObject({ kind: 'bundle', bundleId: 'BUN-1' });
+  });
+
+  it('keeps other colours of currentSku eligible unless currentItemGroupId opts out of the group', () => {
+    const defaultPdp = reconcile(specWith([grid([ref('STR-WHT')]).blocks[0]!, setBlock]), {
+      candidates: [...CANDIDATES_WITH_GROUPS, product('STR-NVY', { itemGroupId: 'STRIDER-40' })],
+      context: { surface: 'pdp', currentSku: 'STR-BLK' },
+      bundles: [{ id: 'BUN-1', skus: ['STR-NVY', 'TMP-BLK'], price: 25 }],
+    });
+    expect(placedSkus(defaultPdp.spec.blocks)).toEqual(['STR-WHT']);
+
+    const defaultBundleOnly = reconcile(specWith([setBlock]), {
+      candidates: CANDIDATES_WITH_GROUPS,
+      context: { surface: 'pdp', currentSku: 'STR-BLK' },
+      bundles: [{ id: 'BUN-1', skus: ['STR-WHT', 'TMP-BLK'], price: 25 }],
+    });
+    expect(defaultBundleOnly.spec.blocks[0]).toMatchObject({ kind: 'bundle', bundleId: 'BUN-1' });
+
+    const explicit = reconcile(
+      specWith([grid([ref('STR-WHT'), ref('TMP-BLK')]).blocks[0]!, setBlock]),
+      {
+        candidates: CANDIDATES_WITH_GROUPS,
+        context: { surface: 'pdp', currentSku: 'STR-NVY', currentItemGroupId: 'STRIDER-40' },
+        bundles: [{ id: 'BUN-1', skus: ['STR-WHT', 'TMP-BLK'], price: 25 }],
+      },
+    );
+    expect(placedSkus(explicit.spec.blocks)).toEqual(['TMP-BLK']);
+    expect(explicit.violations).toContain('blocked-sku:STR-WHT');
+    expect(explicit.violations).toContain('no-bundle');
   });
 });

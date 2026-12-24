@@ -459,6 +459,23 @@ describe('variants of one product', () => {
       'A-3',
     ]);
   });
+
+  it('excludes sibling variants of the viewed group only when currentItemGroupId is set', () => {
+    const explicit = inputWith(STRIDER, {
+      context: { surface: 'pdp', currentSku: 'STR-NVY', currentItemGroupId: 'STRIDER-40' },
+    });
+    const withoutGroupOptOut = inputWith(STRIDER, {
+      context: { surface: 'pdp', currentSku: 'STR-BLK' },
+    });
+
+    expect(skus(selectProducts(explicit, buildDigest(explicit)))).toEqual(['TMP-BLK', 'GLD-GRY']);
+    expect(skus(selectProducts(withoutGroupOptOut, buildDigest(withoutGroupOptOut)))).toContain(
+      'STR-WHT',
+    );
+    expect(skus(selectProducts(withoutGroupOptOut, buildDigest(withoutGroupOptOut)))).not.toContain(
+      'STR-BLK',
+    );
+  });
 });
 
 describe('purchases the host marked as due', () => {

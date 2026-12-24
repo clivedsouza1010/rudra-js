@@ -139,9 +139,11 @@ A few notes on those:
 - `.rudra-card--featured` is applied alongside `.rudra-card`. To layer it on top, write the
   `.rudra-card--featured { ... }` rule after the base rule.
 
-`.rudra-banner__cta` and `.rudra-bundle__cta` are plain text. They aren't links or buttons. Don't
-style them as buttons unless a renderer of your own wraps them in one. For the hero, the call to
-action sits inside the product link. This means the hero's call to action is clickable.
+`.rudra-banner__cta` is plain text. `.rudra-bundle__cta` is plain text by default, or an `<a>` link
+carrying `data-rudra-bundle` when you supply `hrefForBundle`. Don't style a plain-text call to
+action as a button unless it links somewhere or a renderer of your own wraps it in one. For the
+hero, the call to action sits inside the product link. This means the hero's call to action is
+clickable.
 
 All of the cards in a carousel are links. If you tab from card to card, the track will scroll. This
 way you can use the carousel by keyboard, even with the scrollbar hidden.
@@ -156,15 +158,16 @@ nesting and whitespace can also change in a minor, with a CHANGELOG note. See
 You will also find the model's decisions in the markup, as attributes that can be used for styling
 or for analytics.
 
-| Attribute                | On                             | Value                                                      |
-| ------------------------ | ------------------------------ | ---------------------------------------------------------- |
-| `data-rudra-slot`        | the wrapper                    | The slot the spec was generated for                        |
-| `data-rudra-source`      | the wrapper                    | `llm`, `cache` or `fallback`                               |
-| `data-rudra-tone`        | the wrapper                    | The tone the model chose for the component                 |
-| `data-rudra-banner-tone` | a banner                       | A banner's own tone, a different vocabulary from the above |
-| `data-rudra-columns`     | a grid                         | The column count the model chose                           |
-| `data-rudra-sku`         | a card, hero link, bundle item | The product, for click attribution                         |
-| `data-rudra-basis`       | a card                         | Why the product was picked: `most_viewed`, `popular`, …    |
+| Attribute                | On                             | Value                                                         |
+| ------------------------ | ------------------------------ | ------------------------------------------------------------- |
+| `data-rudra-slot`        | the wrapper                    | The slot the spec was generated for                           |
+| `data-rudra-source`      | the wrapper                    | `llm`, `cache` or `fallback`                                  |
+| `data-rudra-tone`        | the wrapper                    | The tone the model chose for the component                    |
+| `data-rudra-banner-tone` | a banner                       | A banner's own tone, a different vocabulary from the above    |
+| `data-rudra-columns`     | a grid                         | The column count the model chose                              |
+| `data-rudra-sku`         | a card, hero link, bundle item | The product, for click attribution                            |
+| `data-rudra-bundle`      | a bundle CTA link              | The bundle id, when `hrefForBundle` turns the CTA into a link |
+| `data-rudra-basis`       | a card                         | Why the product was picked: `most_viewed`, `popular`, …       |
 
 `data-rudra-source` is always there. This lets you read the cache hit rate and the fallback share
 straight from a rendered page. Anything more specific is only added if you set `hasDiagnostics`,
@@ -206,9 +209,10 @@ headline or body will need an in-stock SKU in your catalog to get there.
 | `bundles`           | The sets your shop sells together. Only needed if a spec can carry a bundle block.                                                                                                                                                             |
 | `registry`          | Replaces some or all of the block renderers.                                                                                                                                                                                                   |
 | `hrefForSku`        | Defaults to `/product/{sku}`, URL-encoded.                                                                                                                                                                                                     |
+| `hrefForBundle`     | Optional `(bundle) => string \| undefined`. Turns a bundle's call to action into a link when it returns a non-empty URL; otherwise `.rudra-bundle__cta` stays plain text.                                                                      |
 | `formatPrice`       | Formats product prices, not bundle prices. Defaults to `Intl.NumberFormat`, which knows how many decimal places each currency wants.                                                                                                           |
 | `formatBundlePrice` | Formats a bundle's own price, in the currency the shop put on the set. Defaults to `Intl.NumberFormat`, like `formatPrice`. The price and its currency come from the same bundle object, so members priced in another currency change nothing. |
-| `locale`            | Sets how prices are punctuated. Defaults to the **server's** locale, which is rarely the shopper's. Pass it if you serve more than one locale.                                                                                                 |
+| `locale`            | Sets how prices are punctuated. Defaults to `spec.locale` when `context.locale` was explicitly set on the request, and falls back to the runtime's default locale when neither is given.                                                       |
 | `hasDiagnostics`    | Adds the provider, the model name, the latency and the model's own reasoning to the markup. Off by default.                                                                                                                                    |
 | `className`         | Added alongside `rudra`.                                                                                                                                                                                                                       |
 

@@ -2455,3 +2455,337 @@ describe('usage on a thrown provider error', () => {
     expect(events[0]?.usage).toEqual(expected);
   });
 });
+
+describe('preventing unusable generations from poisoning the cache without retry storms', () => {
+  it.each([
+    [
+      'an unbacked claim in the headline',
+      { ...modelSpec(['TR-101']), headline: 'Our 3 favourites for wet weather' },
+    ],
+    [
+      'only prose blocks that carry no products',
+      { ...specOf([{ kind: 'copy', title: null, body: 'Trail season is here.' }]) },
+    ],
+    ['a hero naming a product that is not in the catalog', specOf([heroBlock('GHOST-1')])],
+  ])(
+    'cools down after %s across 10 page views (1 call) and retries after the cooldown',
+    async (_label, badSpec) => {
+      let clock = 1_000;
+      let calls = 0;
+      const events: GenerationEvent[] = [];
+      const provider: ComponentProvider = {
+        name: 'recovering',
+        model: 'recovering-model',
+        generate: async () => {
+          calls += 1;
+          return { spec: calls === 1 ? badSpec : modelSpec(['TR-101']) };
+        },
+      };
+      const generator = createComponentGenerator({
+        provider,
+        cache: createMemorySpecCache(),
+        now: () => clock,
+        onEvent: (event) => events.push(event),
+      });
+
+      for (let view = 0; view < 10; view += 1) {
+        clock += 500;
+        // eslint-disable-next-line no-await-in-loop
+        const result = await generator.generate(payload({ user: { id: `shopper-${view}` } }));
+        expect(result.source).toBe('fallback');
+        expect(result.degradedReason).toBe('unusable-on-serve');
+      }
+
+      expect(calls).toBe(1);
+      expect(events.map((event) => event.calledModel)).toEqual([
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+      ]);
+
+      clock += 10_000;
+      const recovered = await generator.generate(payload({ user: { id: 'shopper-11' } }));
+      expect(recovered.source).toBe('llm');
+      expect(calls).toBe(2);
+
+      const cached = await generator.generate(payload({ user: { id: 'shopper-12' } }));
+      expect(cached.source).toBe('cache');
+      expect(calls).toBe(2);
+    },
+  );
+
+  it('makes 1 model call across 10 page views when everything is out of stock, and asks again once restocked', async () => {
+    let calls = 0;
+    const events: GenerationEvent[] = [];
+    const provider: ComponentProvider = {
+      name: 'sold-out',
+      model: 'sold-out-model',
+      generate: async () => {
+        calls += 1;
+        return { spec: modelSpec(['TR-101']) };
+      },
+    };
+    const generator = createComponentGenerator({
+      provider,
+      cache: createMemorySpecCache(),
+      onEvent: (event) => events.push(event),
+    });
+    const soldOutCatalog = [
+      product('TR-101', { isInStock: false }),
+      product('TR-102', { isInStock: false }),
+    ];
+
+    for (let view = 0; view < 10; view += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      const result = await generator.generate(
+        payload({ user: { id: `shopper-${view}` }, candidates: soldOutCatalog }),
+      );
+      expect(result.source).toBe('fallback');
+      expect(result.degradedReason).toBe('unusable-on-serve');
+    }
+
+    expect(calls).toBe(1);
+    expect(events.filter((event) => event.calledModel)).toHaveLength(1);
+
+    const restocked = await generator.generate(payload({ user: { id: 'shopper-11' } }));
+    expect(restocked.source).toBe('llm');
+    expect(calls).toBe(2);
+  });
+
+  it('does not cache an unusable background generation under waitForModel: false, while cooling down retries', async () => {
+    let clock = 1_000;
+    let calls = 0;
+    const events: GenerationEvent[] = [];
+    const running: Promise<unknown>[] = [];
+    const provider: ComponentProvider = {
+      name: 'recovering-bg',
+      model: 'recovering-bg-model',
+      generate: async () => {
+        calls += 1;
+        return {
+          spec:
+            calls === 1
+              ? { ...modelSpec(['TR-101']), headline: 'Half price this week' }
+              : modelSpec(['TR-101']),
+          usage: { inputTokens: 12, outputTokens: 6 },
+        };
+      },
+    };
+    const generator = createComponentGenerator({
+      provider,
+      cache: createMemorySpecCache(),
+      waitForModel: false,
+      now: () => clock,
+      waitUntil: (work) => running.push(work),
+      onEvent: (event) => events.push(event),
+    });
+
+    await generator.generate(payload());
+    await Promise.all(running);
+
+    expect(events[1]).toMatchObject({
+      source: 'fallback',
+      calledModel: true,
+      degradedReason: 'unusable-on-serve',
+      usage: { inputTokens: 12, outputTokens: 6 },
+      background: true,
+    });
+    expect(events[1]?.violations).toContain('unverifiable-claim:price:headline');
+
+    for (let view = 2; view <= 10; view += 1) {
+      clock += 500;
+      // eslint-disable-next-line no-await-in-loop
+      const cooledView = await generator.generate(payload({ user: { id: `shopper-${view}` } }));
+      expect(cooledView.source).toBe('fallback');
+      expect(cooledView.degradedReason).toBe('not-cached');
+    }
+    await Promise.all(running);
+    expect(calls).toBe(1);
+
+    clock += 10_000;
+    const retryTrigger = await generator.generate(payload({ user: { id: 'shopper-11' } }));
+    expect(retryTrigger.source).toBe('fallback');
+    expect(retryTrigger.degradedReason).toBe('not-cached');
+    await Promise.all(running);
+    expect(calls).toBe(2);
+
+    const served = await generator.generate(payload({ user: { id: 'shopper-12' } }));
+    expect(served.source).toBe('cache');
+  });
+
+  it('cools down a per-shopper spec whose products are all unusable and retries after the cooldown', async () => {
+    let clock = 1_000;
+    let calls = 0;
+    const provider: ComponentProvider = {
+      name: 'per-shopper-recovering',
+      model: 'per-shopper-recovering-model',
+      generate: async () => {
+        calls += 1;
+        return { spec: calls === 1 ? modelSpec(['GHOST-1']) : modelSpec(['TR-101']) };
+      },
+    };
+    const generator = createComponentGenerator({
+      provider,
+      cache: createMemorySpecCache(),
+      generation: 'per-shopper',
+      now: () => clock,
+    });
+
+    const first = await generator.generate(payload());
+    const duringCooldown = await generator.generate(payload());
+    expect(first.source).toBe('fallback');
+    expect(first.degradedReason).toBe('unusable-on-serve');
+    expect(duringCooldown.source).toBe('fallback');
+    expect(duringCooldown.degradedReason).toBe('unusable-on-serve');
+    expect(calls).toBe(1);
+
+    clock += 10_000;
+    const second = await generator.generate(payload());
+    expect(second.source).toBe('llm');
+    expect(calls).toBe(2);
+  });
+});
+
+describe('locale, clock, phrase customisation, and numeral guidance', () => {
+  it('sets spec.locale only when context.locale was explicitly supplied by the caller', async () => {
+    const generator = createComponentGenerator({
+      provider: countingProvider().provider,
+      cache: createMemorySpecCache(),
+    });
+
+    const defaultGenerated = await generator.generate(payload());
+    const defaultDeterministic = generator.generateDeterministic(payload());
+    expect(defaultGenerated).not.toHaveProperty('locale');
+    expect(defaultDeterministic).not.toHaveProperty('locale');
+
+    const generated = await generator.generate(
+      payload({ context: { surface: 'pdp', locale: 'de-DE' } }),
+    );
+    const cached = await generator.generate(
+      payload({ context: { surface: 'pdp', locale: 'de-DE' } }),
+    );
+    const fallbackSpec = generator.generateDeterministic(
+      payload({ context: { surface: 'pdp', locale: 'ja-JP' } }),
+    );
+
+    expect(generated.locale).toBe('de-DE');
+    expect(cached.locale).toBe('de-DE');
+    expect(fallbackSpec.locale).toBe('ja-JP');
+  });
+
+  it('uses the injected now clock for generatedAt, latencyMs, and event elapsedMs', async () => {
+    let clock = 5_000;
+    const events: GenerationEvent[] = [];
+    const provider: ComponentProvider = {
+      name: 'clocked',
+      model: 'clocked-model',
+      generate: async () => {
+        clock += 42;
+        return { spec: modelSpec(['TR-101']) };
+      },
+    };
+    const generator = createComponentGenerator({
+      provider,
+      cache: createNullSpecCache(),
+      now: () => clock,
+      onEvent: (event) => events.push(event),
+    });
+
+    const spec = await generator.generate(payload());
+
+    expect(spec.generatedAt).toBe(5_042);
+    expect(spec.latencyMs).toBe(42);
+    expect(events[0]?.elapsedMs).toBe(42);
+  });
+
+  it('forwards hasNumeralInstruction and bannedPhrases into the system prompt and separates cache keys', async () => {
+    const seenSystems: string[] = [];
+    const provider: ComponentProvider = {
+      name: 'prompt-spy',
+      model: 'prompt-spy-model',
+      generate: async ({ system }) => {
+        seenSystems.push(system);
+        return { spec: modelSpec(['TR-101']) };
+      },
+    };
+    const sharedCache = createMemorySpecCache();
+    const standard = createComponentGenerator({ provider, cache: sharedCache });
+    const strictNumerals = createComponentGenerator({
+      provider,
+      cache: sharedCache,
+      hasNumeralInstruction: true,
+    });
+    const withBanned = createComponentGenerator({
+      provider,
+      cache: sharedCache,
+      bannedPhrases: ['alpine drop'],
+    });
+
+    await standard.generate(payload());
+    await strictNumerals.generate(payload());
+    await withBanned.generate(payload());
+
+    expect(seenSystems).toHaveLength(3);
+    expect(seenSystems[0]).not.toContain('Never write digits or numeric symbols');
+    expect(seenSystems[0]).not.toContain('Never use any of these words or phrases');
+    expect(seenSystems[1]).toContain('Never write digits or numeric symbols');
+    expect(seenSystems[2]).toContain(
+      'Never use any of these words or phrases in any text field: "alpine drop".',
+    );
+  });
+
+  it('applies custom bannedPhrases and allowedPhrases during generation and keeps "Loved by hikers and walkers"', async () => {
+    const provider = respondingWith({
+      ...modelSpec(['TR-101']),
+      subheadline: 'Exclusive alpine drop with extra clearance for thick socks',
+    });
+
+    const bannedResult = await generatorWith({
+      provider,
+      bannedPhrases: ['alpine drop'],
+      allowedPhrases: ['extra clearance for thick socks'],
+    }).generate(payload());
+    expect(bannedResult.subheadline).toBeNull();
+
+    const allowedProvider = respondingWith({
+      ...modelSpec(['TR-101']),
+      subheadline: 'Extra clearance for thick socks',
+    });
+    const allowedResult = await generatorWith({
+      provider: allowedProvider,
+      allowedPhrases: ['extra clearance for thick socks'],
+    }).generate(payload());
+    expect(allowedResult.subheadline).toBe('Extra clearance for thick socks');
+
+    const hikersProvider = respondingWith({
+      ...modelSpec(['TR-101']),
+      headline: 'Picked for you',
+      subheadline: 'Loved by hikers and walkers',
+    });
+    const hikersResult = await generatorWith({ provider: hikersProvider }).generate(payload());
+    expect(hikersResult.headline).toBe('Picked for you');
+    expect(hikersResult.subheadline).toBe('Loved by hikers and walkers');
+  });
+
+  it('validates custom phrase, numeral, and clock options eagerly', () => {
+    expect(() =>
+      createComponentGenerator({ hasNumeralInstruction: 'yes' as unknown as boolean }),
+    ).toThrow(TypeError);
+    expect(() => createComponentGenerator({ now: 123 as unknown as () => number })).toThrow(
+      TypeError,
+    );
+    expect(() =>
+      createComponentGenerator({ bannedPhrases: ['valid', 123 as unknown as string] }),
+    ).toThrow(TypeError);
+    expect(() =>
+      createComponentGenerator({ allowedPhrases: 'not-an-array' as unknown as string[] }),
+    ).toThrow(TypeError);
+  });
+});

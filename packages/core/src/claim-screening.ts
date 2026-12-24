@@ -1,4 +1,4 @@
-import { listLookalikeReadings, verify } from '@rudra-js/attested';
+import { listLookalikeReadings, verify, verifyFields, type Facts } from '@rudra-js/attested';
 import { offeredCandidates } from './model-prompt.js';
 import type { SignalDigest } from './signal-digest.js';
 import type { TrackingInput } from './tracking-input.js';
@@ -59,8 +59,8 @@ const CLAIM_PATTERNS: { kind: string; patterns: RegExp[] }[] = [
     patterns: [
       /\bdelivery\b|\bshipping\b/,
       /\bnext[\s-]day\b|\bsame[\s-]day\b|\bovernight\b/,
-      /\b(?:ships?|arrives?|arriving|delivered|by|before|in time for)\s+(?:on\s+)?(?:today|tomorrow|tonight|this week|next week|the weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/,
-      /\b(?:ships?|arrives?|arriving)\s+(?:in|within)\s+\d/,
+      /\b(?:delivery|shipping|ships?|arrives?|arriving|delivered|by|before|in time for)\s+(?:on\s+)?(?:today|tomorrow|tonight|this week|next week|the weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/,
+      /\b(?:delivery|shipping|ships?|arrives?|arriving|delivered)\s+(?:in|within)\s+\d/,
       /\bin time for\b/,
     ],
   },
@@ -76,6 +76,19 @@ const CLAIM_PATTERNS: { kind: string; patterns: RegExp[] }[] = [
     ],
   },
 ];
+
+const GLOBAL_CLAIM_PATTERNS: { kind: string; patterns: RegExp[] }[] = CLAIM_PATTERNS.map(
+  (claim) => ({
+    kind: claim.kind,
+    patterns: claim.patterns.map(
+      (pattern) =>
+        new RegExp(
+          pattern.source,
+          pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`,
+        ),
+    ),
+  }),
+);
 
 const YOU =
   "\\byou(?:['’]?ve|\\s+have)?\\s+(?:(?:just|recently|previously|already|last|once|also)\\s+)?";
@@ -149,6 +162,18 @@ export type HistoryKind = keyof typeof HISTORY_CLAIMS;
 
 const HISTORY_KINDS = Object.keys(HISTORY_CLAIMS) as HistoryKind[];
 
+export const MAX_COHORT_HISTORY: ReadonlySet<HistoryKind> = new Set<HistoryKind>([
+  'bought',
+  'cart',
+  'unfinished',
+  'searched',
+]);
+
+export interface ScreeningPhrases {
+  readonly bannedPhrases?: readonly string[];
+  readonly allowedPhrases?: readonly string[];
+}
+
 export function knownHistory(told: SignalDigest, shopper: SignalDigest): ReadonlySet<HistoryKind> {
   const hasViews = told.topViewed.length > 0 || told.currentSku !== undefined;
   const hasCart = shopper.cartSkus.length > 0;
@@ -194,16 +219,120 @@ export function hostFacts(input: TrackingInput): HostFacts {
   return { pooled: [...pooled], bySku };
 }
 
-function kindIn(reading: string): string | null {
-  for (const claim of CLAIM_PATTERNS) {
-    if (claim.patterns.some((pattern) => pattern.test(reading))) return claim.kind;
+function escapePattern(literal: string): string {
+  return literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+interface TextSpan {
+  start: number;
+  end: number;
+}
+
+const LINE_BREAK = /[\n\v\f\r\u0085\u2028\u2029]/;
+const INVISIBLE_OR_MARK = /[\p{Cf}\p{Default_Ignorable_Code_Point}\p{Cc}\p{Mn}\p{Me}]/gu;
+const SPACING_CONTROL = /[\t\n\v\f\r\u0085]/;
+const STARTS_ALNUM = /^[\p{L}\p{Nd}]/u;
+const ENDS_ALNUM = /[\p{L}\p{Nd}]$/u;
+const STARTS_DIGIT = /^\p{Nd}/u;
+const ENDS_DIGIT = /\p{Nd}$/u;
+const NUMBER_JOINER = `[.,'\\u2019\\u00A0\\u2007\\u2008\\u2009\\u202F\\u066B\\u066C]`;
+
+function buildAllowanceMatchers(customAllowed: readonly string[] | undefined): RegExp[] {
+  if (!customAllowed || customAllowed.length === 0) return [];
+
+  const seen = new Set<string>();
+  const matchers: RegExp[] = [];
+  for (const phrase of customAllowed) {
+    for (const reading of listLookalikeReadings(phrase)) {
+      if (LINE_BREAK.test(reading)) continue;
+      const tidy = reading
+        .replace(/[\u2018\u2019]/g, "'")
+        .replace(/[-_\u2010-\u2015]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (tidy.length === 0 || seen.has(tidy)) continue;
+      seen.add(tidy);
+
+      const tokens = tidy.split(' ').map(escapePattern);
+      let lead = STARTS_ALNUM.test(tidy) ? '(?<![\\p{L}\\p{Nd}])' : '';
+      if (STARTS_DIGIT.test(tidy)) {
+        lead += `(?<!\\p{Nd}${NUMBER_JOINER})(?<!\\p{Nd} (?=\\p{Nd}{3}(?!\\p{Nd})))`;
+      }
+      let tail = ENDS_ALNUM.test(tidy) ? 's?(?![\\p{L}\\p{Nd}])' : '';
+      if (ENDS_DIGIT.test(tidy)) {
+        tail += `(?!${NUMBER_JOINER}\\p{Nd})(?! \\p{Nd}{3}(?!\\p{Nd}))`;
+      }
+      const joiner = '(?:[^\\S\\n\\v\\f\\r\\u0085\\u2028\\u2029]|[-_\\u2010-\\u2015])+';
+      matchers.push(new RegExp(`${lead}${tokens.join(joiner)}${tail}`, 'giu'));
+    }
+  }
+  return matchers;
+}
+
+function allowedSpansIn(text: string, matchers: readonly RegExp[]): TextSpan[] {
+  if (matchers.length === 0) return [];
+  const normalised = text.replace(/[\u2018\u2019]/g, "'");
+  const spans: TextSpan[] = [];
+  for (const matcher of matchers) {
+    for (const match of normalised.matchAll(matcher)) {
+      if (match.index !== undefined && match[0].length > 0) {
+        spans.push({ start: match.index, end: match.index + match[0].length });
+      }
+    }
+  }
+  return spans;
+}
+
+function isCoveredByAllowance(start: number, end: number, spans: readonly TextSpan[]): boolean {
+  return spans.some((span) => span.start <= start && end <= span.end);
+}
+
+function stripCustomAllowedSpans(text: string, matchers: readonly RegExp[]): string {
+  if (matchers.length === 0) return text;
+  const visible = text
+    .replace(INVISIBLE_OR_MARK, (char) => (SPACING_CONTROL.test(char) ? char : ''))
+    .replace(/[\u2018\u2019]/g, "'");
+  const spans = allowedSpansIn(visible, matchers);
+  if (spans.length === 0) return text;
+
+  const ordered = spans.toSorted((a, b) => a.start - b.start || b.end - a.end);
+  const merged: TextSpan[] = [];
+  for (const span of ordered) {
+    const previous = merged.at(-1);
+    if (previous && span.start <= previous.end) {
+      previous.end = Math.max(previous.end, span.end);
+    } else {
+      merged.push({ ...span });
+    }
+  }
+
+  let out = '';
+  let cursor = 0;
+  for (const span of merged) {
+    out += visible.slice(cursor, span.start) + ' | ';
+    cursor = span.end;
+  }
+  out += visible.slice(cursor);
+  return out;
+}
+
+function kindIn(reading: string, matchers: readonly RegExp[]): string | null {
+  const spans = allowedSpansIn(reading, matchers);
+  for (const claim of GLOBAL_CLAIM_PATTERNS) {
+    for (const pattern of claim.patterns) {
+      for (const match of reading.matchAll(pattern)) {
+        const start = match.index ?? 0;
+        const end = start + match[0].length;
+        if (!isCoveredByAllowance(start, end, spans)) return claim.kind;
+      }
+    }
   }
   return null;
 }
 
-function claimIn(text: string): string | null {
+function claimIn(text: string, matchers: readonly RegExp[]): string | null {
   for (const reading of listLookalikeReadings(text)) {
-    const kind = kindIn(reading);
+    const kind = kindIn(reading, matchers);
     if (kind !== null) return kind;
   }
   return null;
@@ -218,18 +347,71 @@ function claimsUnknownHistory(text: string, known: ReadonlySet<HistoryKind>): bo
   );
 }
 
+function factsForVerify(facts: readonly string[], phrases?: ScreeningPhrases): Facts {
+  const allowedPhrases =
+    phrases?.allowedPhrases && phrases.allowedPhrases.length > 0
+      ? [...ALLOWED_PHRASES, ...phrases.allowedPhrases]
+      : ALLOWED_PHRASES;
+  return phrases?.bannedPhrases && phrases.bannedPhrases.length > 0
+    ? { values: facts, allowedPhrases, bannedPhrases: phrases.bannedPhrases }
+    : { values: facts, allowedPhrases };
+}
+
 export function unbackedClaim(
   raw: string,
   clamped: string,
   facts: readonly string[],
   known: ReadonlySet<HistoryKind>,
+  phrases?: ScreeningPhrases,
 ): string | null {
-  const kind = claimIn(raw) ?? claimIn(clamped);
+  const matchers = buildAllowanceMatchers(phrases?.allowedPhrases);
+  const kind = claimIn(raw, matchers) ?? claimIn(clamped, matchers);
   if (kind !== null) return kind;
 
-  const result = verify(clamped, { values: facts, allowedPhrases: ALLOWED_PHRASES });
-  if (!result.quantity.supported) return 'quantity';
+  const preparedFacts = factsForVerify(facts, phrases);
+  const result = verify(clamped, preparedFacts);
+  if (!result.quantity.supported) {
+    if (matchers.length === 0) return 'quantity';
+    const stripped = stripCustomAllowedSpans(clamped, matchers);
+    if (!verify(stripped, preparedFacts).quantity.supported) return 'quantity';
+  }
   if (!result.wording.supported) return 'wording';
   if (claimsUnknownHistory(raw, known) || claimsUnknownHistory(clamped, known)) return 'history';
+  return null;
+}
+
+const TRAILING_OBJECT_YOU =
+  /\b(?:for|to|with|around|near|about|from|of|on|at|by|behind|beside|between|into|onto|over|under|within|without)\s+you[^a-z0-9]*$/;
+
+function endsWithObjectYou(text: string): boolean {
+  return listLookalikeReadings(text).some((reading) => TRAILING_OBJECT_YOU.test(reading));
+}
+
+const ENDS_IN_LOWERCASE_WORD = /(?:^|\s)\p{Ll}\S*$/u;
+const STARTS_WITH_CAPITAL = /^\p{Lu}/u;
+const STARTS_IN_SENTENCE_CASE = /^\p{Lu}\S*\s+\p{Ll}/u;
+
+function startsNewSentence(first: string, second: string): boolean {
+  if (STARTS_IN_SENTENCE_CASE.test(second)) return true;
+  return STARTS_WITH_CAPITAL.test(second) && ENDS_IN_LOWERCASE_WORD.test(first);
+}
+
+export function unbackedAcrossFields(
+  first: string,
+  second: string,
+  known: ReadonlySet<HistoryKind>,
+  phrases?: ScreeningPhrases,
+): string | null {
+  if (startsNewSentence(first, second)) return null;
+
+  const matchers = buildAllowanceMatchers(phrases?.allowedPhrases);
+  const joined = `${first} ${second}`;
+  const kind = claimIn(joined, matchers);
+  if (kind !== null) return kind;
+
+  const across = verifyFields({ first, second }, factsForVerify(NO_FACTS, phrases));
+  if (!across.acrossFields.supported) return 'wording';
+  const historyJoined = endsWithObjectYou(first) ? `${first}. ${second}` : joined;
+  if (claimsUnknownHistory(historyJoined, known)) return 'history';
   return null;
 }

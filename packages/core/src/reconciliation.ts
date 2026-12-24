@@ -1,10 +1,13 @@
 import {
+  MAX_COHORT_HISTORY,
+  NO_FACTS,
   hostFacts,
   knownHistory,
-  NO_FACTS,
+  unbackedAcrossFields,
   unbackedClaim,
   type HistoryKind,
   type HostFacts,
+  type ScreeningPhrases,
 } from './claim-screening.js';
 import {
   columnsFor,
@@ -13,6 +16,7 @@ import {
   type ProductReference,
   type RecommendationBasis,
 } from './component-spec.js';
+import { MAX_CANDIDATES } from './model-prompt.js';
 import { categoriesTouchedBySignals, type SignalDigest } from './signal-digest.js';
 import { FIELD_LIMITS, type Bundle, type Product, type TrackingInput } from './tracking-input.js';
 
@@ -37,6 +41,11 @@ export interface ReconcileResult {
   violations: string[];
 }
 
+export interface CacheabilityResult {
+  isCacheable: boolean;
+  violations: string[];
+}
+
 function clamp(value: string, limit: number): string {
   const collapsed = value.trim().replace(/\s+/g, ' ');
   if (collapsed.length <= limit) return collapsed;
@@ -51,6 +60,12 @@ function blockedForBundles(input: TrackingInput): Set<string> {
   const blocked = new Set<string>();
   for (const signal of input.signals.dislikes) blocked.add(signal.sku);
   if (input.context.currentSku) blocked.add(input.context.currentSku);
+  const currentGroup = input.context.currentItemGroupId;
+  if (currentGroup !== undefined) {
+    for (const product of input.candidates) {
+      if (product.itemGroupId === currentGroup) blocked.add(product.sku);
+    }
+  }
   return blocked;
 }
 
@@ -83,6 +98,7 @@ interface Run {
   readonly ourReasons: ReadonlyMap<string, string>;
   readonly facts: HostFacts;
   readonly history: ReadonlySet<HistoryKind>;
+  readonly phrases: ScreeningPhrases | undefined;
   placed: Set<string>;
   placedGroups: Set<string>;
   remaining: number;
@@ -94,6 +110,7 @@ function startRun(
   digest: SignalDigest,
   ourReasons: ReadonlyMap<string, string>,
   told: SignalDigest,
+  phrases?: ScreeningPhrases,
 ): Run {
   return {
     allowed: inStockSkus(input),
@@ -107,6 +124,7 @@ function startRun(
     ourReasons,
     facts: hostFacts(input),
     history: knownHistory(told, digest),
+    phrases,
     placed: new Set(),
     placedGroups: new Set(),
     remaining: digest.maxItems,
@@ -163,7 +181,7 @@ function screenClaim(
   const clamped = clamp(value, limit);
   if (clamped.length === 0) return null;
 
-  const kind = unbackedClaim(value, clamped, facts, run.history);
+  const kind = unbackedClaim(value, clamped, facts, run.history, run.phrases);
   if (kind === null) return clamped;
 
   run.violations.push(`unverifiable-claim:${kind}:${field}`);
@@ -172,6 +190,36 @@ function screenClaim(
 
 function screenRequired(value: string, limit: number, field: string, run: Run): string {
   return screenClaim(value, limit, field, run) ?? '';
+}
+
+function screenFollower(
+  leading: string,
+  follower: string | null,
+  field: string,
+  run: Run,
+): string | null {
+  if (follower === null || leading.length === 0) return follower;
+
+  const kind = unbackedAcrossFields(leading, follower, run.history, run.phrases);
+  if (kind === null) return follower;
+
+  run.violations.push(`unverifiable-claim:${kind}:${field}`);
+  return null;
+}
+
+function screenLeader(
+  leader: string | null,
+  following: string,
+  field: string,
+  run: Run,
+): string | null {
+  if (leader === null || following.length === 0) return leader;
+
+  const kind = unbackedAcrossFields(leader, following, run.history, run.phrases);
+  if (kind === null) return leader;
+
+  run.violations.push(`unverifiable-claim:${kind}:${field}`);
+  return null;
 }
 
 function rejectionFor(sku: string, run: Run): string | null {
@@ -216,11 +264,22 @@ function reconcileItems(items: ProductReference[], run: Run): ProductReference[]
     }
 
     const own = run.facts.bySku.get(item.sku) ?? NO_FACTS;
+    const ownReason = run.ourReasons.get(item.sku);
+    const isOurReason = item.reason !== null && ownReason === item.reason;
     const reason =
-      item.reason !== null && run.ourReasons.get(item.sku) === item.reason
+      item.reason !== null && ownReason === item.reason
         ? clamp(item.reason, CLAMP.reason) || null
         : screenClaim(item.reason, CLAMP.reason, `reason:${item.sku}`, run, own);
-    const badge = screenClaim(item.badge, CLAMP.badge, `badge:${item.sku}`, run, own);
+    let badge = screenClaim(item.badge, CLAMP.badge, `badge:${item.sku}`, run, own);
+    if (badge !== null && reason !== null && !isOurReason) {
+      const splitKind =
+        unbackedAcrossFields(badge, reason, run.history, run.phrases) ??
+        unbackedAcrossFields(reason, badge, run.history, run.phrases);
+      if (splitKind !== null) {
+        run.violations.push(`unverifiable-claim:${splitKind}:badge:${item.sku}`);
+        badge = null;
+      }
+    }
 
     kept.push({ sku: item.sku, basis: item.basis, reason, badge, emphasis: item.emphasis });
   }
@@ -313,16 +372,28 @@ function reconcileBlock(block: Block, run: Run): Block | null {
     case 'hero': {
       const sku = block.sku === null ? null : takeSlot(block.sku, run);
       const headline = screenRequired(block.headline, CLAMP.headline, 'hero-headline', run);
+      const body = screenFollower(
+        headline,
+        screenClaim(block.body, CLAMP.subheadline, 'hero-body', run),
+        'hero-body',
+        run,
+      );
       if (headline.length === 0 && sku === null) {
         run.violations.push('empty-block:hero');
         return null;
       }
+      const ctaLabel = screenFollower(
+        body ?? headline,
+        screenClaim(block.ctaLabel, CLAMP.ctaLabel, 'hero-cta', run),
+        'hero-cta',
+        run,
+      );
       return {
         kind: 'hero',
         headline,
-        body: screenClaim(block.body, CLAMP.subheadline, 'hero-body', run),
+        body,
         sku,
-        ctaLabel: screenClaim(block.ctaLabel, CLAMP.ctaLabel, 'hero-cta', run),
+        ctaLabel,
       };
     }
 
@@ -359,11 +430,17 @@ function reconcileBlock(block: Block, run: Run): Block | null {
         run.violations.push('empty-block:banner');
         return null;
       }
+      const ctaLabel = screenFollower(
+        text,
+        screenClaim(block.ctaLabel, CLAMP.ctaLabel, 'banner-cta', run),
+        'banner-cta',
+        run,
+      );
       return {
         kind: 'banner',
         tone: block.tone,
         text,
-        ctaLabel: screenClaim(block.ctaLabel, CLAMP.ctaLabel, 'banner-cta', run),
+        ctaLabel,
       };
     }
 
@@ -373,9 +450,15 @@ function reconcileBlock(block: Block, run: Run): Block | null {
         run.violations.push('empty-block:copy');
         return null;
       }
+      const title = screenLeader(
+        screenClaim(block.title, CLAMP.blockTitle, 'copy-title', run),
+        body,
+        'copy-title',
+        run,
+      );
       return {
         kind: 'copy',
-        title: screenClaim(block.title, CLAMP.blockTitle, 'copy-title', run),
+        title,
         body,
       };
     }
@@ -388,11 +471,24 @@ function reconcileBlock(block: Block, run: Run): Block | null {
       }
 
       for (const sku of chosen.skus) place(run, sku);
+      const title = screenClaim(block.title, CLAMP.blockTitle, 'bundle-title', run);
+      const body = screenFollower(
+        title ?? '',
+        screenClaim(block.body, CLAMP.subheadline, 'bundle-body', run),
+        'bundle-body',
+        run,
+      );
+      const ctaLabel = screenFollower(
+        body ?? title ?? '',
+        screenClaim(block.ctaLabel, CLAMP.ctaLabel, 'bundle-cta', run),
+        'bundle-cta',
+        run,
+      );
       return {
         kind: 'bundle',
-        title: screenClaim(block.title, CLAMP.blockTitle, 'bundle-title', run),
-        body: screenClaim(block.body, CLAMP.subheadline, 'bundle-body', run),
-        ctaLabel: screenClaim(block.ctaLabel, CLAMP.ctaLabel, 'bundle-cta', run),
+        title,
+        body,
+        ctaLabel,
         bundleId: chosen.id,
       };
     }
@@ -409,14 +505,69 @@ function showsAnyProduct(blocks: Block[]): boolean {
   );
 }
 
+function canShowAnyProductInCohort(blocks: Block[], inStock: ReadonlySet<string>): boolean {
+  const isFullCatalogInPrompt = inStock.size < MAX_CANDIDATES;
+  return blocks.some(
+    (block) =>
+      (block.kind === 'grid' && block.items.length > 0) ||
+      (block.kind === 'carousel' && block.items.length > 0) ||
+      (block.kind === 'hero' &&
+        block.sku !== null &&
+        (!isFullCatalogInPrompt || inStock.has(block.sku))) ||
+      block.kind === 'bundle',
+  );
+}
+
+export function checkCohortCacheability(
+  generated: GeneratedSpec,
+  input: TrackingInput,
+  phrases?: ScreeningPhrases,
+): CacheabilityResult {
+  const inStock = inStockSkus(input);
+  if (inStock.size === 0) return { isCacheable: true, violations: [] };
+
+  const violations: string[] = [];
+  const cappedBlocks = generated.blocks.slice(0, MAX_BLOCKS);
+  if (inStock.size < MAX_CANDIDATES) {
+    for (const block of cappedBlocks) {
+      if (block.kind === 'hero' && block.sku !== null && !inStock.has(block.sku)) {
+        violations.push(`unknown-sku:${clamp(block.sku, CLAMP.violationSku)}`);
+      }
+    }
+  }
+  const hasProducts = canShowAnyProductInCohort(cappedBlocks, inStock);
+  const clampedHeadline = clamp(generated.headline, CLAMP.headline);
+
+  let hasHeadline = false;
+  if (clampedHeadline.length > 0) {
+    const kind = unbackedClaim(
+      generated.headline,
+      clampedHeadline,
+      hostFacts(input).pooled,
+      MAX_COHORT_HISTORY,
+      phrases,
+    );
+    if (kind === null) {
+      hasHeadline = true;
+    } else {
+      violations.push(`unverifiable-claim:${kind}:headline`);
+    }
+  }
+
+  if (!hasProducts) violations.push('unusable:no-products');
+  if (!hasHeadline) violations.push('unusable:no-headline');
+  return { isCacheable: hasProducts && hasHeadline, violations };
+}
+
 export function reconcileSpec(
   generated: GeneratedSpec,
   input: TrackingInput,
   digest: SignalDigest,
   ourReasons: ReadonlyMap<string, string> = new Map(),
   told: SignalDigest = digest,
+  phrases?: ScreeningPhrases,
 ): ReconcileResult {
-  const run = startRun(input, digest, ourReasons, told);
+  const run = startRun(input, digest, ourReasons, told, phrases);
 
   if (generated.blocks.length > MAX_BLOCKS) {
     run.violations.push(`too-many-blocks:${generated.blocks.length}`);
@@ -428,10 +579,18 @@ export function reconcileSpec(
     if (reconciled !== null) blocks.push(reconciled);
   }
 
+  const headline = screenRequired(generated.headline, CLAMP.headline, 'headline', run);
+  const subheadline = screenFollower(
+    headline,
+    screenClaim(generated.subheadline, CLAMP.subheadline, 'subheadline', run),
+    'subheadline',
+    run,
+  );
+
   const spec: GeneratedSpec = {
     tone: generated.tone,
-    headline: screenRequired(generated.headline, CLAMP.headline, 'headline', run),
-    subheadline: screenClaim(generated.subheadline, CLAMP.subheadline, 'subheadline', run),
+    headline,
+    subheadline,
     blocks,
     rationale: screenRequired(generated.rationale, CLAMP.rationale, 'rationale', run),
   };

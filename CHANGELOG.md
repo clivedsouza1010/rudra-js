@@ -20,6 +20,40 @@ semver covers.
 - `@rudra-js/core` copies `usage` from a provider's error to
   `GenerationEvent.usage`. Most of these calls were billed but had no `usage`
   before, so the spend you sum from events can go up.
+- `createComponentGenerator` accepts `bannedPhrases`, `allowedPhrases`,
+  `hasNumeralInstruction` and `now`:
+  - `bannedPhrases` adds quoted writing-ban terms to the system prompt (moving
+    cache keys when non-empty) and drops matching copy in the claim screen
+    without touching global defaults.
+  - `allowedPhrases` forgives exact single-line spans across
+    `@rudra-js/attested`, core's claim patterns and the numeral check without
+    forgiving broader claims around them (such as `"Free delivery tomorrow"`
+    under `['free delivery']`).
+  - `hasNumeralInstruction: true` adds explicit digit and product-count guidance
+    to the system prompt (`SYSTEM_PROMPT` stays unchanged by default so existing
+    cache keys and transcripts do not move unless opted into).
+  - `now` injects a custom epoch-millisecond clock for `generatedAt`,
+    `latencyMs` and `GenerationEvent.elapsedMs`.
+- `context.currentItemGroupId` on `renderContextSchema` lets a product page opt
+  in to hiding all sibling colour or size variants of that group across picks,
+  heroes and bundles (whether or not the viewed SKU is in `candidates`), while
+  leaving `context.currentSku` alone hiding only that SKU by default.
+- `ComponentSpec` carries an optional `locale` (`spec.locale`), populated only
+  when `context.locale` was explicitly supplied on the request so omitting both
+  `context.locale` and `locale` keeps the runtime's default `Intl.NumberFormat`
+  locale. `parseComponentSpec`, `RudraComponent` and
+  `buildRecommendationMessages` ignore non-BCP-47 or empty `locale` values on
+  saved specs without throwing.
+- `RudraComponent` (`@rudra-js/react`), `createRudraRecommendationsComponent`
+  (`@rudra-js/a2ui`) and `buildRecommendationMessages` (`@rudra-js/a2ui/server`)
+  accept an optional `hrefForBundle(bundle)` callback to turn a bundle's call to
+  action into an actionable link (`<a class="rudra-bundle__cta" data-rudra-bundle="...">`
+  in React, or a validated `http`/`https` `openUrl` `Button` in A2UI; returning
+  `undefined` or an empty string keeps the call to action as plain text in both).
+- `createMemorySpecCache` accepts an optional `sweepIntervalMs` to purge expired
+  entries in the background with an unreferenced timer that stops automatically
+  when the cache empties, and sweeps expired entries when a write finds the
+  cache full before evicting live LRU entries.
 
 ### Changed
 
@@ -32,6 +66,27 @@ semver covers.
   product, checks a `most_viewed` basis and picks a bundle. It used to look at
   only the ten products with the most views. Shoppers who have viewed more than
   ten can see products in a different order.
+- `@rudra-js/attested` keeps pure NFKC lookalike folding so mid-word and
+  word-completing modifier letters (`"You bᵒught..."`, `"in stocᵏ"`) stay caught,
+  while `listLookalikeReadings` adds footnote-separated readings for trailing
+  modifier letters and ordinals (`ª`, `º`), superscript and subscript digits
+  (`"IN STOCK¹"`, `"SALE₂"`) and trademark/service-mark symbols (`™`, `℠`).
+- `@rudra-js/core` reads neighbouring fields together (`headline` +
+  `subheadline`, hero `headline` + `body` + `ctaLabel`, banner `text` +
+  `ctaLabel`, copy `title` + `body`, bundle `title` + `body` + `ctaLabel`, and
+  item `badge` + `reason`), so a claim split across two of them, like
+  `"Our best"` + `"seller for winter"`, is dropped. A field that starts with a
+  capital counts as a new sentence when the word before or after that first word
+  is lowercase, and then both stay, like `"Shoes for running"` + `"Low drop"`.
+- `@rudra-js/core` checks cacheability before storing a model reply when
+  in-stock candidates exist in both `waitForModel: true` and
+  `waitForModel: false`, applying a 10-second per-key retry cooldown so
+  back-to-back page views serve the fallback immediately without retry storms
+  (while caching all-out-of-stock replies normally since restocking moves the
+  cache key).
+- `@rudra-js/a2ui` passes `getServerSnapshot` to `useSyncExternalStore` in
+  `useWrittenProperties` so server-side rendering of the hook reads
+  `ComponentModel.properties` cleanly without throwing a missing snapshot error.
 
 ## [1.3.1] - 2026-12-22
 

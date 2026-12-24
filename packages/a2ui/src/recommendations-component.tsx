@@ -35,7 +35,7 @@ type LoadState =
   | { status: 'failed' }
   | { status: 'ready'; result: RecommendationResult; requestKey: string };
 
-function useWrittenProperties(model: ComponentModel): Readonly<Record<string, unknown>> {
+export function useWrittenProperties(model: ComponentModel): Readonly<Record<string, unknown>> {
   const subscribe = useCallback(
     (onChange: () => void) => {
       const subscription = model.onUpdated.subscribe(onChange);
@@ -43,7 +43,8 @@ function useWrittenProperties(model: ComponentModel): Readonly<Record<string, un
     },
     [model],
   );
-  return useSyncExternalStore(subscribe, () => model.properties);
+  const getSnapshot = () => model.properties;
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
 function useRecommendationResult(

@@ -202,16 +202,58 @@ function describeCandidate(product: Product): string {
   return `- ${parts.join(' | ')}`;
 }
 
-const MAX_CANDIDATES = 60;
+const WRITING_CLAIMS_BAN =
+  'Never state a discount, price, delivery date, stock level, or rating. Never\n' +
+  'imply the shopper did something the signals do not show.';
+
+export const NUMERAL_INSTRUCTION =
+  'Never write digits or numeric symbols unless you are repeating a number from a ' +
+  "candidate's category or tags. Never write a product count in a headline.";
+
+export interface BuildPromptOptions {
+  readonly hasNumeralInstruction?: boolean;
+  readonly bannedPhrases?: readonly string[];
+}
+
+function formatBannedPhrasesInstruction(phrases: readonly string[] | undefined): string | null {
+  if (!phrases || phrases.length === 0) return null;
+  const seen = new Set<string>();
+  const quoted: string[] = [];
+  for (const phrase of phrases) {
+    const trimmed = phrase.trim();
+    if (trimmed.length === 0 || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    quoted.push(quote(trimmed));
+  }
+  if (quoted.length === 0) return null;
+  return `Never use any of these words or phrases in any text field: ${quoted.join(', ')}.`;
+}
+
+export const MAX_CANDIDATES = 60;
 
 export function offeredCandidates(input: TrackingInput): Product[] {
   return input.candidates.filter((product) => product.isInStock).slice(0, MAX_CANDIDATES);
 }
 
-export function buildPrompt(input: TrackingInput, digest: SignalDigest): PromptPair {
+export function buildPrompt(
+  input: TrackingInput,
+  digest: SignalDigest,
+  options: BuildPromptOptions = {},
+): PromptPair {
   const offered = offeredCandidates(input);
   const budget =
     digest.maxItems === 1 ? 'at most 1 product' : `at most ${digest.maxItems} products`;
+  const additions: string[] = [];
+  if (options.hasNumeralInstruction) additions.push(NUMERAL_INSTRUCTION);
+  const bannedInstruction = formatBannedPhrasesInstruction(options.bannedPhrases);
+  if (bannedInstruction !== null) additions.push(bannedInstruction);
+  const system =
+    additions.length > 0
+      ? SYSTEM_PROMPT.replace(
+          WRITING_CLAIMS_BAN,
+          `${WRITING_CLAIMS_BAN}\n\n${additions.join('\n\n')}`,
+        )
+      : SYSTEM_PROMPT;
 
   const user = `${UNTRUSTED_BEGIN}
 
@@ -229,5 +271,5 @@ ${UNTRUSTED_END}
 
 Design the component for the shopper described above. Place ${budget} across all blocks.`;
 
-  return { system: SYSTEM_PROMPT, user };
+  return { system, user };
 }

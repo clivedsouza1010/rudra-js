@@ -123,17 +123,21 @@ Otherwise you'll get the fallback.
 All the options of `createComponentGenerator` and what you get if you leave them
 out.
 
-| Option           | What it does                                                                                                                              | Default                   |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| `provider`       | The model adapter. `null` runs without a model and bills nothing.                                                                         | `null`                    |
-| `cache`          | Where generated specs live between requests. Pass `createNullSpecCache()` to keep none.                                                   | `createMemorySpecCache()` |
-| `generation`     | `'cohort'` shares one spec between shoppers who look alike. `'per-shopper'` generates for each shopper.                                   | `'cohort'`                |
-| `rank`           | `'signals'` orders products by the shopper's signals. `'given'` keeps the order you sent. In both, a due variant takes its group's place. | `'signals'`               |
-| `modelTimeoutMs` | How long the model gets before core aborts the call. With `waitForModel: false` it's `30000`.                                             | `1500`                    |
-| `cacheTimeoutMs` | How long a cache read gets. Then a waiting page asks the model. With `waitForModel: false`, none does.                                    | `50`                      |
-| `waitForModel`   | `false` keeps the model out of the page request. See [below](#keeping-the-model-off-the-page).                                            | `true`                    |
-| `waitUntil`      | Gets the cache write left running when the page is sent, and with `waitForModel: false` the model call.                                   | none                      |
-| `onEvent`        | Called once per `generate`, and once per call behind a page. If your function throws, core ignores it.                                    | none                      |
+| Option                  | What it does                                                                                                                              | Default                   |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `provider`              | The model adapter. `null` runs without a model and bills nothing.                                                                         | `null`                    |
+| `cache`                 | Where generated specs live between requests. Pass `createNullSpecCache()` to keep none.                                                   | `createMemorySpecCache()` |
+| `generation`            | `'cohort'` shares one spec between shoppers who look alike. `'per-shopper'` generates for each shopper.                                   | `'cohort'`                |
+| `rank`                  | `'signals'` orders products by the shopper's signals. `'given'` keeps the order you sent. In both, a due variant takes its group's place. | `'signals'`               |
+| `modelTimeoutMs`        | How long the model gets before core aborts the call. With `waitForModel: false` it's `30000`.                                             | `1500`                    |
+| `cacheTimeoutMs`        | How long a cache read gets. Then a waiting page asks the model. With `waitForModel: false`, none does.                                    | `50`                      |
+| `waitForModel`          | `false` keeps the model out of the page request. See [below](#keeping-the-model-off-the-page).                                            | `true`                    |
+| `waitUntil`             | Gets the cache write left running when the page is sent, and with `waitForModel: false` the model call.                                   | none                      |
+| `onEvent`               | Called once per `generate`, and once per call behind a page. If your function throws, core ignores it.                                    | none                      |
+| `bannedPhrases`         | Extra phrases added to the system prompt's writing ban (moving cache keys when non-empty) and dropped by the claim screen.                | none                      |
+| `allowedPhrases`        | Single-line phrases your shop stands behind, exempt from `@rudra-js/attested`, core's claim patterns and the digit check in full.         | none                      |
+| `hasNumeralInstruction` | Adds explicit guidance against unbacked digits and product-count headlines to the system prompt (moving cache keys when turned on).       | `false`                   |
+| `now`                   | Custom epoch-millisecond clock for `generatedAt`, `latencyMs` and `GenerationEvent.elapsedMs`.                                            | `Date.now`                |
 
 When you create the generator, it checks the timeouts, `generation` and
 `rank`. It throws a `RangeError` naming the option if a timeout isn't a
@@ -323,9 +327,13 @@ product either. An empty page headline makes the whole generation unusable.
 That's the costly case. For example, the model might write
 "Our 3 favourites for wet weather" when no candidate carries a 3. This headline
 will be emptied. That makes the generation unusable and the fallback will
-render. You will have paid for a model call just to throw it away. In cohort
-mode the spec is cached before it's checked. This means all cache hits will
-repeat the check and get the same fallback until the entry expires.
+render. You will have paid for a model call just to throw it away. When
+in-stock candidates exist, core leaves an unusable reply out of the cache and
+pauses retries on that key for 10 seconds so consecutive views get the fallback
+immediately instead of calling the model on every view. (When no candidate is in
+stock, core caches the reply normally because restocking changes the candidate
+list and moves the cache key.) Passing `hasNumeralInstruction: true` tells the
+model up front never to write unbacked digits or product counts in headlines.
 
 ### Defaults
 
@@ -400,10 +408,11 @@ Here are the usual causes:
   own page will show the hero's headline and text without it. When nothing else
   on the page shows a product, that page gets the fallback instead, with
   `degradedReason: 'unusable-on-serve'`. For a product that comes in colours or
-  sizes, core leaves out only that SKU, so its other colours can show up on its
-  page. If you take them out yourself, as
-  [Colour and size variants](#colour-and-size-variants) suggests, you'll be back
-  to a list per page.
+  sizes, core leaves out only that SKU by default, so its other colours can show
+  up on its page. Pass `context.currentItemGroupId` to hide its sibling colours
+  and sizes too without removing them from `candidates` — core leaves that field
+  out of the cohort prompt so the category's pages still share one list and one
+  spec.
 - **Taking the shopper out of shared data.** Co-view counts that skip the
   shopper's own views will make a different list for each shopper. Count them
   from everyone instead.
@@ -793,11 +802,13 @@ the same product.
 
 Two cases are yours to handle:
 
-- **Variants of the product being looked at.** `context.currentSku` names only
-  that SKU, so you'll have to leave its other colours out of `candidates` yourself.
-  Since that list is the same for all shoppers on the page, it won't split a
-  cohort between shoppers. A product page can then get a key of its own, as
-  [Lists that share a spec](#lists-that-share-a-spec) explains.
+- **Variants of the product being looked at.** By default `context.currentSku`
+  hides only that SKU, so another colour of the viewed product can still show up
+  (at most one per `itemGroupId`) and sets containing a sibling colour remain
+  eligible. Pass `context.currentItemGroupId` when you want all sibling colours
+  and sizes of that group hidden across picks, heroes and bundles — whether the
+  viewed SKU is still in `candidates` or was filtered out beforehand — without
+  forcing a per-page candidate list.
 - **An "also viewed" row.** A co-view list is already an order. Under the
   default `rank: 'signals'`, core will re-sort it by its own score, and since the category
   being browsed also counts toward category interest, products from that
@@ -847,7 +858,7 @@ All of the above and also:
 - `interaction.value` and `interaction.meta`. The model is told which kinds of
   interaction happened and how often, but no more
 - a candidate's `reason`
-- a candidate's `itemGroupId`
+- a candidate's `itemGroupId` and `context.currentItemGroupId`
 - `buyAgain` on a purchase. In per-shopper mode a due product is listed with the
   purchased SKUs only if it's among the eight bought most recently
 
@@ -932,8 +943,11 @@ wrote the entry from that shopper's signals, and its text can repeat some of the
 search term, for instance). That entry is personal data until it's
 gone.
 
-Expiry is checked when an entry is read. An expired entry will stay in memory
-until it's read again or pushed out by a newer entry.
+Expiry is checked when an entry is read, and when a write finds the cache full
+(`maxEntries`), expired entries are swept before any live entry is evicted.
+Pass `sweepIntervalMs` to `createMemorySpecCache` to sweep expired entries in
+the background on an unreferenced timer that stops automatically once the cache
+is empty.
 
 The cache interface is two methods and an optional third:
 
@@ -1150,6 +1164,11 @@ These are the numbers to keep:
   the value that was thrown. With `waitForModel: false`, count the page events
   separately from the `background: true` events. A provider that's down will show up
   in the second group.
+- **Unusable model replies.** Count events where `calledModel` is `true` and
+  `degradedReason` is `'unusable-on-serve'` (including `background: true`
+  events under `waitForModel: false`). Those are calls the model answered that
+  failed reconciliation — usually an unbacked claim or banned phrase in the page
+  headline, or no placeable products.
 - **Cache hit rate.** `cache: 'hit'` over the events that have a `cache` field.
   Leave out events with `background: true`.
   A store that's down will show as `cache: 'error'` and a slow store as

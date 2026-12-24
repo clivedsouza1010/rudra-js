@@ -1,3 +1,4 @@
+import type { ScreeningPhrases } from './claim-screening.js';
 import {
   SPEC_VERSION,
   generatedSpecSchema,
@@ -9,7 +10,11 @@ import {
 import { buildFallbackSpec } from './fallback-component.js';
 import { buildPrompt, type PromptPair } from './model-prompt.js';
 import type { ComponentProvider, TokenUsage } from './provider.js';
-import { reconcileSpec } from './reconciliation.js';
+import {
+  checkCohortCacheability,
+  reconcileSpec,
+  type CacheabilityResult,
+} from './reconciliation.js';
 import type { RankOrder } from './product-selection.js';
 import { fitCohortSpec } from './fit-to-shopper.js';
 import { buildDigest, toCohortDigest, type SignalDigest } from './signal-digest.js';
@@ -51,6 +56,10 @@ export interface ComponentGeneratorOptions {
   waitForModel?: boolean;
   waitUntil?: (work: Promise<unknown>) => void;
   onEvent?: (event: GenerationEvent) => void;
+  bannedPhrases?: readonly string[];
+  allowedPhrases?: readonly string[];
+  hasNumeralInstruction?: boolean;
+  now?: () => number;
 }
 
 export interface ComponentGenerator {
@@ -93,6 +102,13 @@ async function withinBudget<T>(
 
 // No page waits on a write, so this only stops a hung store holding a key or a host open forever.
 const CACHE_WRITE_TIMEOUT_MS = 5_000;
+const UNUSABLE_RETRY_COOLDOWN_MS = 10_000;
+const MAX_UNUSABLE_COOLDOWNS = 1_000;
+
+interface UnusableCooldown {
+  until: number;
+  violations: readonly string[];
+}
 
 interface CacheRead {
   outcome: NonNullable<GenerationEvent['cache']>;
@@ -103,12 +119,15 @@ interface ModelCall {
   spec: GeneratedSpec | null;
   generatedAt: number;
   usage?: TokenUsage;
+  isCacheable?: boolean;
   failedWrite?: { error: unknown };
+  unusableViolations?: string[];
 }
 
 interface Settings {
   provider: ComponentProvider | null;
   cache: SpecCache;
+  hasRealCache: boolean;
   generation: NonNullable<ComponentGeneratorOptions['generation']>;
   rank: RankOrder;
   modelTimeoutMs: number;
@@ -116,13 +135,18 @@ interface Settings {
   waitForModel: boolean;
   waitUntil: ComponentGeneratorOptions['waitUntil'];
   onEvent: ComponentGeneratorOptions['onEvent'];
+  phrases: ScreeningPhrases | undefined;
+  hasNumeralInstruction: boolean;
+  now: () => number;
   inFlight: Map<string, Promise<ModelCall>>;
+  unusableUntil: Map<string, UnusableCooldown>;
 }
 
 interface Run {
   input: TrackingInput;
   digest: SignalDigest;
   promptDigest: SignalDigest;
+  hasExplicitLocale: boolean;
   startedAt: number;
 }
 
@@ -143,15 +167,38 @@ export function createComponentGenerator(
   const waitForModel = options.waitForModel ?? true;
   const modelTimeoutMs = options.modelTimeoutMs ?? (waitForModel ? 1_500 : 30_000);
   const cacheTimeoutMs = options.cacheTimeoutMs ?? 50;
+  const hasNumeralInstruction = options.hasNumeralInstruction ?? false;
+  const now = options.now ?? Date.now;
+
   assertOneOf('generation', generation, ['cohort', 'per-shopper']);
   assertOneOf('rank', rank, ['signals', 'given']);
   assertTimerDelay('modelTimeoutMs', modelTimeoutMs);
   assertTimerDelay('cacheTimeoutMs', cacheTimeoutMs);
+  if (typeof hasNumeralInstruction !== 'boolean') {
+    throw new TypeError(
+      `hasNumeralInstruction must be a boolean, received ${JSON.stringify(hasNumeralInstruction)}`,
+    );
+  }
+  if (typeof now !== 'function') {
+    throw new TypeError(`now must be a function, received ${typeof now}`);
+  }
+  const bannedPhrases = copyPhraseList('bannedPhrases', options.bannedPhrases);
+  const allowedPhrases = copyPhraseList('allowedPhrases', options.allowedPhrases);
+  const phrases: ScreeningPhrases | undefined =
+    bannedPhrases !== undefined || allowedPhrases !== undefined
+      ? {
+          ...(bannedPhrases !== undefined ? { bannedPhrases } : {}),
+          ...(allowedPhrases !== undefined ? { allowedPhrases } : {}),
+        }
+      : undefined;
+
   if (!waitForModel) assertPagesCanBeServed(generation, options.cache);
 
+  const cache = options.cache ?? createMemorySpecCache();
   const settings: Settings = {
     provider: options.provider ?? null,
-    cache: options.cache ?? createMemorySpecCache(),
+    cache,
+    hasRealCache: !isNullSpecCache(cache),
     generation,
     rank,
     modelTimeoutMs,
@@ -159,13 +206,28 @@ export function createComponentGenerator(
     waitForModel,
     waitUntil: options.waitUntil,
     onEvent: options.onEvent,
+    phrases,
+    hasNumeralInstruction,
+    now,
     inFlight: new Map(),
+    unusableUntil: new Map(),
   };
 
   return {
     generate: (draft) => generate(settings, draft),
     generateDeterministic: (draft) => generateDeterministic(settings, draft),
   };
+}
+
+function copyPhraseList(
+  name: string,
+  phrases: readonly string[] | undefined,
+): readonly string[] | undefined {
+  if (phrases === undefined) return undefined;
+  if (!Array.isArray(phrases) || phrases.some((entry) => typeof entry !== 'string')) {
+    throw new TypeError(`${name} must be an array of strings`);
+  }
+  return Object.freeze([...phrases]);
 }
 
 function assertTimerDelay(name: string, value: number): void {
@@ -219,14 +281,71 @@ function extractUsageFromError(error: unknown): TokenUsage | undefined {
   }
 }
 
+function activeUnusableCooldown(settings: Settings, key: string): UnusableCooldown | undefined {
+  if (!settings.hasRealCache) return undefined;
+  const entry = settings.unusableUntil.get(key);
+  if (!entry) return undefined;
+  if (entry.until > settings.now()) return entry;
+  settings.unusableUntil.delete(key);
+  return undefined;
+}
+
+function noteUnusableCooldown(
+  settings: Settings,
+  key: string,
+  violations: readonly string[],
+): void {
+  if (!settings.hasRealCache) return;
+  const nowMs = settings.now();
+  settings.unusableUntil.delete(key);
+  if (settings.unusableUntil.size >= MAX_UNUSABLE_COOLDOWNS) {
+    for (const [storedKey, entry] of settings.unusableUntil) {
+      if (entry.until <= nowMs) settings.unusableUntil.delete(storedKey);
+    }
+    if (settings.unusableUntil.size >= MAX_UNUSABLE_COOLDOWNS) {
+      const oldest = settings.unusableUntil.keys().next().value;
+      if (oldest !== undefined) settings.unusableUntil.delete(oldest);
+    }
+  }
+  settings.unusableUntil.set(key, {
+    until: nowMs + UNUSABLE_RETRY_COOLDOWN_MS,
+    violations: [...violations],
+  });
+}
+
+function checkSpecCacheability(
+  settings: Settings,
+  run: Run,
+  spec: GeneratedSpec,
+): CacheabilityResult {
+  if (settings.generation === 'cohort') {
+    return checkCohortCacheability(spec, run.input, settings.phrases);
+  }
+  if (!run.input.candidates.some((product) => product.isInStock)) {
+    return { isCacheable: true, violations: [] };
+  }
+  const reconciled = reconcileSpec(
+    spec,
+    run.input,
+    run.digest,
+    new Map<string, string>(),
+    run.digest,
+    settings.phrases,
+  );
+  return { isCacheable: reconciled.isUsable, violations: reconciled.violations };
+}
+
 async function generate(settings: Settings, draft: TrackingInputDraft): Promise<ComponentSpec> {
   const run = startRun(settings, draft);
   const provider = settings.provider;
   if (!provider) return fallback(settings, run, null, 'no-provider');
 
-  const prompt = buildPrompt(run.input, run.promptDigest);
+  const prompt = buildPrompt(run.input, run.promptDigest, {
+    hasNumeralInstruction: settings.hasNumeralInstruction,
+    ...(settings.phrases?.bannedPhrases ? { bannedPhrases: settings.phrases.bannedPhrases } : {}),
+  });
   const key = specCacheKey(prompt, provider);
-  const found = await findSpec(settings, provider, prompt, key);
+  const found = await findSpec(settings, run, provider, prompt, key);
   if ('failed' in found) return fallback(settings, run, key, found.failed, found.details);
 
   const reconciled = shapeForShopper(settings, run, found.spec);
@@ -234,7 +353,7 @@ async function generate(settings: Settings, draft: TrackingInputDraft): Promise<
   const details = { ...seen, violations: reconciled.violations, ...(usage ? { usage } : {}) };
   if (!reconciled.isUsable) return fallback(settings, run, key, 'unusable-on-serve', details);
 
-  const finishedAt = Date.now();
+  const finishedAt = settings.now();
   report(settings, {
     key,
     source: found.source,
@@ -246,6 +365,7 @@ async function generate(settings: Settings, draft: TrackingInputDraft): Promise<
     ...reconciled.spec,
     specVersion: SPEC_VERSION,
     slot: run.digest.slot,
+    ...(run.hasExplicitLocale ? { locale: run.digest.locale } : {}),
     source: found.source,
     generatedAt: found.generatedAt,
     latencyMs: finishedAt - run.startedAt,
@@ -259,28 +379,39 @@ function generateDeterministic(settings: Settings, draft: TrackingInputDraft): C
 }
 
 function startRun(settings: Settings, draft: TrackingInputDraft): Run {
-  const startedAt = Date.now();
+  const startedAt = settings.now();
   const input = parseTrackingInput(draft);
+  const hasExplicitLocale = draft.context?.locale !== undefined;
   const digest = buildDigest(input);
   const promptDigest = settings.generation === 'cohort' ? toCohortDigest(digest) : digest;
-  return { input, digest, promptDigest, startedAt };
+  return { input, digest, promptDigest, hasExplicitLocale, startedAt };
 }
 
 async function findSpec(
   settings: Settings,
+  run: Run,
   provider: ComponentProvider,
   prompt: PromptPair,
   key: string,
 ): Promise<Found> {
   const read = await readCache(settings, key);
   if (read.entry) {
+    settings.unusableUntil.delete(key);
     const details = { calledModel: false, cache: read.outcome };
     return { spec: read.entry.spec, generatedAt: read.entry.generatedAt, source: 'cache', details };
   }
 
   if (!settings.waitForModel) {
-    if (read.outcome === 'miss') fillInBackground(settings, provider, prompt, key);
+    if (read.outcome === 'miss') fillInBackground(settings, run, provider, prompt, key);
     return { failed: 'not-cached', details: { calledModel: false, cache: read.outcome } };
+  }
+
+  const cooled = activeUnusableCooldown(settings, key);
+  if (cooled) {
+    return {
+      failed: 'unusable-on-serve',
+      details: { calledModel: false, cache: read.outcome, violations: [...cooled.violations] },
+    };
   }
 
   const calledModel = !settings.inFlight.has(key);
@@ -289,8 +420,19 @@ async function findSpec(
     call = await sharedCall(
       settings,
       key,
-      () => askModel(settings, provider, prompt),
-      ({ spec, generatedAt }) => spec && storeInBackground(settings, key, { spec, generatedAt }),
+      async () => {
+        const answered = await askModel(settings, provider, prompt);
+        if (!answered.spec) return answered;
+        const cacheability = checkSpecCacheability(settings, run, answered.spec);
+        if (cacheability.isCacheable) {
+          settings.unusableUntil.delete(key);
+        } else {
+          noteUnusableCooldown(settings, key, cacheability.violations);
+        }
+        return { ...answered, isCacheable: cacheability.isCacheable };
+      },
+      ({ spec, generatedAt, isCacheable }) =>
+        spec && isCacheable && storeInBackground(settings, key, { spec, generatedAt }),
     );
   } catch (error) {
     const failed = error instanceof TimeoutError ? 'timeout' : 'provider-error';
@@ -340,7 +482,7 @@ async function askModel(
   const parsed = generatedSpecSchema.safeParse(result.spec);
   return {
     spec: parsed.success ? parsed.data : null,
-    generatedAt: Date.now(),
+    generatedAt: settings.now(),
     ...(result.usage ? { usage: result.usage } : {}),
   };
 }
@@ -362,21 +504,22 @@ function sharedCall(
 
 function fillInBackground(
   settings: Settings,
+  run: Run,
   provider: ComponentProvider,
   prompt: PromptPair,
   key: string,
 ): void {
-  if (settings.inFlight.has(key)) return;
+  if (settings.inFlight.has(key) || activeUnusableCooldown(settings, key) !== undefined) return;
 
-  const startedAt = Date.now();
+  const startedAt = settings.now();
   const finished = (
     source: SpecSource,
-    details: Pick<GenerationEvent, 'cache' | 'error' | 'usage' | 'degradedReason'>,
+    details: Pick<GenerationEvent, 'cache' | 'error' | 'usage' | 'degradedReason' | 'violations'>,
   ) =>
     report(settings, {
       key,
       source,
-      elapsedMs: Date.now() - startedAt,
+      elapsedMs: settings.now() - startedAt,
       calledModel: true,
       ...details,
       background: true,
@@ -385,6 +528,12 @@ function fillInBackground(
   const askAndStore = async (): Promise<ModelCall> => {
     const call = await askModel(settings, provider, prompt);
     if (!call.spec) return call;
+    const cacheability = checkCohortCacheability(call.spec, run.input, settings.phrases);
+    if (!cacheability.isCacheable) {
+      noteUnusableCooldown(settings, key, cacheability.violations);
+      return { ...call, unusableViolations: cacheability.violations };
+    }
+    settings.unusableUntil.delete(key);
     try {
       await writeCache(settings, key, { spec: call.spec, generatedAt: call.generatedAt });
       return call;
@@ -398,6 +547,12 @@ function fillInBackground(
       const usage = call.usage ? { usage: call.usage } : {};
       if (!call.spec) {
         finished('fallback', { ...usage, degradedReason: 'invalid-generation' });
+      } else if (call.unusableViolations) {
+        finished('fallback', {
+          violations: call.unusableViolations,
+          ...usage,
+          degradedReason: 'unusable-on-serve',
+        });
       } else if (call.failedWrite) {
         const { error } = call.failedWrite;
         const cache = error instanceof TimeoutError ? 'timeout' : 'error';
@@ -428,10 +583,24 @@ function storeInBackground(settings: Settings, key: string, cached: CachedSpec):
 
 function shapeForShopper(settings: Settings, run: Run, spec: GeneratedSpec) {
   if (settings.generation !== 'cohort') {
-    return reconcileSpec(spec, run.input, run.digest, new Map<string, string>());
+    return reconcileSpec(
+      spec,
+      run.input,
+      run.digest,
+      new Map<string, string>(),
+      run.digest,
+      settings.phrases,
+    );
   }
   const fitted = fitCohortSpec(spec, run.input, run.digest, settings.rank);
-  return reconcileSpec(fitted.spec, run.input, run.digest, fitted.ourReasons, run.promptDigest);
+  return reconcileSpec(
+    fitted.spec,
+    run.input,
+    run.digest,
+    fitted.ourReasons,
+    run.promptDigest,
+    settings.phrases,
+  );
 }
 
 function fallback(
@@ -441,7 +610,7 @@ function fallback(
   degradedReason: DegradedReason,
   details: EventDetails = { calledModel: false },
 ): ComponentSpec {
-  const finishedAt = Date.now();
+  const finishedAt = settings.now();
   report(settings, {
     key,
     source: 'fallback',
@@ -454,6 +623,7 @@ function fallback(
     ...buildFallbackSpec(run.input, run.digest, { rank: settings.rank }),
     specVersion: SPEC_VERSION,
     slot: run.digest.slot,
+    ...(run.hasExplicitLocale ? { locale: run.digest.locale } : {}),
     source: 'fallback',
     generatedAt: finishedAt,
     latencyMs: finishedAt - run.startedAt,

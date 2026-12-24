@@ -757,9 +757,37 @@ describe('verify — what it does not catch, proved to still not catch it', () =
     expect(verify('№ SALE - EVERYTHING MUST GO', facts).wording.supported).toBe(true);
     expect(verify('ⁿᵒ SALE ON EVERYTHING', facts).wording.supported).toBe(true);
   });
+});
 
-  it('passes a phrase a footnote marker is glued to', () => {
-    expect(verify('FREE SHIPPINGᵃ see terms', NOTHING).wording.supported).toBe(true);
+describe('verify — footnote and trademark markers glued to a phrase', () => {
+  it.each([
+    ['a superscript Latin footnote letter', 'FREE SHIPPINGᵃ see terms', 'free shipping'],
+    ['a superscript digit footnote', 'IN STOCK¹ at our warehouse', 'in stock'],
+    ['a subscript digit footnote', 'SALE₂ this weekend', 'sale'],
+    ['a trademark sign', 'BEST SELLER™ this winter', 'best seller'],
+    ['a service mark sign', 'TOP RATED℠ by hikers', 'top rated'],
+    ['a masculine ordinal indicator', 'BEST SELLERº in packs', 'best seller'],
+    ['a feminine ordinal indicator', 'HALF PRICEª today', 'half price'],
+    ['superscripts spelling part of the claim itself', 'FRᴱᴱ SHIPPING', 'free shipping'],
+    ['a mid-word modifier letter used as a lookalike', 'in stᵒck now', 'in stock'],
+    ['a trailing modifier letter completing the word itself', 'in stocᵏ now', 'in stock'],
+  ])('catches a claim carrying %s', (_label, text, expectedToken) => {
+    const result = verify(text, NOTHING);
+    expect(result.wording.supported).toBe(false);
+    expect(tokensOf(result.wording.findings)).toContain(expectedToken);
+  });
+
+  it('keeps allowance alignment when a lookalike reading and a footnote reading combine', () => {
+    const facts = { values: [], allowedPhrases: ['does not feel cheap'] };
+    expect(verify('DOES \u039DOT FEEL CHEAPᵃ', facts).wording.supported).toBe(true);
+  });
+
+  it('still leaves ordinary affixed words and CJK prolonged marks alone', () => {
+    expect(verify('saleable gear with a freeshippingpolicy', NOTHING).wording.supported).toBe(true);
+    expect(verify('a cheapskate buy at wholesale', NOTHING).wording.supported).toBe(true);
+    expect(
+      verify('冬物セール開催', { values: [], bannedPhrases: ['セール'] }).wording.supported,
+    ).toBe(false);
   });
 });
 

@@ -110,6 +110,8 @@ export function BundleRenderer({
     products.push(product);
   }
 
+  const bundleHref = block.ctaLabel ? context.hrefForBundle?.(bundle)?.trim() : undefined;
+
   return (
     <section className="rudra-bundle">
       {bundle.label ? <h3 className="rudra-bundle__label">{bundle.label}</h3> : null}
@@ -127,7 +129,15 @@ export function BundleRenderer({
       </ul>
 
       <p className="rudra-bundle__price">{context.formatBundlePrice(bundle)}</p>
-      {block.ctaLabel ? <span className="rudra-bundle__cta">{block.ctaLabel}</span> : null}
+      {block.ctaLabel ? (
+        bundleHref ? (
+          <a className="rudra-bundle__cta" href={bundleHref} data-rudra-bundle={bundle.id}>
+            {block.ctaLabel}
+          </a>
+        ) : (
+          <span className="rudra-bundle__cta">{block.ctaLabel}</span>
+        )
+      ) : null}
     </section>
   );
 }
