@@ -2235,6 +2235,8 @@ describe('the two passes attested adds', () => {
     ['Meet the Best', 'Sellers For Winter'],
     ['OUR BEST', 'SELLER'],
     ['Because you', 'bought trail boots'],
+    ['After you', 'bought trail boots'],
+    ['Before you', 'bought trail boots'],
   ] as const;
 
   for (const [headline, subheadline] of SPLIT_CLAIMS) {

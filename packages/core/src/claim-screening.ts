@@ -381,7 +381,7 @@ export function unbackedClaim(
 }
 
 const TRAILING_OBJECT_YOU =
-  /\b(?:for|to|with|around|near|about|from|of|on|at|by|after|before|behind|beside|between|into|onto|over|under|within|without)\s+you[^a-z0-9]*$/;
+  /\b(?:for|to|with|around|near|about|from|of|on|at|by|behind|beside|between|into|onto|over|under|within|without)\s+you[^a-z0-9]*$/;
 
 function endsWithObjectYou(text: string): boolean {
   return listLookalikeReadings(text).some((reading) => TRAILING_OBJECT_YOU.test(reading));
