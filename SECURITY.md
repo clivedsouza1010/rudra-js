@@ -200,19 +200,20 @@ primary model is able to act. Ours can't.
   headline. There is nothing in this pass that knows which quantity a tag was about. For this reason
   a tag with a 40 in it will back any 40.
 
-  Visually adjacent fields (`headline` with `subheadline`, a hero's `headline`, `body` and
-  `ctaLabel`, a banner's `text` and `ctaLabel`, a copy block's `title` and `body`, a bundle's
-  `title`, `body` and `ctaLabel`, and a card's `badge` with its `reason`) are also screened across
-  field boundaries with `verifyFields`, core's claim patterns and the history check. A claim split
-  across two of them loses the later field, or the title of a copy block and the badge of a card.
-  A field that starts with a capital counts as a new sentence when the word before or after that
-  first word is lowercase, and core doesn't join it. So "Our best" followed by "Sellers for winter"
-  gets through.
+  Fields that sit next to each other will also be checked together. For this we use `verifyFields`,
+  core's claim patterns and the history check. This applies to the `headline` and `subheadline` of
+  the page, the `headline`, `body` and `ctaLabel` of a hero, the `text` and `ctaLabel` of a banner,
+  the `title` and `body` of a copy block, the `title`, `body` and `ctaLabel` of a bundle, and the
+  `badge` and `reason` of a card. If a claim is split across two of them, the later field will be
+  dropped (or the title of a copy block, or the badge of a card). If the second field starts with a
+  capital, and the word before or after that first word is lowercase, it will be read as a new
+  sentence and not joined (for a card, this has to hold in both orders). This means "Our best"
+  followed by "Sellers for winter" will get through.
 
   It also drops honest copy. This can happen in three ways. Even a banner reading "free returns" will
-  be dropped from a shop that offers free returns. When both fields are in title case, in capitals or
-  all lowercase, two honest lines can meet on a banned phrase, so "New In" followed by "Stock Up"
-  loses the second. And on a catalogue that doesn't have a digit in
+  be dropped from a shop that offers free returns. Two honest lines can also meet on a banned phrase
+  when both are in title case, in capitals or all lowercase. "New In" followed by "Stock Up" will
+  lose the second. And on a catalogue that doesn't have a digit in
   any tag or category name (like the demo in this repo), the rule stops being
   "every digit must be one you supplied" and becomes "no digit may appear". This means
   "Built for 3 season use" will be dropped along with the invented prices. Any required field (such

@@ -139,9 +139,9 @@ A few notes on those:
 - `.rudra-card--featured` is applied alongside `.rudra-card`. To layer it on top, write the
   `.rudra-card--featured { ... }` rule after the base rule.
 
-`.rudra-banner__cta` is plain text. `.rudra-bundle__cta` is plain text by default, or an `<a>` link
-carrying `data-rudra-bundle` when you supply `hrefForBundle`. Don't style a plain-text call to
-action as a button unless it links somewhere or a renderer of your own wraps it in one. For the
+`.rudra-banner__cta` is plain text. So is `.rudra-bundle__cta`, unless `hrefForBundle` returns a URL
+for that bundle. Then it will be an `<a>` link with `data-rudra-bundle` on it. Don't style plain
+text as a button unless a renderer of your own wraps it in one. For the
 hero, the call to action sits inside the product link. This means the hero's call to action is
 clickable.
 
@@ -209,10 +209,10 @@ headline or body will need an in-stock SKU in your catalog to get there.
 | `bundles`           | The sets your shop sells together. Only needed if a spec can carry a bundle block.                                                                                                                                                             |
 | `registry`          | Replaces some or all of the block renderers.                                                                                                                                                                                                   |
 | `hrefForSku`        | Defaults to `/product/{sku}`, URL-encoded.                                                                                                                                                                                                     |
-| `hrefForBundle`     | Optional `(bundle) => string \| undefined`. Turns a bundle's call to action into a link when it returns a non-empty URL; otherwise `.rudra-bundle__cta` stays plain text.                                                                      |
+| `hrefForBundle`     | Optional `(bundle) => string \| undefined`. Return a URL to turn a bundle's call to action into a link. Return `undefined` or an empty string to keep it as plain text.                                                                        |
 | `formatPrice`       | Formats product prices, not bundle prices. Defaults to `Intl.NumberFormat`, which knows how many decimal places each currency wants.                                                                                                           |
 | `formatBundlePrice` | Formats a bundle's own price, in the currency the shop put on the set. Defaults to `Intl.NumberFormat`, like `formatPrice`. The price and its currency come from the same bundle object, so members priced in another currency change nothing. |
-| `locale`            | Sets how prices are punctuated. Defaults to `spec.locale` when `context.locale` was explicitly set on the request, and falls back to the runtime's default locale when neither is given.                                                       |
+| `locale`            | Sets how prices are punctuated. Defaults to `spec.locale`, which is set when the input to `generate` has a `context.locale` (`parseTrackingInput` fills in `en-US`). With neither, it's the runtime's default locale.                          |
 | `hasDiagnostics`    | Adds the provider, the model name, the latency and the model's own reasoning to the markup. Off by default.                                                                                                                                    |
 | `className`         | Added alongside `rudra`.                                                                                                                                                                                                                       |
 
