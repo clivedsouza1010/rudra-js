@@ -239,7 +239,7 @@ const STARTS_SPACED_WORD = new RegExp(`^${SPACED_WORD_CHAR}`, 'u');
 const ENDS_SPACED_WORD = new RegExp(`${SPACED_WORD_CHAR}$`, 'u');
 const NUMBER_SPACE = '[ \\u00A0\\u2007\\u2008\\u2009\\u202F]';
 const IN_THREES = `\\p{Nd}{1,3}(?:${NUMBER_SPACE}\\p{Nd}{3})+`;
-const IN_PAIRS = `\\p{Nd}{1,2}(?:${NUMBER_SPACE}\\p{Nd}{2}){1,9}${NUMBER_SPACE}\\p{Nd}{3}`;
+const IN_PAIRS = `\\p{Nd}{1,2}(?:${NUMBER_SPACE}\\p{Nd}{2}){1,9}(?:${NUMBER_SPACE}\\p{Nd}{3})+`;
 const MAGNITUDES = '[十百千万萬億亿兆천만억조]*';
 const WRITTEN_NUMBER = new RegExp(
   `(?<!\\p{N})(?:${IN_THREES}|${IN_PAIRS}|\\p{N}+)(?!\\p{Nd})(?:[.,'\\u2018\\u2019\\u066B\\u066C]\\p{N}+)*${MAGNITUDES}`,

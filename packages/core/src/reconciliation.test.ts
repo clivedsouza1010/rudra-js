@@ -2402,6 +2402,8 @@ describe('the two passes attested adds', () => {
   it.each([
     ['Walking 1 23 456 steps', '23 456 steps', '1 layer', false],
     ['Walking 1 23 45 678 steps', '45 678 steps', '1 to 23 miles', false],
+    ['Walking 1 23 456 789 steps', '789 steps', '123456 stitches', false],
+    ['Sold as a pack of 1 23 456 789', 'pack of 1 23 456', '789 stitches', false],
     ['Walking 123 456 steps', '456 steps', '123 miles', false],
     ['Sold as a pack of 1 23 456', 'pack of 1', '23456 stitches', false],
     ['Sold as a pack of 1 234 567', 'pack of 1', '234567 stitches', false],
