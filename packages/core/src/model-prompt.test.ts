@@ -611,6 +611,22 @@ describe('the optional numeral instruction and banned phrases', () => {
     );
     expect(withBanned.user).toBe(buildPrompt(input, digest).user);
   });
+
+  it('keeps dollar signs in bannedPhrases as they were written', () => {
+    const input = parseTrackingInput({
+      user: { id: 'shopper-1' },
+      context: { surface: 'pdp' },
+      candidates: [product('TR-101')],
+    });
+
+    const { system } = buildPrompt(input, buildDigest(input), {
+      bannedPhrases: ['save $$', '$& off', "$' deal"],
+    });
+
+    expect(system).toContain(
+      `Never use any of these words or phrases in any text field: "save $$", "$& off", "$' deal".`,
+    );
+  });
 });
 
 describe('the buy-again flag', () => {

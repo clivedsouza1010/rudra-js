@@ -251,7 +251,7 @@ export function buildPrompt(
     additions.length > 0
       ? SYSTEM_PROMPT.replace(
           WRITING_CLAIMS_BAN,
-          `${WRITING_CLAIMS_BAN}\n\n${additions.join('\n\n')}`,
+          () => `${WRITING_CLAIMS_BAN}\n\n${additions.join('\n\n')}`,
         )
       : SYSTEM_PROMPT;
 

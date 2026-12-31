@@ -189,8 +189,11 @@ const BEFORE_NFKC: Record<string, string> = {
 const TRADEMARK_OR_SCRIPT_DIGITS =
   /[\u00B2\u00B3\u00B9\u2070\u2074-\u2079\u2080-\u2089\u2120\u2122]+/gu;
 
-const TRAILING_MODIFIER_FOOTNOTE =
-  /(?<=[\p{Lu}\p{Ll}\p{Lt}\p{Lo}\p{Nd}])[\u00AA\u00BA\u02B0-\u02B8\u02E0-\u02E4\u1D2C-\u1D6A\u1D78\u1D9B-\u1DBF\u2071\u207F\u2090-\u209C\u2C7C\u2C7D\uA770\uA7F2-\uA7F4\uA7F8\uA7F9\uAB5C-\uAB5F\u{10780}-\u{107BA}]+(?![\p{Lu}\p{Ll}\p{Lt}\p{Lo}\p{Nd}])/gu;
+const MODIFIER_LETTERS = String.raw`\u00AA\u00BA\u02B0-\u02B8\u02E0-\u02E4\u1D2C-\u1D6A\u1D78\u1D9B-\u1DBF\u2071\u207F\u2090-\u209C\u2C7C\u2C7D\uA770\uA7F2-\uA7F4\uA7F8\uA7F9\uAB5C-\uAB5F\u{10780}-\u{107BA}`;
+const TRAILING_MODIFIER_FOOTNOTE = new RegExp(
+  `(?<=[\\p{Lu}\\p{Ll}\\p{Lt}\\p{Lo}\\p{Nd}])(?<![${MODIFIER_LETTERS}])[${MODIFIER_LETTERS}]+(?![\\p{Script=Latin}\\p{Nd}${MODIFIER_LETTERS}])`,
+  'gu',
+);
 
 const LINE_BREAK = /[\n\v\f\r\u0085\u2028\u2029]/;
 
@@ -261,20 +264,23 @@ export interface Indexed {
   text: string;
   squeezed: string;
   offsets: number[];
+  squeezedAt: number[];
 }
 
 export function indexPhrasing(text: string): Indexed {
   const kept: string[] = [];
   const offsets: number[] = [];
+  const squeezedAt: number[] = [];
   for (let index = 0; index < text.length; index += 1) {
     const char = text[index] ?? '';
+    squeezedAt.push(kept.length);
 
     if (char === ' ' || char === '\n') continue;
     kept.push(char);
     offsets.push(index);
   }
 
-  return { text, squeezed: kept.join(''), offsets };
+  return { text, squeezed: kept.join(''), offsets, squeezedAt };
 }
 
 export function spansIn(indexed: Indexed, phrase: string): Span[] {

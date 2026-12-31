@@ -233,9 +233,13 @@ const INVISIBLE_OR_MARK = /[\p{Cf}\p{Default_Ignorable_Code_Point}\p{Cc}\p{Mn}\p
 const SPACING_CONTROL = /[\t\n\v\f\r\u0085]/;
 const STARTS_ALNUM = /^[\p{L}\p{Nd}]/u;
 const ENDS_ALNUM = /[\p{L}\p{Nd}]$/u;
-const STARTS_DIGIT = /^\p{Nd}/u;
-const ENDS_DIGIT = /\p{Nd}$/u;
-const NUMBER_JOINER = `[.,'\\u2019\\u00A0\\u2007\\u2008\\u2009\\u202F\\u066B\\u066C]`;
+const NUMBER_SPACE = '[ \\u00A0\\u2007\\u2008\\u2009\\u202F]';
+const IN_THREES = `\\p{Nd}{1,3}(?:${NUMBER_SPACE}\\p{Nd}{3})+`;
+const IN_PAIRS = `\\p{Nd}{1,2}(?:${NUMBER_SPACE}\\p{Nd}{2}){1,9}${NUMBER_SPACE}\\p{Nd}{3}`;
+const WRITTEN_NUMBER = new RegExp(
+  `(?<!\\p{Nd})(?:${IN_THREES}|${IN_PAIRS}|\\p{Nd}+)(?!\\p{Nd})(?:[.,'\\u2018\\u2019\\u066B\\u066C]\\p{Nd}+)*`,
+  'gu',
+);
 
 function buildAllowanceMatchers(customAllowed: readonly string[] | undefined): RegExp[] {
   if (!customAllowed || customAllowed.length === 0) return [];
@@ -254,14 +258,8 @@ function buildAllowanceMatchers(customAllowed: readonly string[] | undefined): R
       seen.add(tidy);
 
       const tokens = tidy.split(' ').map(escapePattern);
-      let lead = STARTS_ALNUM.test(tidy) ? '(?<![\\p{L}\\p{Nd}])' : '';
-      if (STARTS_DIGIT.test(tidy)) {
-        lead += `(?<!\\p{Nd}${NUMBER_JOINER})(?<!\\p{Nd} (?=\\p{Nd}{3}(?!\\p{Nd})))`;
-      }
-      let tail = ENDS_ALNUM.test(tidy) ? 's?(?![\\p{L}\\p{Nd}])' : '';
-      if (ENDS_DIGIT.test(tidy)) {
-        tail += `(?!${NUMBER_JOINER}\\p{Nd})(?! \\p{Nd}{3}(?!\\p{Nd}))`;
-      }
+      const lead = STARTS_ALNUM.test(tidy) ? '(?<![\\p{L}\\p{Nd}])' : '';
+      const tail = ENDS_ALNUM.test(tidy) ? 's?(?![\\p{L}\\p{Nd}])' : '';
       const joiner = '(?:[^\\S\\n\\v\\f\\r\\u0085\\u2028\\u2029]|[-_\\u2010-\\u2015])+';
       matchers.push(new RegExp(`${lead}${tokens.join(joiner)}${tail}`, 'giu'));
     }
@@ -269,18 +267,30 @@ function buildAllowanceMatchers(customAllowed: readonly string[] | undefined): R
   return matchers;
 }
 
+function spansOf(text: string, pattern: RegExp): TextSpan[] {
+  return [...text.matchAll(pattern)]
+    .filter((match) => match[0].length > 0)
+    .map((match) => ({ start: match.index, end: match.index + match[0].length }));
+}
+
 function allowedSpansIn(text: string, matchers: readonly RegExp[]): TextSpan[] {
-  if (matchers.length === 0) return [];
   const normalised = text.replace(/[\u2018\u2019]/g, "'");
-  const spans: TextSpan[] = [];
-  for (const matcher of matchers) {
-    for (const match of normalised.matchAll(matcher)) {
-      if (match.index !== undefined && match[0].length > 0) {
-        spans.push({ start: match.index, end: match.index + match[0].length });
-      }
-    }
+  return matchers.flatMap((matcher) => spansOf(normalised, matcher));
+}
+
+function wholeNumberSpansIn(
+  text: string,
+  matchers: readonly RegExp[],
+  numbersIn = text,
+): TextSpan[] {
+  const spans = allowedSpansIn(text, matchers);
+  if (spans.length === 0) return spans;
+
+  const insideNumbers = new Set<number>();
+  for (const { start, end } of spansOf(numbersIn, WRITTEN_NUMBER)) {
+    for (let at = start + 1; at < end; at += 1) insideNumbers.add(at);
   }
-  return spans;
+  return spans.filter(({ start, end }) => !insideNumbers.has(start) && !insideNumbers.has(end));
 }
 
 function isCoveredByAllowance(start: number, end: number, spans: readonly TextSpan[]): boolean {
@@ -292,7 +302,7 @@ function stripCustomAllowedSpans(text: string, matchers: readonly RegExp[]): str
   const visible = text
     .replace(INVISIBLE_OR_MARK, (char) => (SPACING_CONTROL.test(char) ? char : ''))
     .replace(/[\u2018\u2019]/g, "'");
-  const spans = allowedSpansIn(visible, matchers);
+  const spans = wholeNumberSpansIn(visible, matchers);
   if (spans.length === 0) return text;
 
   const ordered = spans.toSorted((a, b) => a.start - b.start || b.end - a.end);
@@ -316,8 +326,7 @@ function stripCustomAllowedSpans(text: string, matchers: readonly RegExp[]): str
   return out;
 }
 
-function kindIn(reading: string, matchers: readonly RegExp[]): string | null {
-  const spans = allowedSpansIn(reading, matchers);
+function kindIn(reading: string, spans: readonly TextSpan[]): string | null {
   for (const claim of GLOBAL_CLAIM_PATTERNS) {
     for (const pattern of claim.patterns) {
       for (const match of reading.matchAll(pattern)) {
@@ -332,7 +341,16 @@ function kindIn(reading: string, matchers: readonly RegExp[]): string | null {
 
 function claimIn(text: string, matchers: readonly RegExp[]): string | null {
   for (const reading of listLookalikeReadings(text)) {
-    const kind = kindIn(reading, matchers);
+    const kind = kindIn(reading, wholeNumberSpansIn(reading, matchers));
+    if (kind !== null) return kind;
+  }
+  return null;
+}
+
+function claimAcross(first: string, second: string, matchers: readonly RegExp[]): string | null {
+  for (const twoLines of listLookalikeReadings(`${first}\n${second}`)) {
+    const oneLine = twoLines.replaceAll('\n', ' ');
+    const kind = kindIn(oneLine, wholeNumberSpansIn(oneLine, matchers, twoLines));
     if (kind !== null) return kind;
   }
   return null;
@@ -405,13 +423,12 @@ export function unbackedAcrossFields(
   if (startsNewSentence(first, second)) return null;
 
   const matchers = buildAllowanceMatchers(phrases?.allowedPhrases);
-  const joined = `${first} ${second}`;
-  const kind = claimIn(joined, matchers);
+  const kind = claimAcross(first, second, matchers);
   if (kind !== null) return kind;
 
   const across = verifyFields({ first, second }, factsForVerify(NO_FACTS, phrases));
   if (!across.acrossFields.supported) return 'wording';
-  const historyJoined = endsWithObjectYou(first) ? `${first}. ${second}` : joined;
+  const historyJoined = endsWithObjectYou(first) ? `${first}. ${second}` : `${first} ${second}`;
   if (claimsUnknownHistory(historyJoined, known)) return 'history';
   return null;
 }

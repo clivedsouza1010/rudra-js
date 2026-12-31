@@ -130,20 +130,8 @@ function checkQuantities(text: string, supported: Set<string>): LayerReport {
   };
 }
 
-function squeezeOffset(text: string, limit: number): number {
-  let count = 0;
-  for (let i = 0; i < limit; i += 1) {
-    const char = text[i];
-    if (char !== ' ' && char !== '\n') count += 1;
-  }
-  return count;
-}
-
-function toSqueezedSpan(text: string, span: Span): Span {
-  return {
-    start: squeezeOffset(text, span.start),
-    end: squeezeOffset(text, span.end),
-  };
+function toSqueezedSpan({ squeezedAt }: Indexed, span: Span): Span {
+  return { start: squeezedAt[span.start] ?? 0, end: squeezedAt[span.end] ?? 0 };
 }
 
 function isInside(spans: Span[], hit: Span): boolean {
@@ -159,7 +147,7 @@ function forgivenInAnyReading(scans: Indexed[], allowed: readonly string[]): Spa
     for (const phrase of allowed) {
       for (const span of spansIn(scan, phrase)) {
         if (!scan.text.slice(span.start, span.end + 1).includes('\n')) {
-          forgiven.push(toSqueezedSpan(scan.text, span));
+          forgiven.push(toSqueezedSpan(scan, span));
         }
       }
     }
@@ -170,7 +158,7 @@ function forgivenInAnyReading(scans: Indexed[], allowed: readonly string[]): Spa
 function isCaught(scans: Indexed[], phrase: string, forgiven: Span[]): boolean {
   for (const scan of scans) {
     for (const hit of spansIn(scan, phrase)) {
-      if (!isInside(forgiven, toSqueezedSpan(scan.text, hit))) return true;
+      if (!isInside(forgiven, toSqueezedSpan(scan, hit))) return true;
     }
   }
   return false;

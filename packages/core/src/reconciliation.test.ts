@@ -2335,6 +2335,69 @@ describe('the two passes attested adds', () => {
     expect(longerNumber.violations).toEqual(['unverifiable-claim:quantity:reason:TR-101']);
   });
 
+  it.each([
+    ['Walking 1 23 456 steps', '23 456 steps', '1 layer', false],
+    ['Walking 1 23 45 678 steps', '45 678 steps', '1 to 23 miles', false],
+    ['Walking 123 456 steps', '456 steps', '123 miles', false],
+    ['Sold as a pack of 1 23 456', 'pack of 1', '23456 stitches', false],
+    ['Sold as a pack of 1 234 567', 'pack of 1', '234567 stitches', false],
+    ['Walking 2 23 steps', '23 steps', '2 miles', true],
+    ['Walking 23 456 steps', '23 456 steps', '1 layer', true],
+    ['New for 2025 10 000 mAh battery', '10 000 mAh battery', '2025 range', true],
+    ['New for 2025 10 000 mAh battery', 'new for 2025', '10000 mAh', true],
+    ['New for 2025 1 500 mAh battery', '500 mAh battery', '2025 range, 1 layer', false],
+    ['Our Trail 100 12 000 mm shell', '12 000 mm shell', 'Trail 100', true],
+    ['In 2024 500 hikers wore it', '500 hikers wore it', '2024 range', true],
+    ['A 3.5 mile loop', '.5 mile loop', '3 layer', false],
+    ['Read 1‘500 reviews', '500 reviews', '1 to 500 miles', false],
+    ['A 1 234.5 mile loop', '.5 mile loop', '1 234 stitches', false],
+    ['A .5 mile loop', '.5 mile loop', '3 layer', true],
+  ])('reads "%s" with "%s" allowed and "%s" as a fact', (reason, phrase, tag, isKept) => {
+    const input = inputFor({ candidates: [product('TR-101', { tags: [tag] })] });
+    const digest = buildDigest(input);
+    const spec = grid([ref('TR-101', { reason })]);
+    const phrases = { allowedPhrases: [phrase] };
+
+    const result = reconcileSpec(spec, input, digest, new Map(), digest, phrases);
+    expect(basisOf(result)?.reason).toBe(isKept ? reason : null);
+  });
+
+  it('does not read a number across two fields when a phrase is allowed', () => {
+    const input = inputFor({ candidates: [product('TR-101', { tags: ['size 10'] })] });
+    const digest = buildDigest(input);
+    const readWith = (subheadline: string, phrase: string) => {
+      const spec = {
+        ...specWith([{ ...PRODUCT_GRID, items: [ref('TR-101')] }]),
+        headline: 'Picks for size 10',
+        subheadline,
+      };
+      const phrases = { allowedPhrases: [phrase] };
+      return reconcileSpec(spec, input, digest, new Map(), digest, phrases).spec.subheadline;
+    };
+
+    expect(readWith('10 000 reviews and counting', '10 000 reviews')).toBe(
+      '10 000 reviews and counting',
+    );
+    expect(readWith('500 reviews and counting', '500 reviews')).toBe('500 reviews and counting');
+    expect(readWith('500 reviews and counting', '400 reviews')).toBeNull();
+  });
+
+  it.each([
+    ['Take 12,5%', 'off your first order today', '5% off your first order', '12,5% merino'],
+    ['Only 1,500', 'left for spring', '500 left', '1,500 stitches'],
+    ['Only 1 500', 'left for spring', '500 left', '1 500 stitches'],
+    ['Only 1 23 456', 'left for spring', '23 456 left', '1 23 456 stitches'],
+  ])('drops "%s" + "%s" when only "%s" is allowed', (headline, subheadline, phrase, tag) => {
+    const input = inputFor({ candidates: [product('TR-101', { tags: [tag] })] });
+    const digest = buildDigest(input);
+    const spec = { ...specWith([PRODUCT_GRID]), headline, subheadline };
+    const phrases = { allowedPhrases: [phrase] };
+
+    const result = reconcileSpec(spec, input, digest, new Map(), digest, phrases);
+    expect(result.spec.headline).toBe(headline);
+    expect(result.spec.subheadline).toBeNull();
+  });
+
   const REWORDINGS_THAT_STILL_PASS = [
     'four and a half stars from other hikers',
     'it will not hurt your wallet',
