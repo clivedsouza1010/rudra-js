@@ -229,42 +229,59 @@ interface TextSpan {
 }
 
 const LINE_BREAK = /[\n\v\f\r\u0085\u2028\u2029]/;
-const INVISIBLE_OR_MARK = /[\p{Cf}\p{Default_Ignorable_Code_Point}\p{Cc}\p{Mn}\p{Me}]/gu;
+const HIDDEN =
+  /[\p{Cf}\p{Default_Ignorable_Code_Point}\p{Cc}]|(?=\p{Script=Inherited})[\p{Mn}\p{Me}]/gu;
 const SPACING_CONTROL = /[\t\n\v\f\r\u0085]/;
-const STARTS_ALNUM = /^[\p{L}\p{Nd}]/u;
-const ENDS_ALNUM = /[\p{L}\p{Nd}]$/u;
+const FULL_WIDTH = /[\uFF01-\uFF5E]/g;
+const FULL_WIDTH_OFFSET = 0xfee0;
+const SPACED_WORD_CHAR = '[\\p{Script=Latin}\\p{Script=Greek}\\p{Script=Cyrillic}\\p{N}]';
+const STARTS_SPACED_WORD = new RegExp(`^${SPACED_WORD_CHAR}`, 'u');
+const ENDS_SPACED_WORD = new RegExp(`${SPACED_WORD_CHAR}$`, 'u');
 const NUMBER_SPACE = '[ \\u00A0\\u2007\\u2008\\u2009\\u202F]';
 const IN_THREES = `\\p{Nd}{1,3}(?:${NUMBER_SPACE}\\p{Nd}{3})+`;
 const IN_PAIRS = `\\p{Nd}{1,2}(?:${NUMBER_SPACE}\\p{Nd}{2}){1,9}(?:${NUMBER_SPACE}\\p{Nd}{3})+`;
+const MAGNITUDES = '[十百千万萬億亿兆천만억조]*';
 const WRITTEN_NUMBER = new RegExp(
-  `(?<!\\p{Nd})(?:${IN_THREES}|${IN_PAIRS}|\\p{Nd}+)(?!\\p{Nd})(?:[.,'\\u2018\\u2019\\u066B\\u066C]\\p{Nd}+)*`,
+  `(?<!\\p{N})(?:${IN_THREES}|${IN_PAIRS}|\\p{N}+)(?!\\p{Nd})(?:[.,'\\u2018\\u2019\\u066B\\u066C]\\p{N}+)*${MAGNITUDES}`,
   'gu',
 );
 
-function buildAllowanceMatchers(customAllowed: readonly string[] | undefined): RegExp[] {
-  if (!customAllowed || customAllowed.length === 0) return [];
+function toPlainText(text: string): string {
+  return text
+    .normalize('NFC')
+    .replace(HIDDEN, (char) => (SPACING_CONTROL.test(char) ? char : ''))
+    .replace(FULL_WIDTH, (char) => String.fromCharCode(char.charCodeAt(0) - FULL_WIDTH_OFFSET))
+    .replace(/[\u2018\u2019]/g, "'");
+}
 
+function buildAllowanceMatchers(readings: readonly string[]): RegExp[] {
   const seen = new Set<string>();
   const matchers: RegExp[] = [];
-  for (const phrase of customAllowed) {
-    for (const reading of listLookalikeReadings(phrase)) {
-      if (LINE_BREAK.test(reading)) continue;
-      const tidy = reading
-        .replace(/[\u2018\u2019]/g, "'")
-        .replace(/[-_\u2010-\u2015]+/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-      if (tidy.length === 0 || seen.has(tidy)) continue;
-      seen.add(tidy);
+  for (const reading of readings) {
+    if (LINE_BREAK.test(reading)) continue;
+    const tidy = reading
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/[-_\u2010-\u2015]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (tidy.length === 0 || seen.has(tidy)) continue;
+    seen.add(tidy);
 
-      const tokens = tidy.split(' ').map(escapePattern);
-      const lead = STARTS_ALNUM.test(tidy) ? '(?<![\\p{L}\\p{Nd}])' : '';
-      const tail = ENDS_ALNUM.test(tidy) ? 's?(?![\\p{L}\\p{Nd}])' : '';
-      const joiner = '(?:[^\\S\\n\\v\\f\\r\\u0085\\u2028\\u2029]|[-_\\u2010-\\u2015])+';
-      matchers.push(new RegExp(`${lead}${tokens.join(joiner)}${tail}`, 'giu'));
-    }
+    const tokens = tidy.split(' ').map(escapePattern);
+    const lead = STARTS_SPACED_WORD.test(tidy) ? `(?<!${SPACED_WORD_CHAR})` : '';
+    const tail = ENDS_SPACED_WORD.test(tidy) ? `s?(?!${SPACED_WORD_CHAR})` : '';
+    const joiner = '(?:[^\\S\\n\\v\\f\\r\\u0085\\u2028\\u2029]|[-_\\u2010-\\u2015])+';
+    matchers.push(new RegExp(`${lead}${tokens.join(joiner)}${tail}`, 'giu'));
   }
   return matchers;
+}
+
+function buildFoldedMatchers(phrases?: ScreeningPhrases): RegExp[] {
+  return buildAllowanceMatchers((phrases?.allowedPhrases ?? []).flatMap(listLookalikeReadings));
+}
+
+function buildPlainMatchers(phrases?: ScreeningPhrases): RegExp[] {
+  return buildAllowanceMatchers((phrases?.allowedPhrases ?? []).map(toPlainText));
 }
 
 function spansOf(text: string, pattern: RegExp): TextSpan[] {
@@ -298,11 +315,8 @@ function isCoveredByAllowance(start: number, end: number, spans: readonly TextSp
 }
 
 function stripCustomAllowedSpans(text: string, matchers: readonly RegExp[]): string {
-  if (matchers.length === 0) return text;
-  const visible = text
-    .replace(INVISIBLE_OR_MARK, (char) => (SPACING_CONTROL.test(char) ? char : ''))
-    .replace(/[\u2018\u2019]/g, "'");
-  const spans = wholeNumberSpansIn(visible, matchers);
+  const plain = toPlainText(text);
+  const spans = wholeNumberSpansIn(plain, matchers);
   if (spans.length === 0) return text;
 
   const ordered = spans.toSorted((a, b) => a.start - b.start || b.end - a.end);
@@ -319,10 +333,10 @@ function stripCustomAllowedSpans(text: string, matchers: readonly RegExp[]): str
   let out = '';
   let cursor = 0;
   for (const span of merged) {
-    out += visible.slice(cursor, span.start) + ' | ';
+    out += plain.slice(cursor, span.start) + ' | ';
     cursor = span.end;
   }
-  out += visible.slice(cursor);
+  out += plain.slice(cursor);
   return out;
 }
 
@@ -382,15 +396,16 @@ export function unbackedClaim(
   known: ReadonlySet<HistoryKind>,
   phrases?: ScreeningPhrases,
 ): string | null {
-  const matchers = buildAllowanceMatchers(phrases?.allowedPhrases);
+  const matchers = buildFoldedMatchers(phrases);
   const kind = claimIn(raw, matchers) ?? claimIn(clamped, matchers);
   if (kind !== null) return kind;
 
   const preparedFacts = factsForVerify(facts, phrases);
   const result = verify(clamped, preparedFacts);
   if (!result.quantity.supported) {
-    if (matchers.length === 0) return 'quantity';
-    const stripped = stripCustomAllowedSpans(clamped, matchers);
+    const plainMatchers = buildPlainMatchers(phrases);
+    if (plainMatchers.length === 0) return 'quantity';
+    const stripped = stripCustomAllowedSpans(clamped, plainMatchers);
     if (!verify(stripped, preparedFacts).quantity.supported) return 'quantity';
   }
   if (!result.wording.supported) return 'wording';
@@ -422,7 +437,7 @@ export function unbackedAcrossFields(
 ): string | null {
   if (startsNewSentence(first, second)) return null;
 
-  const matchers = buildAllowanceMatchers(phrases?.allowedPhrases);
+  const matchers = buildFoldedMatchers(phrases);
   const kind = claimAcross(first, second, matchers);
   if (kind !== null) return kind;
 
