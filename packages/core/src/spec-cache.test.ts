@@ -358,6 +358,44 @@ describe('the in-memory cache', () => {
   it('deletes a key it never held without complaint', async () => {
     await expect(createMemorySpecCache().delete?.('missing')).resolves.toBeUndefined();
   });
+
+  it('sweeps expired entries on write before evicting live entries', async () => {
+    let clock = 0;
+    const cache = createMemorySpecCache({ maxEntries: 2, ttlMs: 1_000, now: () => clock });
+
+    await cache.set('expired', SPEC);
+    clock = 600;
+    await cache.set('live', SPEC);
+
+    clock = 1_000;
+    await cache.set('fresh', SPEC);
+
+    expect(await cache.get('expired')).toBeUndefined();
+    expect(await cache.get('live')).toEqual(SPEC);
+    expect(await cache.get('fresh')).toEqual(SPEC);
+  });
+
+  it('sweeps expired entries on an unreferenced interval when sweepIntervalMs is set', async () => {
+    vi.useFakeTimers();
+    try {
+      let clock = 0;
+      const cache = createMemorySpecCache({
+        ttlMs: 500,
+        sweepIntervalMs: 250,
+        now: () => clock,
+      });
+
+      await cache.set('ephemeral', SPEC);
+      expect(vi.getTimerCount()).toBe(1);
+
+      clock = 500;
+      await vi.advanceTimersByTimeAsync(250);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(await cache.get('ephemeral')).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('the null cache', () => {
@@ -378,6 +416,10 @@ describe('rejecting nonsense limits at construction', () => {
     ['maxEntries is Infinity', { maxEntries: Number.POSITIVE_INFINITY }],
     ['maxEntries is negative', { maxEntries: -1 }],
     ['maxEntries is fractional', { maxEntries: 2.5 }],
+    ['sweepIntervalMs is zero', { sweepIntervalMs: 0 }],
+    ['sweepIntervalMs is negative', { sweepIntervalMs: -10 }],
+    ['sweepIntervalMs is NaN', { sweepIntervalMs: Number.NaN }],
+    ['sweepIntervalMs exceeds 32-bit timer max', { sweepIntervalMs: 2_147_483_648 }],
   ])('refuses to build when %s', (_label, options) => {
     expect(() => createMemorySpecCache(options)).toThrow(RangeError);
   });

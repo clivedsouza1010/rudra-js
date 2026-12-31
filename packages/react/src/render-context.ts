@@ -13,6 +13,7 @@ export interface BlockRenderContext {
   readonly products: ProductLookup;
   readonly bundles: ReadonlyMap<string, Bundle>;
   readonly hrefForSku: (sku: string) => string;
+  readonly hrefForBundle?: (bundle: Bundle) => string | undefined;
   readonly formatPrice: (product: Product) => string;
   readonly formatBundlePrice: (bundle: Bundle) => string;
 }

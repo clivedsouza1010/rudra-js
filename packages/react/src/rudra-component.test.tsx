@@ -655,6 +655,7 @@ describe('the styling contract', () => {
         bundles: [
           { id: 'BUN-1', skus: ['TR-101', 'TR-102'], price: 300, label: 'Trail starter set' },
         ],
+        hrefForBundle: (bundle: { id: string }) => `/bundle/${bundle.id}`,
         hasDiagnostics: true,
       },
     );
@@ -1013,5 +1014,81 @@ describe('a bundle', () => {
         />,
       ),
     ).toBe('');
+  });
+
+  it('turns the bundle call to action into a link only when hrefForBundle returns one', () => {
+    const linked = render(bundleSpec(), {
+      bundles: BUNDLES,
+      hrefForBundle: (bundle: { id: string }) => `/bundles/${bundle.id}`,
+    });
+    expect(linked).toContain(
+      '<a class="rudra-bundle__cta" href="/bundles/BUN-1" data-rudra-bundle="BUN-1">Add both</a>',
+    );
+
+    const unlinked = render(bundleSpec(), {
+      bundles: BUNDLES,
+      hrefForBundle: () => undefined,
+    });
+    expect(unlinked).toContain('<span class="rudra-bundle__cta">Add both</span>');
+    expect(unlinked).not.toContain('data-rudra-bundle');
+  });
+
+  it('defaults product and bundle price formatting to spec.locale when set, and preserves the runtime locale when omitted or invalid', () => {
+    const blocks = [
+      { kind: 'grid' as const, title: null, columns: 2 as const, items: [reference('TR-101')] },
+      {
+        kind: 'bundle' as const,
+        title: 'Get set up',
+        body: null,
+        ctaLabel: null,
+        bundleId: 'BUN-1',
+      },
+    ];
+    const germanSpec = spec(blocks, { locale: 'de-DE' });
+    const euroProducts = [
+      product('TR-101', { price: 174, currency: 'EUR' }),
+      product('TR-102', { price: 200, currency: 'EUR' }),
+    ];
+    const euroBundles = [{ id: 'BUN-1', skus: ['TR-101', 'TR-102'], price: 350, currency: 'EUR' }];
+
+    const defaulted = render(germanSpec, { products: euroProducts, bundles: euroBundles });
+    expect(defaulted).toContain('174,00');
+    expect(defaulted).toContain('350,00');
+
+    const overridden = render(germanSpec, {
+      products: euroProducts,
+      bundles: euroBundles,
+      locale: 'en-US',
+    });
+    expect(overridden).toContain('€174.00');
+    expect(overridden).toContain('€350.00');
+
+    const OriginalNumberFormat = Intl.NumberFormat;
+    const simulatedGermanRuntime = function (
+      locales?: string | string[],
+      options?: Intl.NumberFormatOptions,
+    ) {
+      return new OriginalNumberFormat(locales ?? 'de-DE', options);
+    } as unknown as typeof Intl.NumberFormat;
+    Object.assign(simulatedGermanRuntime, OriginalNumberFormat);
+    Intl.NumberFormat = simulatedGermanRuntime;
+    try {
+      const noLocaleMarkup = render(spec(blocks), {
+        products: euroProducts,
+        bundles: euroBundles,
+      });
+      expect(noLocaleMarkup).toContain('174,00\u00a0€');
+      expect(noLocaleMarkup).not.toContain('€174.00');
+
+      const underscoreSavedSpec = { ...spec(blocks), locale: 'en_US' };
+      const underscoreMarkup = render(underscoreSavedSpec, {
+        products: euroProducts,
+        bundles: euroBundles,
+      });
+      expect(underscoreMarkup).toContain('174,00\u00a0€');
+      expect(underscoreMarkup).not.toContain('EUR 174');
+    } finally {
+      Intl.NumberFormat = OriginalNumberFormat;
+    }
   });
 });

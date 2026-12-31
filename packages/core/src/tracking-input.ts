@@ -136,16 +136,19 @@ export const interactionSchema = z.strictObject({
 });
 export type Interaction = z.infer<typeof interactionSchema>;
 
+export const LOCALE_TAG_PATTERN = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/;
+
 export const renderContextSchema = z.strictObject({
   surface: identifier(),
   slot: identifier().default('recommendations'),
   currentSku: optionalIdentifier(),
   currentCategory: optionalIdentifier(),
+  currentItemGroupId: optionalIdentifier(),
   searchQuery: z.string().max(FIELD_LIMITS.searchQuery).optional(),
   locale: z
     .string()
     .max(FIELD_LIMITS.localeTag)
-    .regex(/^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/, 'expected one language tag, such as en-US')
+    .regex(LOCALE_TAG_PATTERN, 'expected one language tag, such as en-US')
     .default('en-US'),
   maxItems: z.number().int().min(1).max(FIELD_LIMITS.maxItems).default(4),
 });

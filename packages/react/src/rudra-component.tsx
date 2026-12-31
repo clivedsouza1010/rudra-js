@@ -1,4 +1,5 @@
 import type { Block, Bundle, ComponentSpec, Product } from '@rudra-js/core';
+import { FIELD_LIMITS } from '@rudra-js/core/schemas';
 import {
   defaultFormatBundlePrice,
   defaultFormatPrice,
@@ -9,12 +10,30 @@ import {
 } from './render-context.js';
 import { defaultRegistry, type BlockRegistry } from './registry.js';
 
+const SPEC_LOCALE_PATTERN = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/;
+
+function usableSpecLocale(value: unknown): string | undefined {
+  if (
+    typeof value !== 'string' ||
+    value.length > FIELD_LIMITS.localeTag ||
+    !SPEC_LOCALE_PATTERN.test(value)
+  ) {
+    return undefined;
+  }
+  try {
+    return new Intl.NumberFormat(value).resolvedOptions().locale ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export interface RudraComponentProps {
   spec: ComponentSpec;
   products: ProductCatalog;
   bundles?: readonly Bundle[];
   registry?: BlockRegistry;
   hrefForSku?: (sku: string) => string;
+  hrefForBundle?: (bundle: Bundle) => string | undefined;
   formatPrice?: (product: Product) => string;
   formatBundlePrice?: (bundle: Bundle) => string;
   locale?: string;
@@ -98,6 +117,7 @@ export function RudraComponent({
   bundles,
   registry = defaultRegistry,
   hrefForSku = defaultHrefForSku,
+  hrefForBundle,
   formatPrice,
   formatBundlePrice,
   locale,
@@ -105,6 +125,7 @@ export function RudraComponent({
   className,
 }: RudraComponentProps) {
   const lookup = toProductLookup(products);
+  const effectiveLocale = locale ?? usableSpecLocale(spec.locale);
   const context: BlockRenderContext = {
     products: {
       get: (sku) => findSellableProduct(lookup, sku),
@@ -112,8 +133,10 @@ export function RudraComponent({
     },
     bundles: new Map((bundles ?? []).map((bundle) => [bundle.id, bundle])),
     hrefForSku,
-    formatPrice: formatPrice ?? ((product) => defaultFormatPrice(product, locale)),
-    formatBundlePrice: formatBundlePrice ?? ((bundle) => defaultFormatBundlePrice(bundle, locale)),
+    ...(hrefForBundle !== undefined ? { hrefForBundle } : {}),
+    formatPrice: formatPrice ?? ((product) => defaultFormatPrice(product, effectiveLocale)),
+    formatBundlePrice:
+      formatBundlePrice ?? ((bundle) => defaultFormatBundlePrice(bundle, effectiveLocale)),
   };
 
   const visible = spec.blocks.filter((block) => hasContent(block, context));

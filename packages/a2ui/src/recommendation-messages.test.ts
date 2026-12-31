@@ -635,4 +635,96 @@ describe('buildRecommendationMessages', () => {
       createSurface: { surfaceId: 'picks', catalogId: legacyId },
     });
   });
+
+  it('defaults price formatting to spec.locale when set, and preserves the runtime locale when omitted or invalid', () => {
+    const germanSpec: ComponentSpec = { ...specWith([BUNDLE, CAROUSEL]), locale: 'de-DE' };
+    const euroProducts = CATALOG.map((product) => ({ ...product, price: 174, currency: 'EUR' }));
+    const euroBundles = BUNDLES.map((bundle) => ({ ...bundle, currency: 'EUR' }));
+
+    const defaulted = buildRecommendationMessages(
+      { spec: germanSpec, products: euroProducts, bundles: euroBundles },
+      { surfaceId: SURFACE_ID, shopUrl: SHOP_URL },
+    );
+    expect(outline(defaulted)).toContain('      h5 110,00\u00a0€');
+    expect(outline(defaulted)).toContain('            h5 174,00\u00a0€');
+
+    const overridden = buildRecommendationMessages(
+      { spec: germanSpec, products: euroProducts, bundles: euroBundles },
+      { surfaceId: SURFACE_ID, shopUrl: SHOP_URL, locale: 'en-US' },
+    );
+    expect(outline(overridden)).toContain('      h5 €110.00');
+    expect(outline(overridden)).toContain('            h5 €174.00');
+
+    const OriginalNumberFormat = Intl.NumberFormat;
+    const simulatedGermanRuntime = function (
+      locales?: string | string[],
+      options?: Intl.NumberFormatOptions,
+    ) {
+      return new OriginalNumberFormat(locales ?? 'de-DE', options);
+    } as unknown as typeof Intl.NumberFormat;
+    Object.assign(simulatedGermanRuntime, OriginalNumberFormat);
+    Intl.NumberFormat = simulatedGermanRuntime;
+    try {
+      const noLocale = buildRecommendationMessages(
+        { spec: specWith([CAROUSEL]), products: euroProducts },
+        { surfaceId: SURFACE_ID, shopUrl: SHOP_URL },
+      );
+      expect(outline(noLocale)).toContain('            h5 174,00\u00a0€');
+
+      const underscoreLocale = buildRecommendationMessages(
+        {
+          spec: { ...specWith([CAROUSEL]), locale: 'en_US' },
+          products: euroProducts,
+        },
+        { surfaceId: SURFACE_ID, shopUrl: SHOP_URL },
+      );
+      expect(outline(underscoreLocale)).toContain('            h5 174,00\u00a0€');
+    } finally {
+      Intl.NumberFormat = OriginalNumberFormat;
+    }
+  });
+
+  it('turns a bundle call to action into an openUrl button when hrefForBundle returns a link, renders plain text on empty string, and rejects unsafe schemes', () => {
+    const linked = buildRecommendationMessages(
+      { spec: specWith([BUNDLE]), products: CATALOG, bundles: BUNDLES },
+      {
+        surfaceId: SURFACE_ID,
+        shopUrl: SHOP_URL,
+        locale: 'en-US',
+        hrefForBundle: (bundle) => `/bundles/${bundle.id}`,
+      },
+    );
+
+    expect(blockOutline(linked)).toContain(
+      '      borderless link to https://shop.example/bundles/B-1',
+    );
+    expect(blockOutline(linked)).toContain('        h5 Add set');
+
+    for (const emptyReturn of ['', '   ', undefined]) {
+      const plainCta = buildRecommendationMessages(
+        { spec: specWith([BUNDLE]), products: CATALOG, bundles: BUNDLES },
+        {
+          surfaceId: SURFACE_ID,
+          shopUrl: SHOP_URL,
+          locale: 'en-US',
+          hrefForBundle: () => emptyReturn,
+        },
+      );
+      expect(blockOutline(plainCta)).toContain('      h5 Add set');
+      expect(blockOutline(plainCta)).not.toContain(
+        'borderless link to https://shop.example/bundles',
+      );
+    }
+
+    expect(() =>
+      buildRecommendationMessages(
+        { spec: specWith([BUNDLE]), products: CATALOG, bundles: BUNDLES },
+        {
+          surfaceId: SURFACE_ID,
+          shopUrl: SHOP_URL,
+          hrefForBundle: () => 'javascript:alert(1)',
+        },
+      ),
+    ).toThrow(/the link for bundle B-1 is not an http/);
+  });
 });

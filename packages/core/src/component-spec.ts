@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { FIELD_LIMITS, LOCALE_TAG_PATTERN } from './tracking-input.js';
 
 export const TONES = ['neutral', 'enthusiastic', 'editorial'] as const;
 
@@ -117,9 +118,29 @@ export type DegradedReason = (typeof DEGRADED_REASONS)[number];
 
 export const SPEC_VERSION = '1' as const;
 
+function isUsableLocaleTag(value: unknown): value is string {
+  if (
+    typeof value !== 'string' ||
+    value.length > FIELD_LIMITS.localeTag ||
+    !LOCALE_TAG_PATTERN.test(value)
+  ) {
+    return false;
+  }
+  try {
+    return Boolean(new Intl.NumberFormat(value));
+  } catch {
+    return false;
+  }
+}
+
 const componentSpecSchema = generatedSpecSchema.extend({
   specVersion: z.literal(SPEC_VERSION),
   slot: z.string(),
+  locale: z
+    .string()
+    .max(FIELD_LIMITS.localeTag)
+    .regex(LOCALE_TAG_PATTERN, 'expected one language tag, such as en-US')
+    .exactOptional(),
   source: z.enum(SPEC_SOURCES),
   generatedAt: z.number(),
   latencyMs: z.number(),
@@ -130,6 +151,16 @@ const componentSpecSchema = generatedSpecSchema.extend({
 export type ComponentSpec = z.infer<typeof componentSpecSchema>;
 
 export function parseComponentSpec(value: unknown): ComponentSpec {
+  if (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    'locale' in value &&
+    !isUsableLocaleTag((value as { locale?: unknown }).locale)
+  ) {
+    const { locale: _ignored, ...withoutLocale } = value as Record<string, unknown>;
+    return componentSpecSchema.parse(withoutLocale);
+  }
   return componentSpecSchema.parse(value);
 }
 

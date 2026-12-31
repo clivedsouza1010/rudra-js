@@ -186,6 +186,15 @@ const BEFORE_NFKC: Record<string, string> = {
   Ϲ: 'c',
 };
 
+const TRADEMARK_OR_SCRIPT_DIGITS =
+  /[\u00B2\u00B3\u00B9\u2070\u2074-\u2079\u2080-\u2089\u2120\u2122]+/gu;
+
+const MODIFIER_LETTERS = String.raw`\u00AA\u00BA\u02B0-\u02B8\u02E0-\u02E4\u1D2C-\u1D6A\u1D78\u1D9B-\u1DBF\u2071\u207F\u2090-\u209C\u2C7C\u2C7D\uA770\uA7F2-\uA7F4\uA7F8\uA7F9\uAB5C-\uAB5F\u{10780}-\u{107BA}`;
+const TRAILING_MODIFIER_FOOTNOTE = new RegExp(
+  `(?<=[\\p{Lu}\\p{Ll}\\p{Lt}\\p{Lo}\\p{Nd}])(?<![${MODIFIER_LETTERS}])[${MODIFIER_LETTERS}]+(?![\\p{Script=Latin}\\p{Nd}${MODIFIER_LETTERS}])`,
+  'gu',
+);
+
 const LINE_BREAK = /[\n\v\f\r\u0085\u2028\u2029]/;
 
 const GREEK_MARKS = /(\p{Script=Greek})[\p{Mn}\p{Me}]+/gu;
@@ -194,6 +203,12 @@ function foldChars(text: string, table: Record<string, string>): string {
   let folded = '';
   for (const char of text) folded += table[char] ?? char;
   return folded;
+}
+
+function separateFootnotes(text: string): string {
+  return text
+    .replace(TRADEMARK_OR_SCRIPT_DIGITS, ' $& ')
+    .replace(TRAILING_MODIFIER_FOOTNOTE, ' $& ');
 }
 
 export function foldLookalikes(text: string, byLook = false): string {
@@ -205,11 +220,20 @@ export function foldLookalikes(text: string, byLook = false): string {
   return foldChars(lowered, CONFUSABLES);
 }
 
-export function listLookalikeReadings(text: string): string[] {
-  const readings = new Set([foldLookalikes(text), foldLookalikes(text, true)]);
-  if (text.includes('\u04C0')) {
-    readings.add(foldLookalikes(text.replaceAll('\u04C0', '\u04CF'), true));
+function addReadings(readings: Set<string>, source: string): void {
+  readings.add(foldLookalikes(source));
+  readings.add(foldLookalikes(source, true));
+  if (source.includes('\u04C0')) {
+    readings.add(foldLookalikes(source.replaceAll('\u04C0', '\u04CF'), true));
   }
+}
+
+export function listLookalikeReadings(text: string): string[] {
+  const readings = new Set<string>();
+  const stripped = stripInvisible(text);
+  addReadings(readings, stripped);
+  const separated = separateFootnotes(stripped);
+  if (separated !== stripped) addReadings(readings, separated);
   return [...readings];
 }
 
@@ -240,20 +264,23 @@ export interface Indexed {
   text: string;
   squeezed: string;
   offsets: number[];
+  squeezedAt: number[];
 }
 
 export function indexPhrasing(text: string): Indexed {
   const kept: string[] = [];
   const offsets: number[] = [];
+  const squeezedAt: number[] = [];
   for (let index = 0; index < text.length; index += 1) {
     const char = text[index] ?? '';
+    squeezedAt.push(kept.length);
 
     if (char === ' ' || char === '\n') continue;
     kept.push(char);
     offsets.push(index);
   }
 
-  return { text, squeezed: kept.join(''), offsets };
+  return { text, squeezed: kept.join(''), offsets, squeezedAt };
 }
 
 export function spansIn(indexed: Indexed, phrase: string): Span[] {
@@ -279,7 +306,9 @@ export function spansIn(indexed: Indexed, phrase: string): Span[] {
 
     const gluedBefore = guardStart && isGlued(text[start - 1]);
     const gluedAfter = guardEnd && isGlued(next) && !plural;
-    if (!gluedBefore && !gluedAfter) spans.push({ start, end });
+    if (!gluedBefore && !gluedAfter) {
+      spans.push({ start, end });
+    }
 
     from = at + 1;
   }

@@ -116,7 +116,7 @@ Any of these is a vulnerability:
 - Any text from the spec or the catalog reaching the messages with a square bracket, an angle
   bracket or a line break still in it.
 - Any link or image URL reaching the messages that is empty or that is not `http` or `https`.
-- Any link reaching the messages from anywhere but `hrefForSku`.
+- Any link reaching the messages from anywhere but `hrefForSku` or `hrefForBundle`.
 - Any generation detail reaching the messages, like the rationale, the provider or the model.
 
 ## How prompt injection is handled
@@ -200,12 +200,20 @@ primary model is able to act. Ours can't.
   headline. There is nothing in this pass that knows which quantity a tag was about. For this reason
   a tag with a 40 in it will back any 40.
 
-  All of the fields are read separately. This means "Our best" in a heading and
-  "seller three years running" beneath it will be two innocent fields but one claim to a shopper.
-  `verifyFields` in that package closes exactly this gap but we don't call it.
+  Fields that sit next to each other will also be checked together. For this we use `verifyFields`,
+  core's claim patterns and the history check. This applies to the `headline` and `subheadline` of
+  the page, the `headline`, `body` and `ctaLabel` of a hero, the `text` and `ctaLabel` of a banner,
+  the `title` and `body` of a copy block, the `title`, `body` and `ctaLabel` of a bundle, and the
+  `badge` and `reason` of a card. If a claim is split across two of them, the later field will be
+  dropped (or the title of a copy block, or the badge of a card). If the second field starts with a
+  capital, and the word before or after that first word is lowercase, it will be read as a new
+  sentence and not joined (for a card, this has to hold in both orders). This means "Our best"
+  followed by "Sellers for winter" will get through.
 
-  It also drops honest copy. This can happen in two ways. Even a banner reading "free returns" will
-  be dropped from a shop that offers free returns. And on a catalogue that doesn't have a digit in
+  It also drops honest copy. This can happen in three ways. Even a banner reading "free returns" will
+  be dropped from a shop that offers free returns. Two honest lines can also meet on a banned phrase
+  when both are in title case, in capitals or all lowercase. "New In" followed by "Stock Up" will
+  lose the second. And on a catalogue that doesn't have a digit in
   any tag or category name (like the demo in this repo), the rule stops being
   "every digit must be one you supplied" and becomes "no digit may appear". This means
   "Built for 3 season use" will be dropped along with the invented prices. Any required field (such

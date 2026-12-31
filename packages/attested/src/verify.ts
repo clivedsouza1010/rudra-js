@@ -130,6 +130,10 @@ function checkQuantities(text: string, supported: Set<string>): LayerReport {
   };
 }
 
+function toSqueezedSpan({ squeezedAt }: Indexed, span: Span): Span {
+  return { start: squeezedAt[span.start] ?? 0, end: squeezedAt[span.end] ?? 0 };
+}
+
 function isInside(spans: Span[], hit: Span): boolean {
   for (const span of spans) {
     if (span.start <= hit.start && hit.end <= span.end) return true;
@@ -142,7 +146,9 @@ function forgivenInAnyReading(scans: Indexed[], allowed: readonly string[]): Spa
   for (const scan of scans) {
     for (const phrase of allowed) {
       for (const span of spansIn(scan, phrase)) {
-        if (!scan.text.slice(span.start, span.end + 1).includes('\n')) forgiven.push(span);
+        if (!scan.text.slice(span.start, span.end + 1).includes('\n')) {
+          forgiven.push(toSqueezedSpan(scan, span));
+        }
       }
     }
   }
@@ -152,7 +158,7 @@ function forgivenInAnyReading(scans: Indexed[], allowed: readonly string[]): Spa
 function isCaught(scans: Indexed[], phrase: string, forgiven: Span[]): boolean {
   for (const scan of scans) {
     for (const hit of spansIn(scan, phrase)) {
-      if (!isInside(forgiven, hit)) return true;
+      if (!isInside(forgiven, toSqueezedSpan(scan, hit))) return true;
     }
   }
   return false;

@@ -10,6 +10,7 @@ import type {
   ProductReference,
 } from '@rudra-js/core';
 import {
+  FIELD_LIMITS,
   defaultFormatBundlePrice,
   defaultFormatPrice,
   defaultHrefForSku,
@@ -17,11 +18,29 @@ import {
 } from '@rudra-js/core/schemas';
 import type { RecommendationResult } from './recommendation-result.js';
 
+const SPEC_LOCALE_PATTERN = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/;
+
+function usableSpecLocale(value: unknown): string | undefined {
+  if (
+    typeof value !== 'string' ||
+    value.length > FIELD_LIMITS.localeTag ||
+    !SPEC_LOCALE_PATTERN.test(value)
+  ) {
+    return undefined;
+  }
+  try {
+    return new Intl.NumberFormat(value).resolvedOptions().locale ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export interface RecommendationMessagesOptions {
   surfaceId: string;
   shopUrl: string;
   catalogId?: string | undefined;
   hrefForSku?: ((sku: string) => string) | undefined;
+  hrefForBundle?: ((bundle: Bundle) => string | undefined) | undefined;
   formatPrice?: ((product: Product) => string) | undefined;
   formatBundlePrice?: ((bundle: Bundle) => string) | undefined;
   locale?: string | undefined;
@@ -55,6 +74,7 @@ interface BuildContext {
   readonly bundles: ReadonlyMap<string, Bundle>;
   readonly shopUrl: string;
   readonly linkFor: (sku: string) => string;
+  readonly bundleLinkFor: (bundle: Bundle) => string | undefined;
   readonly formatPrice: (product: Product) => string;
   readonly formatBundlePrice: (bundle: Bundle) => string;
   readonly add: (component: BasicComponent) => string;
@@ -267,13 +287,27 @@ function addBundle(context: BuildContext, id: string, block: BundleBlock): strin
       ),
     ),
   );
+  const ctaText = addText(context, `${id}_cta`, block.ctaLabel, 'h5');
+  const bundleUrl = ctaText ? context.bundleLinkFor(bundle) : undefined;
+  const cta =
+    ctaText && bundleUrl
+      ? context.add({
+          id: `${id}_cta_link`,
+          component: 'Button',
+          child: ctaText,
+          variant: 'borderless',
+          action: {
+            functionCall: { call: 'openUrl', args: { url: bundleUrl }, returnType: 'void' },
+          },
+        })
+      : ctaText;
   const body = addStartColumn(context, `${id}_body`, [
     addText(context, `${id}_label`, bundle.label ?? null, 'h3'),
     addText(context, `${id}_title`, block.title, 'h4'),
     addText(context, `${id}_text`, block.body, 'caption'),
     items,
     addText(context, `${id}_price`, context.formatBundlePrice(bundle), 'h5'),
-    addText(context, `${id}_cta`, block.ctaLabel, 'h5'),
+    cta,
   ]);
   return context.add({ id, component: 'Card', child: body });
 }
@@ -303,15 +337,20 @@ export function buildRecommendationMessages(
 ): A2uiMessage[] {
   const shopUrl = toWebUrl(options.shopUrl, undefined, 'the shop URL');
   const hrefForSku = options.hrefForSku ?? defaultHrefForSku;
+  const effectiveLocale = options.locale ?? usableSpecLocale(result.spec.locale);
   const components: BasicComponent[] = [];
   const context: BuildContext = {
     products: new Map(result.products.map((product) => [product.sku, product])),
     bundles: new Map((result.bundles ?? []).map((bundle) => [bundle.id, bundle])),
     shopUrl,
     linkFor: (sku) => toWebUrl(hrefForSku(sku), shopUrl, `the link for SKU ${sku}`),
-    formatPrice: options.formatPrice ?? ((product) => defaultFormatPrice(product, options.locale)),
+    bundleLinkFor: (bundle) => {
+      const raw = options.hrefForBundle?.(bundle)?.trim();
+      return !raw ? undefined : toWebUrl(raw, shopUrl, `the link for bundle ${bundle.id}`);
+    },
+    formatPrice: options.formatPrice ?? ((product) => defaultFormatPrice(product, effectiveLocale)),
     formatBundlePrice:
-      options.formatBundlePrice ?? ((bundle) => defaultFormatBundlePrice(bundle, options.locale)),
+      options.formatBundlePrice ?? ((bundle) => defaultFormatBundlePrice(bundle, effectiveLocale)),
     add: (component) => {
       components.push(component);
       return component.id;
