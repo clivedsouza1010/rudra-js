@@ -27,7 +27,9 @@ semver covers.
   - `allowedPhrases` is a list of single-line phrases to forgive in
     `@rudra-js/attested`, core's claim patterns and the numeral check. This
     won't forgive a broader claim around one, such as `"Free delivery tomorrow"`
-    under `['free delivery']`.
+    under `['free delivery']`. In Japanese, Chinese, Thai and Korean a phrase
+    also matches the start of a longer word. The core README shows how to stop
+    that.
   - `hasNumeralInstruction: true` adds guidance on digits and product counts to
     the system prompt. `SYSTEM_PROMPT` stays unchanged by default, to keep
     existing cache keys and transcripts.

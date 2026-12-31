@@ -2335,6 +2335,70 @@ describe('the two passes attested adds', () => {
     expect(longerNumber.violations).toEqual(['unverifiable-claim:quantity:reason:TR-101']);
   });
 
+  const reasonWithAllowed = (
+    reason: string,
+    phrases: Parameters<typeof reconcileSpec>[5],
+    tags: string[] = [],
+  ) => {
+    const input = inputFor({ candidates: [product('TR-101', { tags })] });
+    const digest = buildDigest(input);
+    const spec = grid([ref('TR-101', { reason })]);
+    return basisOf(reconcileSpec(spec, input, digest, new Map(), digest, phrases))?.reason;
+  };
+
+  it.each([
+    ['安心の2年保証付き', '2年保証'],
+    ['夏のSALE開催中', 'SALE'],
+    ['全品FREE SHIPPING対応', 'FREE SHIPPING'],
+    ['享受2年保修服务', '2年保修'],
+    ['2년 보증이 포함됩니다', '2년 보증'],
+    ['สินค้ารับประกัน 2 ปีเต็ม', 'รับประกัน 2 ปี'],
+    ['Speedgoat 5は雨の日に', 'Speedgoat 5'],
+  ])('keeps "%s" when "%s" is allowed and touches other letters', (reason, phrase) => {
+    expect(reasonWithAllowed(reason, { allowedPhrases: [phrase] })).toBe(reason);
+  });
+
+  it.each([
+    ['Гарантия 2 года', 'Гарантия 2 года'],
+    ['ГАРАНТИЯ 2 ГОДА', 'Гарантия 2 года'],
+    ['Εγγύηση 2 ετών', 'Εγγύηση 2 ετών'],
+    ['มีจำนวน 2 ชิ้น', 'จำนวน 2 ชิ้น'],
+    ['安心の２年保証付き', '２年保証'],
+    ['安心の２年保証付き', '2年保証'],
+    ['2年保証 付き', '２年保証'],
+    ['Garantía 2 años', 'Garantía 2 años'.normalize('NFD')],
+    ['A ½ mile loop', '½ mile loop'],
+  ])('keeps the number in "%s" when "%s" is allowed', (reason, phrase) => {
+    expect(reasonWithAllowed(reason, { allowedPhrases: [phrase] })).toBe(reason);
+  });
+
+  it.each([
+    ['安心の12年保証付き', '2年保証', []],
+    ['安心の１２年保証付き', '2年保証', []],
+    ['2年保証と5年修理', '2年保証', []],
+    ['FREE DELIVERY tomorrow', 'FREE DELIVERY', []],
+    ['Гарантия 2 года', '2 г', []],
+    ['Гарантия 2 месяца', '2 м', []],
+    ['หนัก 2 ปอนด์', '2 ปี', []],
+    ['売上No.1万足', '売上No.1', []],
+    ['累計2百万足', '累計2百', []],
+    ['쿠폰 2만원 증정', '쿠폰 2', []],
+    ['2万円以上でお得', '万円以上', ['2 layer']],
+    ['A 2½ mile loop', '½ mile loop', ['2 layer']],
+    ['あと½万歩', 'あと½', []],
+    ['A 2.½ mile loop', '½ mile loop', ['2 layer']],
+  ])('drops "%s" when only "%s" is allowed', (reason, phrase, tags) => {
+    expect(reasonWithAllowed(reason, { allowedPhrases: [phrase] }, tags)).toBeNull();
+  });
+
+  it('lets an allowed phrase clear a longer word in a script without spaces, unless that word is banned', () => {
+    const deposit = '2年保証金が必要';
+    const allowedPhrases = ['2年保証'];
+
+    expect(reasonWithAllowed(deposit, { allowedPhrases })).toBe(deposit);
+    expect(reasonWithAllowed(deposit, { allowedPhrases, bannedPhrases: ['保証金'] })).toBeNull();
+  });
+
   it.each([
     ['Walking 1 23 456 steps', '23 456 steps', '1 layer', false],
     ['Walking 1 23 45 678 steps', '45 678 steps', '1 to 23 miles', false],

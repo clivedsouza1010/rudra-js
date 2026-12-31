@@ -139,6 +139,11 @@ out.
 | `hasNumeralInstruction` | `true` tells the model to use only the digits in your categories and tags, and no product counts in headlines. Moves your cache keys.             | `false`                   |
 | `now`                   | The clock for `generatedAt`, `latencyMs` and `GenerationEvent.elapsedMs`, in epoch milliseconds.                                                  | `Date.now`                |
 
+Japanese, Chinese, Thai and Korean often have no space after a word, so an
+allowed phrase there also matches the start of a longer word. With
+`allowedPhrases: ['2年保証']` (a 2-year warranty), `2年保証金` (a deposit) gets
+through too. Add `'保証金'` to `bannedPhrases` to drop it.
+
 When you create the generator, it checks the timeouts, `generation` and
 `rank`. It throws a `RangeError` naming the option if a timeout isn't a
 finite number from 0 to 2147483647. It throws one too if `generation` or
